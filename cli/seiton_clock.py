@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO))
 from core import clock_widget as cw  # noqa: E402
 from core import sandbox as sb  # noqa: E402
 from core.clock import default_store  # noqa: E402
-from core.clock_sources import active_file  # noqa: E402
+from core.clock_sources import active_file, kde_lock_after  # noqa: E402
 from core.programs import role_for  # noqa: E402
 from core.settings import Settings  # noqa: E402
 
@@ -59,6 +59,23 @@ def clock_arguments(settings: Settings) -> List[str]:
     return args
 
 
+def lock_arguments() -> List[str]:
+    """KDE under Wayland tells the clock only the screen lock: when it comes after the last
+    input, read here - inside the sandbox the home is empty. Without KDE's automatic lock only a
+    lock by hand is a pause (0: right after the input); on KDE the launcher says so."""
+    after = kde_lock_after()
+    if after is None and "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        print(f"{PROGRAM}: KDE does not lock the screen by itself, so the clock sees a pause only "
+              "when the screen is locked by hand", file=sys.stderr)
+    return ["--lock-after", str(after.total_seconds() / 60 if after is not None else 0.0)]
+
+
+def session_environment() -> dict:
+    """What the sandbox keeps of the session (its environment is cleared): the desktop and the
+    session type, by which the clock chooses its idle source."""
+    return {key: os.environ[key] for key in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE") if os.environ.get(key)}
+
+
 def sandboxed(projects_root: Path, *, python: str, settings: Settings, mount: Path,
               place: Optional[sb.Place] = None, info_fd: Optional[int] = None) -> List[str]:
     """The bwrap command for the clock: its role's folders, its state, the active project."""
@@ -91,8 +108,9 @@ def sandboxed(projects_root: Path, *, python: str, settings: Settings, mount: Pa
                "--drive", str(sb.INSIDE / "0_Admin" / "Zeitaufwand"), "--projects-root", str(projects_root),
                "--store", str(sb.INSIDE / "state" / store.name),
                "--active", str(sb.INSIDE / "run" / active.name), "--widget", str(sb.INSIDE / "widget"),
-               *clock_arguments(settings)]
-    return sb.command(program, place=place, binds=binds, env={"PYTHONPATH": str(REPO)}, info_fd=info_fd)
+               *clock_arguments(settings), *lock_arguments()]
+    return sb.command(program, place=place, binds=binds, env={"PYTHONPATH": str(REPO), **session_environment()},
+                      info_fd=info_fd)
 
 
 def _wait_mounted(mount: Path, drive: subprocess.Popen, seconds: float = 10.0) -> bool:
@@ -141,7 +159,8 @@ def run(projects_root: Path, *, sandbox: bool = True) -> int:
     python = sys.executable
     if not sandbox:
         return subprocess.call([python, str(REPO / "daemon" / "clock_daemon.py"),
-                                "--projects-root", str(projects_root), *clock_arguments(settings)])
+                                "--projects-root", str(projects_root), *clock_arguments(settings),
+                                *lock_arguments()])
     if shutil.which("bwrap") is None:
         print("bwrap is missing: install bubblewrap, or start with --no-sandbox", file=sys.stderr)
         return 1

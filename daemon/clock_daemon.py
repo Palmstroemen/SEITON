@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core import clock_widget as cw  # noqa: E402
 from core.clock import Clock, ClockSettings, default_store, file_writer, local_now  # noqa: E402
-from core.clock_sources import IdleTime, Inhibited, active_file, read_active  # noqa: E402
+from core.clock_sources import KDE_LOCK_AFTER, IdleTime, Inhibited, active_file, read_active  # noqa: E402
 
 logger = logging.getLogger(__name__)
 TICK = 15.0  # seconds
@@ -118,6 +118,12 @@ def drive_writers(drive: Path, projects_root: Path, *, language: str):
     return writer, spent
 
 
+def idle_time(lock_after_minutes: float) -> IdleTime:
+    """The idle time from the session's sources; KDE under Wayland only tells the screen lock,
+    which comes lock_after_minutes after the last input (the launcher reads it from KDE)."""
+    return IdleTime(lock_after=timedelta(minutes=lock_after_minutes))
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="The clock of the time tracking.")
     parser.add_argument("--drive", type=Path, help="the role's /0_Admin/Zeitaufwand (in the sandbox)")
@@ -131,6 +137,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--pause", type=float, default=5.0, help="the pause limit in minutes")
     parser.add_argument("--no-resume", action="store_true")
     parser.add_argument("--no-dead-man", action="store_true")
+    parser.add_argument("--lock-after", type=float, default=KDE_LOCK_AFTER.total_seconds() / 60,
+                        help="KDE: minutes from the last input to the screen lock (0: locked by hand)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -149,7 +157,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     clock.recover(local_now())
     widget = Widget(folder=args.widget or cw.folder(), ledger=ledger, language=args.language,
                     spent=spent, shows=args.recent)
-    service = ClockService(clock, active=args.active or active_file(), idle=IdleTime(), inhibited=Inhibited(),
+    service = ClockService(clock, active=args.active or active_file(), idle=idle_time(args.lock_after),
+                           inhibited=Inhibited(),
                            widget=widget, projects_root=args.projects_root)
 
     ending = threading.Event()

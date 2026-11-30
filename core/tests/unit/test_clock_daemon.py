@@ -117,6 +117,48 @@ def test_the_settings_reach_the_clock(tmp_path, monkeypatch):
     assert "--no-resume" in args and args[args.index("--pause") + 1] == "8.0"
 
 
+def test_the_sandbox_knows_the_desktop_and_the_session(tmp_path, monkeypatch):
+    """Its environment is cleared: without these two the clock would guess its idle source."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    from core.settings import Settings
+    place = sb.Place(home=tmp_path / "home", runtime=tmp_path / "run", dbus="")
+    command = launcher.sandboxed(tmp_path / "Projekte", python="/usr/bin/python3", settings=Settings(),
+                                 mount=launcher.drive_place(str(tmp_path / "run")), place=place)
+    pairs = {(command[i], command[i + 1], command[i + 2]) for i in range(len(command) - 2)}
+    assert ("--setenv", "XDG_CURRENT_DESKTOP", "KDE") in pairs
+    assert ("--setenv", "XDG_SESSION_TYPE", "wayland") in pairs
+
+
+def test_kdes_lock_time_reaches_the_clock(tmp_path, monkeypatch):
+    """Read outside the sandbox (its home is empty), given to the clock as a number."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "none"))
+    (tmp_path / "kscreenlockerrc").write_text("[Daemon]\nTimeout=7\n")
+    assert launcher.lock_arguments() == ["--lock-after", "7.0"]
+
+
+def test_without_kdes_automatic_lock_the_launcher_says_what_the_clock_sees(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "none"))
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    (tmp_path / "kscreenlockerrc").write_text("[Daemon]\nAutolock=false\n")
+    assert launcher.lock_arguments() == ["--lock-after", "0.0"]  # locked by hand: right after the input
+    assert "lock" in capsys.readouterr().err
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "X-Cinnamon")
+    launcher.lock_arguments()
+    assert capsys.readouterr().err == ""  # elsewhere KDE's setting means nothing
+
+
+def test_the_lock_time_reaches_the_idle_sources(monkeypatch):
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    assert cs.LockIdle(lock_after=timedelta(minutes=7)) in daemon.idle_time(7.0).sources
+
+
 def test_the_launcher_sees_when_it_may_not_mount(tmp_path):
     """A process with no_new_privs (started from a sandboxed tool) cannot run the setuid
     fusermount: the launcher says so before it tries."""

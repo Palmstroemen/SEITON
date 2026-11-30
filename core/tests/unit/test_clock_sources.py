@@ -82,6 +82,70 @@ def test_x11_without_its_library_gives_no_idle_time():
     assert cs.X11Idle(load=lambda name: None).idle(None) is None
 
 
+# --- KDE under Wayland: only the screen lock (VM, Plasma 6.8.1, 30 November 2026) -------------
+
+LOCKED = ("org.freedesktop.ScreenSaver", "org.freedesktop.ScreenSaver.GetActive")
+LOCKED_FOR = ("org.freedesktop.ScreenSaver", "org.freedesktop.ScreenSaver.GetActiveTime")
+
+
+def test_kwin_under_wayland_gives_no_idle_time_only_the_lock():
+    """GetSessionIdleTime answers NotSupported there: the clock goes on to the lock."""
+    bus = Bus({LOCKED: "(true,)", LOCKED_FOR: "(uint32 60000,)"})
+    idle = cs.IdleTime(cs.idle_sources("KDE", "wayland", lock_after=timedelta(minutes=5)), run=bus)
+    assert idle() == timedelta(minutes=6)
+
+
+def test_locked_the_idle_time_began_the_lock_time_before_the_lock():
+    """KDE counts how long it is locked in milliseconds, though the method says seconds."""
+    lock = cs.LockIdle(lock_after=timedelta(minutes=5))
+    assert lock.idle(Bus({LOCKED: "(true,)", LOCKED_FOR: "(uint32 779743,)"})) == \
+        timedelta(minutes=5, milliseconds=779743)
+
+
+def test_unlocked_there_was_input_within_the_lock_time():
+    lock = cs.LockIdle(lock_after=timedelta(minutes=5))
+    assert lock.idle(Bus({LOCKED: "(false,)"})) == timedelta(0)
+
+
+def test_locked_without_its_duration_the_lock_time_at_least():
+    lock = cs.LockIdle(lock_after=timedelta(minutes=5))
+    assert lock.idle(Bus({LOCKED: "(true,)"})) == timedelta(minutes=5)
+
+
+def test_without_the_screensaver_the_lock_gives_nothing():
+    assert cs.LockIdle(lock_after=timedelta(minutes=5)).idle(Bus({})) is None
+
+
+def test_the_lock_comes_after_the_real_idle_time():
+    """KDE under X11 still answers GetSessionIdleTime: that one, to the second, is kept."""
+    for session in ("wayland", "x11"):
+        order = cs.idle_sources("KDE", session)
+        assert order.index(cs.FREEDESKTOP) < [type(s) for s in order].index(cs.LockIdle)
+    assert not any(isinstance(s, cs.LockIdle) for s in cs.idle_sources("GNOME", "wayland"))
+
+
+def test_the_lock_time_from_kdes_settings(tmp_path):
+    user, system = tmp_path / "user", tmp_path / "xdg"
+    user.mkdir(), system.mkdir()
+    assert cs.kde_lock_after([user, system]) == timedelta(minutes=5)  # KDE's default
+    (system / "kscreenlockerrc").write_text("[Daemon]\nTimeout=10\n")
+    assert cs.kde_lock_after([user, system]) == timedelta(minutes=10)
+    (user / "kscreenlockerrc").write_text("[Daemon]\nTimeout=3\n")
+    assert cs.kde_lock_after([user, system]) == timedelta(minutes=3)  # the user's wins
+
+
+def test_without_the_automatic_lock_only_a_lock_by_hand_is_a_pause(tmp_path):
+    """Autolock off: the screen is locked by hand, right after the last input."""
+    (tmp_path / "kscreenlockerrc").write_text("[Daemon]\nAutolock=false\nTimeout=10\n")
+    assert cs.kde_lock_after([tmp_path]) is None
+
+
+@pytest.mark.parametrize("text", ["[Daemon]\nTimeout=soon\n", "no ini at all", "[Daemon]\nTimeout=-4\n"])
+def test_a_broken_lock_setting_is_kdes_default(tmp_path, text):
+    (tmp_path / "kscreenlockerrc").write_text(text)
+    assert cs.kde_lock_after([tmp_path]) == timedelta(minutes=5)
+
+
 # --- a video ---------------------------------------------------------------------------------
 
 def test_the_session_manager_says_whether_idle_is_inhibited():

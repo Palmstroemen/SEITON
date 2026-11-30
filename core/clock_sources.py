@@ -2,7 +2,8 @@
 #
 # See "Designdocument Time.md", 4.1 to 4.3. Three things, and nothing more:
 #   - the idle time: how long no input came. Asked from the desktop's idle monitor (Cinnamon,
-#     GNOME), the freedesktop screensaver (KDE) or, on X11, the XScreenSaver extension.
+#     GNOME), the freedesktop screensaver (KDE under X11) or, on X11, the XScreenSaver extension.
+#     KDE under Wayland tells no idle time, only whether the screen is locked and since when.
 #   - whether a program keeps the screensaver away (a video): the session manager's
 #     "idle inhibited" flag (GNOME, Cinnamon), or KDE's power management.
 #   - the active project: the top bar writes it into a small file, the clock reads it.
@@ -12,6 +13,7 @@
 
 from __future__ import annotations
 
+import configparser
 import ctypes
 import ctypes.util
 import json
@@ -21,7 +23,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
 from core.brand import CONFIG_DIR, config_dir
 
@@ -123,6 +125,64 @@ def _load_library(name: str) -> Optional[ctypes.CDLL]:
         return None
 
 
+@dataclass(frozen=True)
+class LockIdle:
+    """KDE under Wayland: KWin answers GetSessionIdleTime with NotSupported and sets no IdleHint
+    in logind; it only tells whether the screen is locked, and for how long (VM, Plasma 6.8.1,
+    30 November 2026). The screen locks lock_after the last input, so locked the idle time is
+    lock_after and the time locked; unlocked there was input within lock_after - shorter pauses
+    are not seen. A lock by hand comes right after the input: lock_after 0."""
+    lock_after: timedelta
+    name: str = "kde-lock"
+
+    def idle(self, run: Run) -> Optional[timedelta]:
+        locked = _call(run, "org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver.GetActive")
+        if not isinstance(locked, bool):
+            return None
+        if not locked:
+            return timedelta(0)
+        since = _call(run, "org.freedesktop.ScreenSaver", "/ScreenSaver",
+                      "org.freedesktop.ScreenSaver.GetActiveTime")
+        if since is None or isinstance(since, bool):
+            return self.lock_after
+        return self.lock_after + timedelta(milliseconds=since)  # milliseconds, though it says seconds
+
+
+KDE_LOCK_AFTER = timedelta(minutes=5)  # KDE's default for the automatic lock
+
+
+def config_dirs() -> List[Path]:
+    """Where desktop settings are looked for, the user's first (XDG base directories)."""
+    home = os.environ.get("XDG_CONFIG_HOME", "").strip() or str(Path.home() / ".config")
+    system = os.environ.get("XDG_CONFIG_DIRS", "").strip() or "/etc/xdg"
+    return [Path(home)] + [Path(part) for part in system.split(":") if part]
+
+
+def kde_lock_after(dirs: Optional[Iterable[Path]] = None) -> Optional[timedelta]:
+    """When KDE locks the screen after the last input (kscreenlockerrc, [Daemon] Timeout in
+    minutes); None when it does not lock by itself (Autolock=false). The user's file wins over
+    the system's; what cannot be read is KDE's default."""
+    found = {}
+    for folder in (config_dirs() if dirs is None else dirs):
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        parser.optionxform = str
+        try:
+            parser.read_string((Path(folder) / "kscreenlockerrc").read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, configparser.Error):
+            continue
+        if parser.has_section("Daemon"):
+            for key in ("Autolock", "Timeout"):
+                if key not in found and parser.has_option("Daemon", key):
+                    found[key] = parser.get("Daemon", key).strip()
+    if found.get("Autolock", "true").lower() == "false":
+        return None
+    try:
+        minutes = int(found.get("Timeout", ""))
+    except ValueError:
+        return KDE_LOCK_AFTER
+    return timedelta(minutes=minutes) if minutes > 0 else KDE_LOCK_AFTER
+
+
 MUFFIN = BusIdle("cinnamon", "org.cinnamon.Muffin.IdleMonitor", "/org/cinnamon/Muffin/IdleMonitor/Core",
                  "org.cinnamon.Muffin.IdleMonitor.GetIdletime", 0.001)
 MUTTER = BusIdle("gnome", "org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core",
@@ -132,8 +192,9 @@ FREEDESKTOP = BusIdle("freedesktop", "org.freedesktop.ScreenSaver", "/org/freede
 X11 = X11Idle()
 
 
-def idle_sources(desktop: str = "", session: str = "") -> List:
-    """The sources to try, the desktop's own first."""
+def idle_sources(desktop: str = "", session: str = "", lock_after: timedelta = KDE_LOCK_AFTER) -> List:
+    """The sources to try, the desktop's own first; on KDE the screen lock last, after the
+    idle time KDE still tells under X11."""
     desktop, session = desktop.lower(), session.lower()
     if "cinnamon" in desktop:
         order = [MUFFIN, FREEDESKTOP]
@@ -143,15 +204,18 @@ def idle_sources(desktop: str = "", session: str = "") -> List:
         order = [FREEDESKTOP, MUFFIN, MUTTER]
     if session != "wayland":
         order.append(X11)
+    if "kde" in desktop:
+        order.append(LockIdle(lock_after=lock_after))
     return order
 
 
 class IdleTime:
     """The idle time from the first source that answers; that one is kept."""
 
-    def __init__(self, sources: Optional[List] = None, run: Run = run_command) -> None:
+    def __init__(self, sources: Optional[List] = None, run: Run = run_command,
+                 lock_after: timedelta = KDE_LOCK_AFTER) -> None:
         self.sources = sources if sources is not None else idle_sources(
-            os.environ.get("XDG_CURRENT_DESKTOP", ""), os.environ.get("XDG_SESSION_TYPE", ""))
+            os.environ.get("XDG_CURRENT_DESKTOP", ""), os.environ.get("XDG_SESSION_TYPE", ""), lock_after)
         self.run = run
         self.source = None
 

@@ -128,12 +128,27 @@ Where the idle time comes from depends on the session (an adapter each, `IdleSou
 |---|---|
 | Cinnamon | Muffin's idle monitor (`org.cinnamon.Muffin.IdleMonitor`, X11 and Wayland) |
 | GNOME | Mutter's idle monitor (`org.gnome.Mutter.IdleMonitor`) |
-| KDE | the freedesktop screensaver (`GetSessionIdleTime`) |
-| any X11 | the XScreenSaver extension (as `xprintidle` does), last |
+| KDE, X11 | the freedesktop screensaver (`GetSessionIdleTime`) |
+| any X11 | the XScreenSaver extension (as `xprintidle` does) |
+| KDE, Wayland | only the screen lock (`GetActive`, `GetActiveTime`), last |
 | Tests | a fake bus and a fake clock |
 
 Tried on the test machine (Cinnamon, X11, 16 November 2026): Muffin and XScreenSaver give the
 same idle time; the freedesktop screensaver does not answer there.
+
+**KDE under Wayland** (VM, Fedora 45, Plasma 6.8.1, 30 November 2026) tells no idle time:
+KWin answers `GetSessionIdleTime` with "NotSupported", and logind's `IdleHint` stays "no". It
+tells only whether the screen is locked and since when (`GetActiveTime`, in milliseconds,
+though the interface says seconds). The screen locks a set time after the last input
+(`kscreenlockerrc`, `[Daemon] Timeout`, 5 minutes by default), so locked the idle time is that
+time and the time locked, and the stretch is closed at the last input as elsewhere. Unlocked
+the clock knows only that there was input within that time: pauses shorter than the lock time
+are not seen. The launcher reads the lock time outside the sandbox and gives it to the clock
+(`--lock-after`); without KDE's automatic lock only a lock by hand is a pause, and the launcher
+says so. The launcher also gives the sandbox `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE`, by
+which the clock chooses its source. Exact pauses under Wayland would need the Wayland protocol
+`ext-idle-notify-v1`, which only a Wayland client can ask: later the Headline, outside the
+sandbox ("docs/Portierung auf andere LINUX Systeme.md", Wayland).
 
 ### 4.3 Video and the dead man's button
 
@@ -301,7 +316,7 @@ session.
 ### 7.3 What the prototype does not close
 
 - **X11** is not needed where the desktop's idle monitor answers over D-Bus (Cinnamon, GNOME,
-  KDE): the sandbox has no X socket. Only the last resort, the XScreenSaver extension, would need
+  KDE; under Wayland KDE's screen lock): the sandbox has no X socket. Only the last resort, the XScreenSaver extension, would need
   it, and on X11 any client with the socket can read the keyboard (the hole Flatpak has on X11).
   The sandbox does not give it.
 - **D-Bus**: idle time and inhibitors are asked over the session bus. Without a filter
