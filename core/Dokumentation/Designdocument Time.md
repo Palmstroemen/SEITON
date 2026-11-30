@@ -130,7 +130,8 @@ Where the idle time comes from depends on the session (an adapter each, `IdleSou
 | GNOME | Mutter's idle monitor (`org.gnome.Mutter.IdleMonitor`) |
 | KDE, X11 | the freedesktop screensaver (`GetSessionIdleTime`) |
 | any X11 | the XScreenSaver extension (as `xprintidle` does) |
-| KDE, Wayland | only the screen lock (`GetActive`, `GetActiveTime`), last |
+| any Wayland | the Headline, which the compositor tells (`ext-idle-notify-v1`), after the desktop's own |
+| KDE, Wayland | the screen lock (`GetActive`, `GetActiveTime`), last |
 | Tests | a fake bus and a fake clock |
 
 Tried on the test machine (Cinnamon, X11, 16 November 2026): Muffin and XScreenSaver give the
@@ -146,9 +147,22 @@ the clock knows only that there was input within that time: pauses shorter than 
 are not seen. The launcher reads the lock time outside the sandbox and gives it to the clock
 (`--lock-after`); without KDE's automatic lock only a lock by hand is a pause, and the launcher
 says so. The launcher also gives the sandbox `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE`, by
-which the clock chooses its source. Exact pauses under Wayland would need the Wayland protocol
-`ext-idle-notify-v1`, which only a Wayland client can ask: later the Headline, outside the
-sandbox ("docs/Portierung auf andere LINUX Systeme.md", Wayland).
+which the clock chooses its source.
+
+**The Headline tells it under Wayland.** Exact pauses need the Wayland protocol
+`ext-idle-notify-v1` (KWin offers version 2), which only a Wayland client can ask. The Headline
+runs in the session all day: it opens a connection of its own to the compositor
+(`core/wayland_idle.py`, libwayland-client through ctypes; it works whether its Qt runs on
+Wayland or on XWayland) and asks for a notice after 60 seconds without input
+(`get_input_idle_notification`: input only, a video does not hold it - the clock asks about
+videos itself). "Idled" means the last input was 60 seconds ago, "resumed" means input now. It
+writes that into `idle.json` beside the active project (`apps/Headline/idle_report.py`), anew
+every minute, and takes the file away at its end. The clock reads it there (in the sandbox under
+`/tmp/seiton/run`, read-only); a word older than 3 minutes is not believed (a Headline that
+crashed), and then the screen lock answers again. Once the Headline answers again it is
+preferred again. With the Headline running, a lock by hand costs no work any more: the pause
+begins 60 seconds after the last input, measured to the second, and pauses under a minute are not
+seen. Tried in the VM (Plasma 6.8.1, 30 November 2026), with the Headline on XWayland.
 
 ### 4.3 Video and the dead man's button
 

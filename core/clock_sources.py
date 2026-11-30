@@ -7,6 +7,9 @@
 #   - whether a program keeps the screensaver away (a video): the session manager's
 #     "idle inhibited" flag (GNOME, Cinnamon), or KDE's power management.
 #   - the active project: the top bar writes it into a small file, the clock reads it.
+#   Under Wayland the idle time also comes from the Headline: the compositor tells it (and only
+#   a Wayland client) "no input for a minute" and "input again" (ext-idle-notify,
+#   core/wayland_idle.py); it writes that into a small file beside the active project.
 #
 # Security: the clock never reads which keys were pressed or where the mouse is; it asks only
 # "how long since the last input?". D-Bus is asked through gdbus, one call each.
@@ -20,6 +23,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -192,9 +196,56 @@ FREEDESKTOP = BusIdle("freedesktop", "org.freedesktop.ScreenSaver", "/org/freede
 X11 = X11Idle()
 
 
-def idle_sources(desktop: str = "", session: str = "", lock_after: timedelta = KDE_LOCK_AFTER) -> List:
-    """The sources to try, the desktop's own first; on KDE the screen lock last, after the
-    idle time KDE still tells under X11."""
+class HeadlineIdle:
+    """Under Wayland: since when no input came, as the Headline writes it (write_idle); a word
+    older than STALE is not believed - the Headline writes every minute, one that is gone would
+    else hold the clock in a pause or out of one. Asked anew even while a later source is kept
+    (retry): it is only a file, and better than the screen lock."""
+    name = "headline"
+    retry = True
+    STALE = 180.0  # seconds
+
+    def __init__(self, place: Path, now: Callable[[], float] = time.time) -> None:
+        self.place = Path(place)
+        self.now = now
+
+    def idle(self, _run: Run = None) -> Optional[timedelta]:
+        try:
+            data = json.loads(self.place.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        since, written = data.get("since"), data.get("written")
+        if not _number(written) or (since is not None and not _number(since)):
+            return None
+        now = self.now()
+        if now - written > self.STALE:
+            return None
+        return timedelta(0) if since is None else timedelta(seconds=max(0.0, now - since))
+
+
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def idle_file() -> Path:
+    """Where the Headline tells the clock since when no input came: beside the active project."""
+    return active_file().with_name("idle.json")
+
+
+def write_idle(place: Path, since: Optional[float], now: float) -> None:
+    """since: when the last input was (seconds since the epoch), None while there is input."""
+    place.parent.mkdir(parents=True, exist_ok=True)
+    temporary = place.with_name(f".{place.name}.writing")
+    temporary.write_text(json.dumps({"since": since, "written": now}), encoding="utf-8")
+    os.replace(temporary, place)
+
+
+def idle_sources(desktop: str = "", session: str = "", lock_after: timedelta = KDE_LOCK_AFTER,
+                 headline: Optional[HeadlineIdle] = None) -> List:
+    """The sources to try, the desktop's own first; under Wayland then the Headline; on KDE the
+    screen lock last, after the idle time KDE still tells under X11."""
     desktop, session = desktop.lower(), session.lower()
     if "cinnamon" in desktop:
         order = [MUFFIN, FREEDESKTOP]
@@ -204,6 +255,8 @@ def idle_sources(desktop: str = "", session: str = "", lock_after: timedelta = K
         order = [FREEDESKTOP, MUFFIN, MUTTER]
     if session != "wayland":
         order.append(X11)
+    elif headline is not None:
+        order.append(headline)
     if "kde" in desktop:
         order.append(LockIdle(lock_after=lock_after))
     return order
@@ -213,14 +266,22 @@ class IdleTime:
     """The idle time from the first source that answers; that one is kept."""
 
     def __init__(self, sources: Optional[List] = None, run: Run = run_command,
-                 lock_after: timedelta = KDE_LOCK_AFTER) -> None:
+                 lock_after: timedelta = KDE_LOCK_AFTER, headline: Optional[HeadlineIdle] = None) -> None:
         self.sources = sources if sources is not None else idle_sources(
-            os.environ.get("XDG_CURRENT_DESKTOP", ""), os.environ.get("XDG_SESSION_TYPE", ""), lock_after)
+            os.environ.get("XDG_CURRENT_DESKTOP", ""), os.environ.get("XDG_SESSION_TYPE", ""), lock_after,
+            headline)
         self.run = run
         self.source = None
 
     def __call__(self) -> Optional[timedelta]:
         if self.source is not None:
+            # A better source that may come back (the Headline) is asked first again.
+            for source in self.sources[:self.sources.index(self.source)]:
+                if getattr(source, "retry", False):
+                    value = source.idle(self.run)
+                    if value is not None:
+                        self.source = source
+                        return value
             value = self.source.idle(self.run)
             if value is not None:
                 return value

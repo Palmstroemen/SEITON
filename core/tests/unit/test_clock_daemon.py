@@ -153,10 +153,30 @@ def test_without_kdes_automatic_lock_the_launcher_says_what_the_clock_sees(tmp_p
     assert capsys.readouterr().err == ""  # elsewhere KDE's setting means nothing
 
 
-def test_the_lock_time_reaches_the_idle_sources(monkeypatch):
+def test_the_lock_time_reaches_the_idle_sources(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
     monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
-    assert cs.LockIdle(lock_after=timedelta(minutes=7)) in daemon.idle_time(7.0).sources
+    assert cs.LockIdle(lock_after=timedelta(minutes=7)) in daemon.idle_time(7.0, tmp_path / "idle.json").sources
+
+
+def test_under_wayland_the_clock_reads_what_the_headline_tells(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    [headline] = [s for s in daemon.idle_time(5.0, tmp_path / "idle.json").sources
+                  if isinstance(s, cs.HeadlineIdle)]
+    assert headline.place == tmp_path / "idle.json"
+
+
+def test_in_the_sandbox_the_idle_file_is_read_where_the_active_project_is(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
+    from core.settings import Settings
+    place = sb.Place(home=tmp_path / "home", runtime=tmp_path / "run", dbus="")
+    command = launcher.sandboxed(tmp_path / "Projekte", python="/usr/bin/python3", settings=Settings(),
+                                 mount=launcher.drive_place(str(tmp_path / "run")), place=place)
+    program = command[command.index("--") + 1:]
+    assert program[program.index("--idle-file") + 1] == str(sb.INSIDE / "run" / cs.idle_file().name)
 
 
 def test_the_launcher_sees_when_it_may_not_mount(tmp_path):

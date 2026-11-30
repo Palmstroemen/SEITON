@@ -40,13 +40,13 @@ from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuick import QQuickWindow  # noqa: E402
 
 from core.brand import getenv  # noqa: E402
-from core.clock_sources import active_file, write_active  # noqa: E402
+from core.clock_sources import active_file, idle_file, write_active  # noqa: E402
 from core.color_schemes import load_scheme  # noqa: E402
 from core.scope_api import ScopeApi, start_place  # noqa: E402  (start_place: shared with SunTree, Scope)
 from core.settings import Settings  # noqa: E402
 from daemon.lens_link import LensLink  # noqa: E402
 from apps.Headline.model import HeadlineModel  # noqa: E402
-from apps.Headline import instance, last_place, popup_place, widgets, x11_dock  # noqa: E402
+from apps.Headline import idle_report, instance, last_place, popup_place, widgets, x11_dock  # noqa: E402
 from apps.Scope.Scope import ThemeIconProvider  # noqa: E402
 from apps.Scope.window_icon import seiton_icon  # noqa: E402
 
@@ -366,11 +366,16 @@ def main(argv: Optional[list] = None) -> int:
     ratio = app.primaryScreen().devicePixelRatio()
     server.panelRequested.connect(lambda anchor: backend.panelRequested.emit(to_logical(anchor, ratio)))
     backend.start_following()
+    # Under Wayland the clock cannot ask how long no input came; the Headline is told and tells it
+    # (Designdocument Time.md, 4.2). None elsewhere.
+    idle = idle_report.IdleReport.start(idle_file())
     if request is not None:
         QTimer.singleShot(0, lambda: backend.panelRequested.emit(to_logical(request["panel"], ratio)))
     from core.quit_on_signal import quit_on_sigterm
     quit_on_sigterm(app)  # kill/logout: link.close() below still unmounts the lens drive (O2)
     code = app.exec()
+    if idle is not None:
+        idle.stop()
     server.close()
     link.close()
     return code

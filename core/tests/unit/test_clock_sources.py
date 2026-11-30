@@ -140,6 +140,62 @@ def test_without_the_automatic_lock_only_a_lock_by_hand_is_a_pause(tmp_path):
     assert cs.kde_lock_after([tmp_path]) is None
 
 
+# --- Wayland: the Headline tells the idle time (ext-idle-notify, core/wayland_idle.py) --------
+
+def test_the_headline_tells_since_when_no_input_came(tmp_path):
+    place = tmp_path / "idle.json"
+    cs.write_idle(place, since=1000.0, now=1060.0)
+    assert cs.HeadlineIdle(place, now=lambda: 1120.0).idle(None) == timedelta(seconds=120)
+
+
+def test_with_input_the_headline_says_there_is_no_idle_time(tmp_path):
+    place = tmp_path / "idle.json"
+    cs.write_idle(place, since=None, now=1000.0)
+    assert cs.HeadlineIdle(place, now=lambda: 1030.0).idle(None) == timedelta(0)
+
+
+@pytest.mark.parametrize("text", [None, "", "not json", "[]", '{"since": "soon", "written": 1000}'])
+def test_without_a_readable_word_from_the_headline_nothing(tmp_path, text):
+    place = tmp_path / "idle.json"
+    if text is not None:
+        place.write_text(text)
+    assert cs.HeadlineIdle(place, now=lambda: 1000.0).idle(None) is None
+
+
+def test_a_headline_that_stopped_telling_is_not_believed(tmp_path):
+    """It writes every minute; a crashed one would else keep the clock in a pause, or out of one."""
+    place = tmp_path / "idle.json"
+    cs.write_idle(place, since=None, now=1000.0)
+    assert cs.HeadlineIdle(place, now=lambda: 1000.0 + 179).idle(None) == timedelta(0)
+    assert cs.HeadlineIdle(place, now=lambda: 1000.0 + 181).idle(None) is None
+
+
+def test_the_idle_file_lies_beside_the_active_project(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    assert cs.idle_file().parent == cs.active_file().parent
+
+
+def test_under_wayland_the_headline_comes_after_the_desktops_own_monitor(tmp_path):
+    headline = cs.HeadlineIdle(tmp_path / "idle.json")
+    kde = cs.idle_sources("KDE", "wayland", headline=headline)
+    assert kde.index(cs.FREEDESKTOP) < kde.index(headline) < [type(s) for s in kde].index(cs.LockIdle)
+    gnome = cs.idle_sources("GNOME", "wayland", headline=headline)
+    assert gnome.index(cs.MUTTER) < gnome.index(headline)
+    assert headline not in cs.idle_sources("X-Cinnamon", "x11", headline=headline)  # X11 tells it itself
+
+
+def test_a_headline_that_comes_back_is_preferred_again(tmp_path):
+    """The lock always answers on KDE: once kept, the Headline would never be asked again."""
+    place = tmp_path / "idle.json"
+    clock = {"now": 1000.0}
+    headline = cs.HeadlineIdle(place, now=lambda: clock["now"])
+    bus = Bus({LOCKED: "(false,)"})
+    idle = cs.IdleTime([headline, cs.LockIdle(lock_after=timedelta(minutes=5))], run=bus)
+    assert idle() == timedelta(0) and isinstance(idle.source, cs.LockIdle)
+    cs.write_idle(place, since=900.0, now=1000.0)
+    assert idle() == timedelta(seconds=100) and idle.source is headline
+
+
 @pytest.mark.parametrize("text", ["[Daemon]\nTimeout=soon\n", "no ini at all", "[Daemon]\nTimeout=-4\n"])
 def test_a_broken_lock_setting_is_kdes_default(tmp_path, text):
     (tmp_path / "kscreenlockerrc").write_text(text)
