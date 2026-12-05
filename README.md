@@ -112,8 +112,9 @@ It installs the missing system packages (after asking, with sudo), puts SEITON's
 into a venv of its own (`~/.local/share/seiton/venv`), adds SEITON to the menu, the launchers
 `seiton` (with its commands: `seiton help`) and `seiton-postfix` to `~/.local/bin`, and the templates to
 `~/.seiton/Templates`. It asks whether SunTree, the Headline and the clock of the time tracking should start at
-login and whether the file browsers should show Markdown previews (`--suntree`, `--headline`,
-`--clock`, `--thumbnailer`; `--yes` asks nothing).
+login, whether the file browsers should show Markdown previews and whether Pandoc and LaTeX should
+come for making PDF, Word and slides from Markdown (`--suntree`, `--headline`, `--clock`,
+`--thumbnailer`, `--render`; `--yes` asks nothing).
 Update: `git pull` and `./install.sh` again. Remove: `./install.sh --uninstall` (settings and
 templates stay).
 

@@ -6,6 +6,7 @@
     ./install.sh --thumbnailer   also Markdown previews in the file browsers
     ./install.sh --headline      also the Headline at login (the line at the top edge)
     ./install.sh --clock         also the time tracking at login (its clock)
+    ./install.sh --render        also Pandoc and LaTeX: Markdown as PDF, Word, slides
     ./install.sh --yes           ask nothing: system packages yes, extras only as given
     ./install.sh --uninstall     take away what it wrote; settings and templates stay
 
@@ -21,6 +22,9 @@ What it does:
 5. The Headline: its launcher, a menu entry that opens its panel (to pin to a taskbar), on
    Cinnamon its applet; on request the Headline at login.
 6. On request SunTree at login and Markdown previews in the file browsers.
+7. On request what `seiton render` needs (a Markdown file as PDF, Word, slides): Pandoc and a
+   LaTeX with lualatex, through the package manager. A Pandoc too old (Mint 21.3 ships 2.9) is
+   said, with where to get a new one.
 
 Everything written outside the venv is listed in ~/.local/share/seiton/installed.txt; uninstalling
 takes exactly that, the venv, and SunTree's login entry.
@@ -54,6 +58,16 @@ PACKAGES = {
     "dnf": ["python3", "fuse", "fuse-libs", "xcb-util-cursor", "poppler-utils", "xdg-utils", "bubblewrap"],
     "zypper": ["python3", "fuse", "libfuse2", "libxcb-cursor0", "poppler-tools", "xdg-utils", "bubblewrap"],
     "pacman": ["python", "fuse2", "xcb-util-cursor", "poppler", "xdg-utils", "bubblewrap"],
+}
+# What seiton render needs (core/render.py): Pandoc, and a LaTeX that sets Pandoc's PDF (the
+# recommended packages hold xcolor and the like; lualatex sets the characters pdflatex does not
+# know, core/render.py falls back to it). Typst would do instead, but no distribution of these
+# ships it yet. Some hundred MB: only on request.
+RENDER_PACKAGES = {
+    "apt": ["pandoc", "texlive-latex-recommended", "texlive-luatex"],
+    "dnf": ["pandoc", "texlive-collection-latexrecommended", "texlive-collection-luatex"],
+    "zypper": ["pandoc", "texlive-collection-latexrecommended", "texlive-collection-luatex"],
+    "pacman": ["pandoc-cli", "texlive-latexrecommended", "texlive-luatex"],
 }
 # The program that tells the manager, the query whether a package is there, the install command.
 FINDS = (("apt-get", "apt"), ("dnf", "dnf"), ("zypper", "zypper"), ("pacman", "pacman"))
@@ -126,6 +140,7 @@ class Options:
     thumbnailer: bool = False
     headline: bool = False  # the Headline at login
     clock: bool = False  # the time tracking's clock at login
+    render: bool = False  # Pandoc and LaTeX for seiton render
     system_packages: bool = True
 
 
@@ -156,10 +171,25 @@ def package_manager(which: Which = shutil.which) -> Optional[str]:
 SAME_AS = {"libfuse2": ("libfuse2t64",)}
 
 
-def missing_packages(manager: str, run: Run) -> List[str]:
+def missing_packages(manager: str, run: Run, packages: Optional[Mapping[str, List[str]]] = None) -> List[str]:
     def there(package: str) -> bool:
         return any(run([*QUERY[manager], name], quiet=True) == 0 for name in (package, *SAME_AS.get(package, ())))
-    return [p for p in PACKAGES[manager] if not there(p)]
+    return [p for p in (packages or PACKAGES)[manager] if not there(p)]
+
+
+def render_missing(manager: str, run: Run) -> List[str]:
+    """What seiton render still lacks from the system."""
+    return missing_packages(manager, run, RENDER_PACKAGES)
+
+
+def pandoc_problem() -> str:
+    """What is wrong with the Pandoc here (none, too old), or "" when it serves."""
+    from core.render import RenderError, find_pandoc  # standard library only
+    try:
+        find_pandoc()
+    except RenderError as problem:
+        return str(problem)
+    return ""
 
 
 class Written:
@@ -209,6 +239,27 @@ def system_packages(places: Places, options: Options, run: Run, ask: Ask, which:
             print("Installing the system packages failed; continuing, some parts may not work.")
     else:
         print(f"Not installed. Later: {' '.join(command)}")
+
+
+def render_tools(options: Options, run: Run, ask: Ask, which: Which) -> None:
+    """Pandoc and LaTeX for seiton render, after asking; then whether the Pandoc is new enough."""
+    if not options.render:
+        return
+    manager = package_manager(which)
+    if manager is None:
+        print("No known package manager. seiton render needs Pandoc 3 and a LaTeX with lualatex (or Typst).")
+        return
+    missing = render_missing(manager, run)
+    if missing:
+        command = [*INSTALL[manager], *missing]
+        if ask(f"For making PDF, Word and slides: {' '.join(missing)}\nInstall them now? ({' '.join(command)})"):
+            if run(command) != 0:
+                print("Installing them failed; seiton render may not make PDFs.")
+        else:
+            print(f"Not installed. Later: {' '.join(command)}")
+    problem = pandoc_problem()
+    if problem:
+        print(problem)
 
 
 def python_packages(places: Places, run: Run) -> None:
@@ -376,6 +427,7 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
     take_over_old_config({"XDG_CONFIG_HOME": str(places.config.parent)})
     print(f"{NAME}: system packages ...")
     system_packages(places, options, run, ask, which)
+    render_tools(options, run, ask, which)
     print(f"{NAME}: Python packages in {places.venv} ...")
     python_packages(places, run)
     print(f"{NAME}: launchers, icon, menu entry ...")
@@ -433,6 +485,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--thumbnailer", action="store_true", help="Markdown previews in the file browsers")
     parser.add_argument("--headline", action="store_true", help="the Headline at login (the line at the top edge)")
     parser.add_argument("--clock", action="store_true", help="the time tracking at login (its clock)")
+    parser.add_argument("--render", action="store_true",
+                        help="Pandoc and LaTeX: Markdown as PDF, Word, slides (seiton render)")
     parser.add_argument("--no-system-packages", action="store_true", help="leave the system packages alone")
     parser.add_argument("--yes", action="store_true", help="ask nothing")
     parser.add_argument("--uninstall", action="store_true", help="take away what was installed")
@@ -452,7 +506,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     clock_wanted = wanted_at_login(args.clock, "Also the time tracking at login (its clock counts the time per "
                                    "project; the Headline comes along, it tells the clock the project)?",
                                    autostart / f"{file_name('clock')}.desktop", ask_extra)
-    install(places, Options(suntree=suntree_wanted, thumbnailer=previews_wanted, headline=headline_wanted, clock=clock_wanted,
+    # Asked while something is missing; once there, an update leaves it be.
+    manager = package_manager()
+    render_wanted = args.render or (manager is not None and not args.no_system_packages
+                                    and bool(render_missing(manager, run_command))
+                                    and ask_extra("Also making PDF, Word and slides from Markdown "
+                                                  "(Pandoc and LaTeX, some hundred MB)?"))
+    install(places, Options(suntree=suntree_wanted, render=render_wanted, thumbnailer=previews_wanted, headline=headline_wanted, clock=clock_wanted,
                             system_packages=not args.no_system_packages), ask=ask)
     return 0
 

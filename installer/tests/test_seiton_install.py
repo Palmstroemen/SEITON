@@ -434,3 +434,51 @@ def test_an_update_does_not_ask_again_for_what_starts_at_login(places, monkeypat
     assert inst.wanted_at_login(False, "Also the Headline at login?", entry,
                                 ask=lambda q: asked.append(q) or False) is False
     assert asked == ["Also the Headline at login?"]
+
+
+# --- on request: making PDF, Word, slides from Markdown (seiton render) ----------------------
+
+def test_every_manager_knows_what_render_needs():
+    for manager, packages in inst.RENDER_PACKAGES.items():
+        text = " ".join(packages)
+        assert "pandoc" in text, manager  # the converter
+        assert "luatex" in text, manager  # lualatex: Unicode fonts
+        assert "latexrecommended" in text.replace("-", ""), manager  # xcolor and the like Pandoc's PDF needs
+
+
+def _render_install(places, runner, render=True, asked=None, pandoc_says=None, monkeypatch=None):
+    if pandoc_says is not None:
+        monkeypatch.setattr(inst, "pandoc_problem", lambda: pandoc_says)
+    inst.install(places, inst.Options(render=render), run=runner,
+                 ask=lambda q: (asked.append(q) if asked is not None else None) or True,
+                 which=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None)
+
+
+def test_render_installs_only_its_missing_packages_after_asking(places, monkeypatch):
+    runner = Runner(installed=inst.PACKAGES["apt"] + ["pandoc", "texlive-luatex"])
+    asked = []
+    _render_install(places, runner, asked=asked, pandoc_says="", monkeypatch=monkeypatch)
+    lines = [c for c in runner.commands if c[:3] == ["sudo", "apt-get", "install"]]
+    assert lines == [["sudo", "apt-get", "install", "-y", "texlive-latex-recommended"]]
+    assert any("texlive-latex-recommended" in q for q in asked)
+
+
+def test_without_render_its_packages_stay_away(places):
+    runner = _install(places, Runner(installed=inst.PACKAGES["apt"]))
+    assert not any("pandoc" in " ".join(c) for c in runner.commands if c[0] == "sudo")
+
+
+def test_a_pandoc_too_old_is_said_with_where_to_get_a_new_one(places, monkeypatch, capsys):
+    runner = Runner(installed=inst.PACKAGES["apt"] + inst.RENDER_PACKAGES["apt"])
+    _render_install(places, runner, pandoc_says="Pandoc 2.9 is too old, 3.0 or newer is needed. "
+                    "The current version is at https://pandoc.org/installing.html.", monkeypatch=monkeypatch)
+    assert "https://pandoc.org/installing.html" in capsys.readouterr().out
+
+
+def test_render_is_asked_only_while_something_is_missing():
+    complete = Runner(installed=inst.RENDER_PACKAGES["apt"])
+    complete.manager = "apt"
+    assert inst.render_missing("apt", complete) == []
+    lacking = Runner(installed=["pandoc"])
+    lacking.manager = "apt"
+    assert inst.render_missing("apt", lacking) == ["texlive-latex-recommended", "texlive-luatex"]
