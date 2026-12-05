@@ -332,10 +332,23 @@ consistent, and SEITON needs it as soon as documents link to each other (2026-12
 - **Keeping links whole belongs in the core service,** as the reconciling of rights does: whoever
   moves a file may be unable to read the documents that point to it, so their Scope cannot mend
   those links.
-- Open: **links by path or by id?** Deep Documents linked by id, so renaming did no harm.
-  Nextcloud has a `fileid`, locally an id could sit in an attribute. But Markdown links are paths,
-  and Obsidian keeps to paths. A way between: the path in the text, the id in the background as a
-  fallback, so the core service can mend a broken path by itself.
+- **No file of links (decided 2026-12-05).** The links are in the documents; a list of them beside
+  would be a second copy that can go stale, a database to keep and to explain. SEITON looks when
+  it needs to know: "The links are in the documents; SEITON looks them up when it needs them."
+  - Live is fast enough, because projects keep the heaps small (measured: 183 Markdown files of
+    the repository in 0.6 s, 349 in all of `~/Dokumente` in 1.7 s; one project far below a
+    second).
+  - Opening a document (are its links whole or locked?) and the description on hover read a file
+    or a few: milliseconds. The one dear question, "who points here?", comes only when Scope
+    renames; it runs in the background and ends with "3 links mended". The check (2) runs on
+    demand. Scope's lists check nothing.
+  - **Links by name,** `[[Budget 2027]]` as in Obsidian: such a link finds its target anywhere in
+    the project, so moving breaks no link, only renaming does, and Scope renames itself. With two
+    files of one name the nearest upwards counts, the rule SEITON already has for templates (the
+    nearest `.seiton/Templates` upwards). Paths and ids (Deep Documents linked by id, Nextcloud
+    has a `fileid`) are not needed for that.
+  - Should it ever be too slow: a cache, never an original, out of sight in `~/.cache/seiton`, not
+    in the project and not synchronised, to be deleted at any time without loss.
 
 ### 5) Who builds what
 - **The core** (library and core service) does it once: which document points to which, whether
