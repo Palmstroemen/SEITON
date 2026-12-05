@@ -1,0 +1,97 @@
+"""PostFix's "Make into" (examples/PostFix/window_render.py): the note is saved, the note about
+rights comes first when there is one, the build runs in the background, the made file opens."""
+
+from pathlib import Path
+
+from examples.PostFix.window_render import WindowRenderMixin
+
+
+class _Editor:
+    def __init__(self, path):
+        self.current_path = path
+
+
+class _Toolbar:
+    def __init__(self):
+        self.making = []
+
+    def set_making(self, text):
+        self.making.append(text)
+
+
+class _Window(WindowRenderMixin):
+    def __init__(self, path, answer=True, note=None):
+        self.editor = _Editor(path)
+        self.bottom_toolbar = _Toolbar()
+        self.saved = 0
+        self.asked, self.started, self.opened, self.told = [], [], [], []
+        self._answer, self._note = answer, note
+
+    def tr(self, text):
+        return text
+
+    def _save_current_document(self):
+        self.saved += 1
+        return True
+
+    # the seams: the dialog, the thread, opening, the rights
+    def _render_ask(self, note):
+        self.asked.append(note)
+        return self._answer
+
+    def _render_start(self, source, fmt):
+        self.started.append((Path(source), fmt))
+
+    def _render_open(self, path):
+        self.opened.append(path)
+
+    def _render_tell(self, text):
+        self.told.append(text)
+
+    def _render_note(self, source, fmt):
+        return self._note
+
+
+def test_make_saves_first_and_builds_in_the_background(tmp_path):
+    note = tmp_path / "Umzug.md"
+    note.write_text("x")
+    w = _Window(note)
+    w.make_into("pdf")
+    assert w.saved == 1 and w.started == [(note, "pdf")] and not w.asked
+    assert w.bottom_toolbar.making == ["Umzug.pdf is being made – one moment"]
+
+
+def test_the_note_about_rights_comes_first(tmp_path):
+    note = tmp_path / "Umzug.md"
+    note.write_text("x")
+    w = _Window(note, answer=False, note="Umzug.pdf will contain …")
+    w.make_into("pdf")
+    assert w.asked == ["Umzug.pdf will contain …"] and not w.started
+
+
+def test_once_made_it_opens_and_the_button_rests(tmp_path):
+    w = _Window(tmp_path / "Umzug.md")
+    w._render_done(True, str(tmp_path / "Umzug.pdf"), "")
+    assert w.opened == [str(tmp_path / "Umzug.pdf")] and w.bottom_toolbar.making == [""]
+
+
+def test_what_went_wrong_is_said(tmp_path):
+    w = _Window(tmp_path / "Umzug.md")
+    w._render_done(False, "", "The LaTeX here lacks xcolor.sty …")
+    assert w.told == ["The LaTeX here lacks xcolor.sty …"] and not w.opened
+
+
+def test_a_note_without_a_file_is_not_made(tmp_path):
+    w = _Window(None)
+    w.make_into("pdf")
+    assert not w.started and w.told
+
+
+def test_offers_follow_the_saved_note(tmp_path, monkeypatch):
+    note = tmp_path / "Umzug.md"
+    note.write_text("# U\n\n## a\n\nx\n\n## b\n\nx\n\n## c\n\nx\n")
+    w = _Window(note)
+    monkeypatch.setattr("examples.PostFix.window_render.shutil.which", lambda name: "/usr/bin/pandoc")
+    assert "slides" in w._render_offers()
+    monkeypatch.setattr("examples.PostFix.window_render.shutil.which", lambda name: None)
+    assert w._render_offers() == []

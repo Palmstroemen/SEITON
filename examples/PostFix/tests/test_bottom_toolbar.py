@@ -42,3 +42,44 @@ def test_the_path_reaches_obsidian_encoded():
 
     assert obsidian_uri("/home/a/Notizen & Ideen/#1.md") == \
         "obsidian://open?path=%2Fhome%2Fa%2FNotizen%20%26%20Ideen%2F%231.md"
+
+
+# --- "Make into": the note as PDF, Word, slides (core/render.py) -----------------------------
+
+@pytest.fixture
+def making(toolbar):
+    toolbar.set_offers_provider(lambda: ["pdf", "docx", "html"])
+    return toolbar
+
+
+def test_make_into_offers_what_fits_the_note(making):
+    assert [b._flyout_label for b in making._primary_buttons] == ["open_in", "print", "make"]
+    assert _offered(making, "make") == ["PDF", "Word document", "Web page"]
+
+
+def test_a_tile_asks_for_its_format(making):
+    asked = []
+    making.makeRequested.connect(asked.append)
+    button = next(b for b in making._primary_buttons if b._flyout_label == "make")
+    making.show_flyout("make", button)
+    from PySide6.QtWidgets import QPushButton
+    tiles = [making.flyout_layout.itemAt(i).widget().findChild(QPushButton) for i in range(making.flyout_layout.count())]
+    tiles[1].click()
+    assert asked == ["docx"]
+
+
+def test_while_it_is_made_the_button_turns_and_says_so(making):
+    button = next(b for b in making._primary_buttons if b._flyout_label == "make")
+    idle = button.text()
+    making.set_making("Umzug.pdf is being made – one moment")
+    assert button.toolTip() == "Umzug.pdf is being made – one moment"
+    first = button.text()
+    making._spin()
+    assert button.text() != first and button.text() != idle  # it turns
+    making.set_making("")
+    assert button.text() == idle and button.toolTip() == "Make into"
+
+
+def test_without_pandoc_there_is_no_make_button(toolbar):
+    toolbar.set_offers_provider(None)
+    assert "make" not in [b._flyout_label for b in toolbar._primary_buttons]

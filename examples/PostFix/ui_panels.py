@@ -650,6 +650,10 @@ class BottomToolbar(QWidget):
 
     printRequested = Signal(str)
     openInRequested = Signal(str)
+    # "Make into": the note as PDF, Word, slides ... (seiton render, core/render.py).
+    makeRequested = Signal(str)
+    MAKE_ICON = "⇢"
+    SPINNER = "◐◓◑◒"
 
     def __init__(self):
         super().__init__()
@@ -671,6 +675,13 @@ class BottomToolbar(QWidget):
         self._flyout_anim = None
         self._primary_button_map = {}
         self._flyout_height = 40
+        # The formats that fit the note now (they grow with it); None: no Pandoc, no button.
+        self._offers_provider = None
+        self._making = ""
+        self._spin_step = 0
+        self._spin_timer = QTimer(self)
+        self._spin_timer.setInterval(150)
+        self._spin_timer.timeout.connect(self._spin)
         self.setMouseTracking(True)
         self.setAttribute(Qt.WA_Hover, True)
         self.main_layout = QVBoxLayout(self)
@@ -709,6 +720,8 @@ class BottomToolbar(QWidget):
             ("⇱", "open_in", self.tr("Open in")),
             ("⎙", "print", self.tr("Print")),
         ]
+        if self._offers_provider is not None:
+            actions.append((self.MAKE_ICON, "make", self.tr("Make into")))
         for icon, action_key, label in actions:
             btn = QPushButton(icon)
             btn.setToolTip(label)
@@ -737,6 +750,50 @@ class BottomToolbar(QWidget):
             self._primary_buttons.append(btn)
             self._primary_button_map[btn] = action_key
         self.primary_layout.addStretch()
+
+    RENDER_ICONS = {
+        "pdf": ["application-pdf", "pdf"],
+        "docx": ["x-office-document", "libreoffice-writer"],
+        "pptx": ["x-office-presentation", "libreoffice-impress"],
+        "slides": ["x-office-presentation", "libreoffice-impress"],
+        "html": ["text-html", "web-browser"],
+    }
+
+    def render_format_name(self, fmt: str) -> str:
+        return {"pdf": self.tr("PDF"), "docx": self.tr("Word document"), "pptx": self.tr("PowerPoint"),
+                "html": self.tr("Web page"), "slides": self.tr("Slides")}.get(fmt, fmt)
+
+    def set_offers_provider(self, provider) -> None:
+        """What "Make into" offers: a callable giving the formats that fit the note now; None
+        (no Pandoc here) leaves the button out."""
+        self._offers_provider = provider
+        self.setup_primary_toolbar()
+
+    def _make_button(self):
+        return next((b for b, key in self._primary_button_map.items() if key == "make"), None)
+
+    def set_making(self, text: str) -> None:
+        """While something is being made, the button turns and says what; "" rests it."""
+        self._making = text
+        button = self._make_button()
+        if text:
+            self._spin_step = 0
+            self._spin()
+            self._spin_timer.start()
+            if button is not None:
+                button.setToolTip(text)
+        else:
+            self._spin_timer.stop()
+            if button is not None:
+                button.setText(self.MAKE_ICON)
+                button.setToolTip(self.tr("Make into"))
+
+    def _spin(self):
+        button = self._make_button()
+        if button is None:
+            return
+        button.setText(self.SPINNER[self._spin_step % len(self.SPINNER)])
+        self._spin_step += 1
 
     def setup_flyout(self):
         parent = self.window()
@@ -774,6 +831,8 @@ class BottomToolbar(QWidget):
                 ("Obsidian", ["obsidian"]),
             ],
             "print": print_items,
+            "make": [(self.render_format_name(fmt), self.RENDER_ICONS.get(fmt, []), fmt)
+                     for fmt in (self._offers_provider() if self._offers_provider else [])],
         }
         for i in reversed(range(self.flyout_layout.count())):
             item = self.flyout_layout.takeAt(i)
@@ -784,6 +843,9 @@ class BottomToolbar(QWidget):
             if primary_action == "print":
                 label, names, printer_name = item
                 widget = self._make_flyout_item(label, names, lambda _, value=printer_name: self.printRequested.emit(value))
+            elif primary_action == "make":
+                label, names, fmt = item
+                widget = self._make_flyout_item(label, names, lambda _, value=fmt: self.makeRequested.emit(value))
             else:
                 label, names = item
                 widget = self._make_flyout_item(label, names, lambda _, value=label: self.openInRequested.emit(value))

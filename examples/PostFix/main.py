@@ -28,6 +28,7 @@ try:
     from .window_tags import WindowTagsMixin
     from .window_acls import WindowAclsMixin
     from .window_theme import WindowThemeMixin
+    from .window_render import WindowRenderMixin
     from .exercise_links import SCHEMES as EXERCISE_SCHEMES, ExerciseLauncher, is_exercise_link
     from .live_file import conflict_copy_path, merge3
     from . import editor_host
@@ -39,6 +40,7 @@ except ImportError:
     from window_tags import WindowTagsMixin
     from window_acls import WindowAclsMixin
     from window_theme import WindowThemeMixin
+    from window_render import WindowRenderMixin
     from exercise_links import SCHEMES as EXERCISE_SCHEMES, ExerciseLauncher, is_exercise_link
     from live_file import conflict_copy_path, merge3
     import editor_host
@@ -125,7 +127,8 @@ def _editor():
     return host
 
 
-class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowThemeMixin, QMainWindow):
+class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowThemeMixin, WindowRenderMixin,
+                    QMainWindow):
     """Main application window."""
     NOTE_STYLE_ALIASES = {
         "postit": "postit",
@@ -297,6 +300,7 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self.init_bottombar_fade()
         self.bottom_toolbar.printRequested.connect(self.print_to_printer)
         self.bottom_toolbar.openInRequested.connect(self.open_in_app)
+        self._init_render()  # "Make into", when Pandoc is here
 
         # Corner widgets (more transparent)
         self.corner_tl = self.make_corner_widget()
