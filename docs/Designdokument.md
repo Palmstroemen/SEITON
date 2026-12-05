@@ -257,6 +257,44 @@ itself: each admin decided what to pass on to the next level.
   for programs, not only for people), plus a small interface: "all `4_Finanz` below here",
   "save into `4_Finanz` of this project, create it if needed".
 
+
+## One Markdown source, many formats (idea, not decided)
+SEITON is Markdown-first: notes, reports, offers and the project's own settings are Markdown
+files. Tools exist that turn one Markdown file into slides, a web page, a PDF and a Word file:
+Pandoc (the engine, in every distribution, also for Windows and macOS), Quarto (built on Pandoc,
+slides and content for one format only, large), Marp (slides only, needs Node). Collected
+2026-12-05, to think about, not to build yet. Not to be confused with exporting a project as a
+zip (`core/Dokumentation/Designdocument Export-Import.md`).
+
+### 1) The look lives in the project
+- The project's look lies in its `.seiton`, like the templates: a stylesheet for slides and web
+  pages, a reference document for Word, a template for PDF, the logo.
+- A document exported in a project takes that project's look, without anyone choosing a
+  template. Subprojects inherit it as they inherit the template folders, and may set their own
+  (a product with a brand of its own).
+- This fits "Vision/Wie aus einem Projekt eine Firma wächst.md": the company gets a corporate
+  design once, and every department and every offer carries it.
+
+### 2) Built files show where they come from
+Once the Markdown file is the source, a slide deck or PDF changed by hand loses the change at the
+next build: the way runs in one direction only. SEITON can make that visible instead of leaving it
+a trap:
+- A built file remembers its source (an attribute such as `user.seiton.source`).
+- Scope shows it as derived (pale, as embryos are), with "built from Report.md"; when the source
+  is newer than the built file, one sees that it is out of date.
+- Opening a built file to edit it offers the source instead.
+
+### 3) The way there
+- In Scope or PostFix: right click on a `.md` file, "As PDF / slides / Word / web page".
+- Where the results go (beside the source, or a fixed place) is open. Examples: a report in
+  `32_Berichte` becomes a PDF for the parent project, an offer in `42_Angebote/Ausgang` a PDF in
+  the company's look.
+- Pandoc as the base, called as a program of its own (its GPL does not reach SEITON this way);
+  Quarto when installed, for slides and per-format content. Distributions ship old Pandocs
+  (Mint 21.3: 2.9 from 2020); slides and templates need a newer one, or Quarto's own.
+- Limits: large numbers, tiles and the like need small extra marks in the Markdown, and PostFix
+  must show them without making the text hard to read. Wait until PostFix is further along.
+
 ---
 
 This document should evolve with the architecture. Keep it concise, practical, and implementation-aligned.
