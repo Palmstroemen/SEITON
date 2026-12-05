@@ -36,7 +36,7 @@ Use portable, file-based formats and compatible registry structures.
 
 ### Window and program
 - `main.py`: `PostFixWindow` (one window per note) and the app; wires the note, sidebars,
-  toolbars and the mixins; lifecycle (save, print, open/send).
+  toolbars and the mixins; lifecycle (save, print, open in another program).
 - `single_instance.py`: one PostFix for all notes (below).
 - `cli.py`: arguments and start.
 
@@ -61,10 +61,6 @@ Use portable, file-based formats and compatible registry structures.
   (`.seiton/Tags.md`), the Obsidian-compatible colour registry.
 - `window_layout.py`, `window_theme.py`: layout and colours of the window.
 - `exercise_links.py`: links of the tutorial (below).
-- `obsidian_embed.py`: optional embed integration; `resize_overlay.py`: resizing the frameless
-  window.
-- `cm_prototype.py`: the first prototype of the editor beside Obsidian (2026-11-03), not used by
-  PostFix.
 
 ## Runtime Flow (High Level)
 1. A start hands its note to the PostFix already running, or becomes it (`single_instance.py`).
@@ -102,6 +98,9 @@ Use portable, file-based formats and compatible registry structures.
   harnesses with settings of their own never reach the user's. `SEITON_POSTFIX_SINGLE=0` turns it off (the former `MYOS_` name is still read).
 - Security: the connection lies in the user's private runtime folder (`$XDG_RUNTIME_DIR`,
   owner-only socket); only existing `.md` files are taken.
+- A note not there yet is made empty in its folder; one in a folder that is not there is an
+  error of the start (no folders are made). A note the running PostFix refuses ends the start
+  with an error too: a second PostFix never takes over the connection of one that answers.
 - A closed note's window is really gone (`WA_DeleteOnClose`); the program ends with the last.
 - On SIGTERM ("Bin fertig" on the test machine) every note is closed as by the user: pending
   edits saved, the connection removed.
@@ -163,7 +162,23 @@ of lesson 7 back on closing:
   added elsewhere both survive.
 - A real conflict (the same lines changed differently): the file keeps the version from outside,
   PostFix's own goes beside it as "<name> (Konflikt).md", and a short notice says so.
-- Every save reconciles first; a note deleted elsewhere is not written back.
+- Every save reconciles first; a note moved or deleted elsewhere is not written back: what was
+  typed goes beside it as "<name> (Konflikt).md" and the window goes on with that copy.
+- Typed text is never dropped quietly: if neither the note nor a copy beside it can be written
+  (no write right, the folder gone), closing asks first.
+
+## The Window's Place
+
+The window's size and place live in the note's front matter (`window_width_px`,
+`window_height_px`, `window_x_permille`, `window_y_permille`) and are no change of the user's:
+
+- Saved quietly where the note can be written, else simply not kept - a note one may only read
+  (write-protected, a read right only) gives no notice, no copy and no question on closing.
+- With typed text waiting to be saved, the place goes with it.
+- A change from outside is taken in first; the place never writes over it.
+- Front matter that is no YAML (`title: Notiz: Wichtig`) is left as it is: nothing is put before
+  it (it would become text of the note), and a notice says that the window's place, the colour
+  and the style are not kept there.
 
 ## Exercise Links (Learning SEITON)
 

@@ -88,7 +88,7 @@ def obsidian_uri(path) -> str:
 
 
 def editor_enabled() -> bool:
-    """The CodeMirror editor (editor_host.py); MYOS_POSTFIX_EDITOR=line brings back the old line
+    """The CodeMirror editor (editor_host.py); SEITON_POSTFIX_EDITOR=line brings back the old line
     editor (smart_editor.py) until it goes."""
     return getenv("POSTFIX_EDITOR", "").strip().lower() != "line"
 
@@ -456,6 +456,7 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
             if hasattr(self.editor, "set_path"):
                 self.editor.set_path(open_path)
             self._watch_current_file()
+            QTimer.singleShot(0, lambda text=self._disk_text: self._say_if_frontmatter_unreadable(text))
         # A note just made by Scope ("New Note", in German "Neue Notiz"): its name is to be given.
         auto_rename = bool(open_path and open_path.stem.lower().startswith(("new note", "neue notiz")))
         self.set_language(ui_language)
@@ -676,6 +677,13 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self._watch_current_file()
         self._sync_note_style_selector_from_document()
         self._reload_tag_context()
+
+    def _say_if_frontmatter_unreadable(self, text: str):
+        """Front matter that is no YAML stays as it is (metadata.py): said once, as nothing
+        PostFix keeps there (the window's place, the colour, the style) is saved then."""
+        metadata = getattr(self.editor, "metadata", None)
+        if metadata is not None and metadata.unreadable_frontmatter(text):
+            self._notify(self.tr("The front matter of this note is no valid YAML: it is left as it is."))
 
     def _notify(self, text: str):
         print(f"[PostFix] {text}", file=sys.stderr)
@@ -995,8 +1003,40 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         available = screen.availableGeometry()
         x_permille = int(((geom.x() - available.x()) / max(1, available.width())) * 1000)
         y_permille = int(((geom.y() - available.y()) / max(1, available.height())) * 1000)
-        self.editor.update_window_metadata(geom.width(), geom.height(), x_permille, y_permille)
-        self._save_current_document()
+        place = (geom.width(), geom.height(), x_permille, y_permille)
+        if self._has_local_changes:
+            # Typed text waits to be saved: the place goes with it.
+            self.editor.update_window_metadata(*place)
+            self._save_current_document()
+            return
+        # Only the window changed: no change of the user's, so nothing to announce, keep
+        # beside or ask about - saved quietly where the note can be written, else left out.
+        # A change from outside is taken in first, so the place never writes over it.
+        self._reconcile_with_disk()
+        if self._has_local_changes:
+            return  # cannot happen without local edits; never written past a merge
+        tracking = self._track_local_changes
+        self._track_local_changes = False
+        try:
+            self.editor.update_window_metadata(*place)
+        finally:
+            self._track_local_changes = tracking
+        self._save_window_place_quietly()
+
+    def _save_window_place_quietly(self):
+        path = getattr(self.editor, "current_path", None)
+        if not path or getattr(self, "_not_utf8", False) or not Path(path).is_file():
+            return
+        if not allowed_at(path, "write"):
+            return
+        content = self.editor.get_markdown()
+        if content == self._disk_text:
+            return
+        try:
+            Path(path).write_text(content, encoding="utf-8")
+        except OSError:
+            return  # write-protected: the place is simply not kept
+        self._disk_text = content
 
     def changeEvent(self, event):
         if event.type() == QEvent.ActivationChange and self.isActiveWindow():
@@ -1075,7 +1115,9 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
             self.editor.set_path(path)
         finally:
             self._track_local_changes = tracking
+        self._not_utf8 = False  # read as UTF-8 above: this note may be saved
         self._set_clean_document_state()
+        self._say_if_frontmatter_unreadable(text)
         self._watch_current_file()
         self._sync_filename_field_from_path(select_all=False)
         self._sync_note_style_selector_from_document()

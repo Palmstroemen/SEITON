@@ -408,18 +408,6 @@ export function createHost(parent, { onChange = () => {}, onLink = () => {}, onS
   };
 }
 
-// One note only (the prototype window, PostFix/cm_prototype.py).
-export function create(parent, { doc = "", onChange = () => {}, onLink = () => {} } = {}) {
-  const host = createHost(parent, { onChange: (_id, text) => onChange(text), onLink: (_id, href) => onLink(href) });
-  host.show("note", doc);
-  return {
-    view: host.view,
-    getDoc: () => host.getDoc("note"),
-    setDoc: (text) => host.setDoc("note", text),
-    focus: () => host.focus(),
-  };
-}
-
 // Scrolls line (0 = the first) to the top (tests).
 export function scrollToLine(view, line) {
   return EditorView.scrollIntoView(view.state.doc.line(line + 1).from, { y: "start", yMargin: 0 });

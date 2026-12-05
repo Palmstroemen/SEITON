@@ -5,7 +5,7 @@ import os
 import signal
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 # Started as a script (python3 examples/PostFix/cli.py): make the repo root importable for
 # `core`, as apps/Scope/Scope.py does. As a module (python3 -m examples.PostFix.main) it already is.
@@ -15,9 +15,9 @@ if not __package__:
 from core.brand import getenv
 
 try:
-    from .single_instance import InstanceServer, hand_over, server_name
+    from .single_instance import InstanceServer, alive, hand_over, server_name
 except ImportError:
-    from single_instance import InstanceServer, hand_over, server_name
+    from single_instance import InstanceServer, alive, hand_over, server_name
 
 
 def _language_setting() -> str:
@@ -43,16 +43,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def note_to_open(path: Optional[str]) -> Optional[Path]:
+def note_to_open(path: Optional[str]) -> Union[Path, None, bool]:
     """The note a start asks for. One not there yet (postfix neu.md) is made empty in its folder,
     as an editor does: else the running PostFix refused it, a second one started, and what was
-    typed into its window had no file to go to."""
+    typed into its window had no file to go to. False for a note in a folder that is not there
+    (a typo): no folders are made."""
     if not path:
         return None
     candidate = Path(path).expanduser()
     if candidate.suffix.lower() != ".md":
         return None
-    if not candidate.exists() and candidate.parent.is_dir():
+    if not candidate.exists() and not candidate.parent.is_dir():
+        return False
+    if not candidate.exists():
         try:
             candidate.touch(exist_ok=True)
         except OSError:
@@ -68,12 +71,21 @@ def main() -> int:
     take_over_old_config()
 
     open_path = note_to_open(args.path)
+    if open_path is False:
+        print(f"PostFix: {args.path}: no such folder", file=sys.stderr)
+        return 2
 
     # One PostFix for all notes (single_instance.py): a later start hands its note over and ends
     # - before loading the rest of PostFix, which only the running one needs.
     single = getenv("POSTFIX_SINGLE", "1") != "0"
-    if single and hand_over(server_name(), str(open_path.resolve()) if open_path else None):
+    wanted = str(open_path.resolve()) if open_path else None
+    if single and hand_over(server_name(), wanted):
         return 0
+    if single and alive(server_name()):
+        # Running, but it refused the note (no Markdown file): said here, and no second PostFix
+        # takes over its connection.
+        print(f"PostFix: did not open {args.path}: no Markdown note", file=sys.stderr)
+        return 2
 
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QIcon
@@ -133,7 +145,9 @@ def main() -> int:
 
     if single:  # this one is the PostFix now: it takes the notes of later starts
         server = InstanceServer(server_name(), app)
-        server.listen()
+        if not server.listen():
+            # Another one came up meanwhile (two starts at once): it gets the note.
+            return 0 if hand_over(server_name(), wanted) else 2
         server.openRequested.connect(open_window)
 
     open_window(open_path)

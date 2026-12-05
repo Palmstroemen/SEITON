@@ -69,6 +69,17 @@ def test_enforced_viewer_without_read_on_acls_sees_nothing(tmp_path, monkeypatch
     assert wa.acl_principals_for_document(note) != []
 
 
+def test_a_mistyped_mode_shows_the_rights_to_no_one_who_may_not_read_them(tmp_path, monkeypatch):
+    # Re-check 2026-11-20: the core enforces an unknown mode (fails closed), the sidebar read
+    # the variable itself and showed everything.
+    root = _project(tmp_path)
+    note = root / "finanz" / "plan.md"
+    note.write_text("x")
+    monkeypatch.setenv(env_name("ACL_MODE"), "enforced")
+    monkeypatch.setenv(env_name("ACL_USER"), "bertha")
+    assert wa.acl_principals_for_document(note) == []
+
+
 class _Sidebar:
     def __init__(self):
         self.principals = None

@@ -2,11 +2,10 @@
 
 from pathlib import Path
 
-from core.acl_enforcement import allowed_at
+from core.acl_enforcement import allowed_at, configured_mode
 from core.acl_edit import ACLEditError, ACLSelfLockoutError, can_edit, own_rule, set_role_rights, set_user_roles
 from core.acl_view import RIGHTS_ORDER, ACLView
 from core.identity import acl_user_for
-from core.brand import getenv
 
 
 def acl_principals_for_document(path: Path | None) -> list[dict]:
@@ -21,9 +20,8 @@ def acl_principals_for_document(path: Path | None) -> list[dict]:
     if view is None:
         return []
     # Security: with enforcement on, only a user who may read ACLs.md sees its content
-    # (same rule as Scope's ACL panel).
-    mode = str(getenv("ACL_MODE") or "off").strip().lower()
-    viewer = acl_user_for(path) if mode == "enforce" else None
+    # (same rule as Scope's ACL panel), and a mode it does not know enforces, as in the core.
+    viewer = acl_user_for(path) if configured_mode() == "enforce" else None
     if not view.may_view(viewer):
         return []
     return [

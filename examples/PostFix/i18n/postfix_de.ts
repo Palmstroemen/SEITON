@@ -244,14 +244,14 @@ Dein Name (freiwillig):</translation>
     <name>PostFixWindow</name>
     <message>
         <location filename="../main.py" line="173"/>
-        <location filename="../main.py" line="471"/>
+        <location filename="../main.py" line="472"/>
         <source>PostFix</source>
         <translation>PostFix</translation>
     </message>
     <message>
         <location filename="../main.py" line="244"/>
-        <location filename="../main.py" line="492"/>
-        <location filename="../main.py" line="757"/>
+        <location filename="../main.py" line="493"/>
+        <location filename="../main.py" line="765"/>
         <source>Focus mode</source>
         <translation>Fokusmodus</translation>
     </message>
@@ -261,54 +261,59 @@ Dein Name (freiwillig):</translation>
         <translation>Diese Notiz ist kein UTF-8: Sie wird gezeigt, aber nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="490"/>
+        <location filename="../main.py" line="491"/>
         <source>File name</source>
         <translation>Dateiname</translation>
     </message>
     <message>
-        <location filename="../main.py" line="599"/>
+        <location filename="../main.py" line="600"/>
         <source>You may not change this note.</source>
         <translation>Diese Notiz darfst du nicht ändern.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="611"/>
-        <location filename="../main.py" line="626"/>
-        <location filename="../main.py" line="713"/>
+        <location filename="../main.py" line="612"/>
+        <location filename="../main.py" line="627"/>
+        <location filename="../main.py" line="721"/>
         <source>Could not save: %1</source>
         <translation>Konnte nicht speichern: %1</translation>
     </message>
     <message>
-        <location filename="../main.py" line="635"/>
+        <location filename="../main.py" line="636"/>
         <source>The note was moved or deleted elsewhere. Your text is kept in: %1</source>
         <translation>Die Notiz wurde anderswo verschoben oder gelöscht. Dein Text liegt in: %1</translation>
     </message>
     <message>
-        <location filename="../main.py" line="717"/>
+        <location filename="../main.py" line="686"/>
+        <source>The front matter of this note is no valid YAML: it is left as it is.</source>
+        <translation>Das Front Matter dieser Notiz ist kein gültiges YAML: Es bleibt, wie es ist.</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="725"/>
         <source>Changed elsewhere at the same place. Your version is kept beside it: %1</source>
         <translation>An derselben Stelle anderswo geändert. Deine Fassung liegt daneben: %1</translation>
     </message>
     <message>
-        <location filename="../main.py" line="842"/>
+        <location filename="../main.py" line="850"/>
         <source>You may not rename this note.</source>
         <translation>Diese Notiz darfst du nicht umbenennen.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="848"/>
+        <location filename="../main.py" line="856"/>
         <source>Rules are waiting for this name. Choose another one.</source>
         <translation>Für diesen Namen warten schon Regeln. Wähle einen anderen.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="896"/>
+        <location filename="../main.py" line="904"/>
         <source>Style: Auto</source>
         <translation>Stil: Auto</translation>
     </message>
     <message>
-        <location filename="../main.py" line="1104"/>
+        <location filename="../main.py" line="1146"/>
         <source>Not saved</source>
         <translation>Nicht gespeichert</translation>
     </message>
     <message>
-        <location filename="../main.py" line="1105"/>
+        <location filename="../main.py" line="1147"/>
         <source>This note could not be saved, nor a copy beside it. Close anyway and lose the changes?</source>
         <translation>Diese Notiz ließ sich nicht speichern, auch keine Kopie daneben. Trotzdem schließen und die Änderungen verlieren?</translation>
     </message>
@@ -349,18 +354,18 @@ Dein Name (freiwillig):</translation>
 <context>
     <name>WindowAclsMixin</name>
     <message>
-        <location filename="../window_acls.py" line="62"/>
-        <location filename="../window_acls.py" line="76"/>
+        <location filename="../window_acls.py" line="60"/>
+        <location filename="../window_acls.py" line="74"/>
         <source>No note is open.</source>
         <translation>Keine Notiz geöffnet.</translation>
     </message>
     <message>
-        <location filename="../window_acls.py" line="84"/>
+        <location filename="../window_acls.py" line="82"/>
         <source>You may not change the rights here.</source>
         <translation>Du darfst die Rechte hier nicht ändern.</translation>
     </message>
     <message>
-        <location filename="../window_acls.py" line="86"/>
+        <location filename="../window_acls.py" line="84"/>
         <source>You would lose your own right to change the rights.</source>
         <translation>Damit würdest du dein eigenes Recht verlieren, Rechte zu ändern.</translation>
     </message>

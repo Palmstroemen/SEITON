@@ -1,4 +1,4 @@
-"""PostFix windows with the one editor (the default; MYOS_POSTFIX_EDITOR=line brings back the
+"""PostFix windows with the one editor (the default; SEITON_POSTFIX_EDITOR=line brings back the
 old one): the note being edited gets the CodeMirror editor, the others keep their rendering; what
 is typed is saved as before (front matter kept, changes from outside merged), links open notes in
 the same window."""

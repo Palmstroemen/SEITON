@@ -47,6 +47,18 @@ def accepted_path(value) -> Union[str, None, bool]:
     return str(path)
 
 
+def alive(name: str, timeout_ms: int = 500) -> bool:
+    """Whether a PostFix answers on name's socket (connecting is enough): then a start whose
+    note was refused ends instead of becoming a second PostFix."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(timeout_ms / 1000)
+            connection.connect(socket_path(name))
+    except OSError:
+        return False
+    return True
+
+
 def hand_over(name: str, path: Optional[str], timeout_ms: int = 1500) -> bool:
     """Give path to the PostFix running under name; False when none runs (or it refused).
     Plain Python, no Qt: a later start hands over quickly and ends."""
@@ -98,6 +110,10 @@ def _server_class():
             self.server.newConnection.connect(self._accept)
 
         def listen(self) -> bool:
+            """False when another PostFix answers there: Qt would put its own socket over the
+            living one, and later starts no longer reached the first (as the Headline, H6)."""
+            if alive(self.name):
+                return False
             if self.server.listen(self.path):
                 return True
             # Left over from a PostFix that ended without cleaning up (hand_over found nobody).

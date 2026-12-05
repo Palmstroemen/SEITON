@@ -136,7 +136,59 @@ def test_a_note_not_there_yet_is_made_for_the_start(tmp_path):
 
     new = tmp_path / "neu.md"
     assert note_to_open(str(new)) == new and new.exists() and new.read_text() == ""
-    assert note_to_open(str(tmp_path / "fehlt" / "x.md")) == tmp_path / "fehlt" / "x.md"
+    assert note_to_open(str(tmp_path / "fehlt" / "x.md")) is False  # no such folder: an error
     assert not (tmp_path / "fehlt").exists()  # no folders made
     assert note_to_open(str(tmp_path / "bild.png")) is None and not (tmp_path / "bild.png").exists()
     assert note_to_open(None) is None
+
+
+def _start(*args, env=None):
+    return subprocess.run([sys.executable, str(REPO / "examples" / "PostFix" / "cli.py"), *args],
+                          env=env, capture_output=True, text=True, timeout=30)
+
+
+def test_a_note_in_a_folder_not_there_is_an_error_not_a_second_postfix(tmp_path):
+    # Re-check 2026-11-20 (rest of PF10): the running PostFix refused it, a second one started
+    # and took over the connection - later starts no longer reached the first.
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", XDG_CONFIG_HOME=str(tmp_path / "config"))
+    result = _start(str(tmp_path / "Tippfehler" / "Neu.md"), env=env)
+    assert result.returncode == 2
+    assert "Tippfehler" in result.stderr and "no such folder" in result.stderr
+    assert not (tmp_path / "Tippfehler").exists()
+
+
+def test_a_second_postfix_does_not_take_the_connection_of_one_running(app):
+    # As the Headline (H6): Qt would put its own socket over the living one.
+    name = f"{PREFIX}test-{os.getpid()}-twice"
+    first = si.InstanceServer(name)
+    assert first.listen()
+    try:
+        second = si.InstanceServer(name)
+        assert second.listen() is False
+        assert si.alive(name) and first.server.isListening()
+    finally:
+        first.close()
+    assert not si.alive(name)
+
+
+def test_a_note_the_running_postfix_refuses_starts_no_second_one(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    server = si.InstanceServer(si.server_name())
+    assert server.listen()
+    folder = tmp_path / "Ordner.md"  # a folder: refused, it is no note
+    folder.mkdir()
+    try:
+        client = subprocess.Popen([sys.executable, str(REPO / "examples" / "PostFix" / "cli.py"), str(folder)],
+                                  env=dict(os.environ, QT_QPA_PLATFORM="offscreen"),
+                                  stderr=subprocess.PIPE, text=True)
+        deadline = time.time() + 20
+        while client.poll() is None and time.time() < deadline:
+            _spin(app, 0.05)
+        err = client.stderr.read()
+        assert client.returncode == 2, err
+        assert "did not open" in err
+        assert server.server.isListening() and si.alive(si.server_name())
+    finally:
+        if client.poll() is None:
+            client.kill()
+        server.close()
