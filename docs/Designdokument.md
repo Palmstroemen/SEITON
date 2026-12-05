@@ -337,7 +337,27 @@ consistent, and SEITON needs it as soon as documents link to each other (2026-12
   and Obsidian keeps to paths. A way between: the path in the text, the id in the background as a
   fallback, so the core service can mend a broken path by itself.
 
-Order, if built: 1 first (small, much use), 2 with Scope's moving, 3 after the new PostFix.
+### 5) Who builds what
+- **The core** (library and core service) does it once: which document points to which, whether
+  a person may read a path (`core/acl_enforcement.py` has most of it), mending links on moving,
+  the check, and what protected parts an export holds and who sees where it goes. Everyone else
+  asks the core, so the logic exists once.
+- **The CLI** is its first client, testable without any window: `seiton links check`, `seiton
+  links to <file>` (who points here), `seiton index 1_Info/11_Einstieg`, `seiton export --pdf`
+  with the same note the dialog will show.
+- **Scope** is the largest: descriptions on hover, the folder overview, built files pale with
+  "built from …", and above all mending links, since Scope is what moves and renames.
+- **PostFix**: links with lock or red, embeds, moving sections out, export with the note.
+- **An Obsidian plugin** (not there yet): the same in Obsidian, asking the core through its local
+  interface. Markdown first: whoever uses Obsidian keeps it and still gets rights and locks.
+- **Exporter and importer** (cloud sync, USB sticks): a stick knows no rights, so copying a project
+  branch onto it gets the same note as a PDF ("contains 4_Finanz …"); importing restores links and
+  descriptions.
+- Later perhaps the Nextcloud app: the locks in the web view of a Markdown file.
+
+Order, if built: the core and the CLI first, then Scope, PostFix, the Obsidian plugin; exporter
+and importer with the cloud work. Of the pieces: 1 first (small, much use), 2 with Scope's
+moving, 3 after the new PostFix.
 
 ## One Markdown source, many formats (idea, not decided)
 SEITON is Markdown-first: notes, reports, offers and the project's own settings are Markdown
