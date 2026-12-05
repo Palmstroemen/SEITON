@@ -131,3 +131,18 @@ def test_toc_is_passed_on(built, monkeypatch):
                         lambda source, fmt, out=None, *, force=False, style=True, toc=False: seen.append(toc) or Path("x"))
     seiton_render.main(["Bericht.md", "--toc"])
     assert seen == [True]
+
+
+def test_the_rights_note_comes_before_the_build(built, monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr(seiton_render, "rights_note_text",
+                        lambda source, target: asked.append(Path(target).name) or "Bilanz.pdf will contain …")
+    assert seiton_render.main(["Bilanz.md"]) == 0
+    said = capsys.readouterr()
+    assert asked == ["Bilanz.pdf"] and "Note: Bilanz.pdf will contain …" in said.err and built
+
+
+def test_quiet_leaves_the_note_out(built, monkeypatch, capsys):
+    monkeypatch.setattr(seiton_render, "rights_note_text", lambda source, target: "something")
+    seiton_render.main(["Bilanz.md", "--quiet"])
+    assert "something" not in capsys.readouterr().err

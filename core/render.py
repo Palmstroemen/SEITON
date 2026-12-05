@@ -310,3 +310,52 @@ def render_again(folder: PathLike, *, style: bool = True, which: Which = shutil.
         except RenderError as problem:
             results.append((target, str(problem)))
     return results
+
+
+# --- the note before building: what the built file holds, and who sees where it goes ----------
+
+@dataclass(frozen=True)
+class RightsNote:
+    """The source is read by fewer people than where its built file goes."""
+    groups: List[str]  # the roles that may read the source, as written in ACLs.md
+    more: List[str]  # people who may read where the built file goes, but not the source
+    outside: bool  # the built file goes where no rules of a project reach
+
+
+def _readers(view, path) -> set:
+    return {user for user in view.policy.users if "read" in view.rights_for_user(user, path)}
+
+
+def rights_note(source: PathLike, target: PathLike) -> Optional[RightsNote]:
+    """The note to show before `source` is built into `target`, or None when there is nothing to
+    say: no rules govern the source, or no one reads the target who may not read the source.
+    Exporting is not refused (docs/Designdokument.md): this only says what the file holds."""
+    from core.acl_view import ACLView  # the rights only when asked: render runs without them
+
+    view = ACLView.for_path(source)
+    if view is None:
+        return None
+    readers = _readers(view, source)
+    groups = sorted(p.name for p in view.principals(source) if p.kind == "role" and "read" in p.rights)
+    there = ACLView.for_path(Path(target).absolute().parent)
+    if there is None:
+        if readers >= set(view.policy.users):
+            return None  # everyone of the project reads it anyway
+        return RightsNote(groups, [], outside=True)
+    more = _readers(there, target) - readers
+    if not more:
+        return None
+    return RightsNote(groups, sorted(there.policy.display_name(user) for user in more), outside=False)
+
+
+def rights_note_text(source: PathLike, target: PathLike) -> Optional[str]:
+    """The note in words, or None."""
+    note = rights_note(source, target)
+    if note is None:
+        return None
+    source, target = Path(source), Path(target)
+    held = (f"{target.name} will contain {source.name}, which only "
+            f"{', '.join(note.groups) or 'few'} may read.")
+    if note.outside:
+        return f"{held} It goes outside the project's rights: whoever gets it can read it."
+    return f"{held} Where it goes, {', '.join(note.more)} can read it too."

@@ -5,7 +5,8 @@ seiton render - a Markdown file as PDF, Word, PowerPoint, web page or slides.
 
 Pandoc does the work (core/render.py). The result lies beside the source unless --out says
 otherwise, and remembers its source: building again overwrites it, a file of the same name that
-was not built from this source is left alone (--force overwrites it). The look is the
+was not built from this source is left alone (--force overwrites it). When the result goes
+where people read it who may not read its source, a note says so first (--quiet: none). The look is the
 project's: the nearest .seiton/Style above the source (reference.docx, reference.pptx,
 style.css, pdf.typ or pdf.tex, pandoc.yaml); --no-style leaves it out.
 
@@ -22,7 +23,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.brand import COMMAND  # noqa: E402
-from core.render import FORMATS, STYLE_REL, RenderError, offers_for, render, render_again  # noqa: E402
+from core.render import (FORMATS, STYLE_REL, RenderError, offers_for, render, render_again,  # noqa: E402
+                         rights_note_text, target_for)
 
 
 def parse_args(args=None) -> argparse.Namespace:
@@ -43,6 +45,8 @@ def parse_args(args=None) -> argparse.Namespace:
     parser.add_argument("--offers", action="store_true",
                         help="only list the formats that fit the file now, one per line")
     parser.add_argument("--toc", action="store_true", help="with a table of contents")
+    parser.add_argument("--quiet", action="store_true",
+                        help="no note when the result goes where more people read it than its source")
     parser.add_argument("--no-style", dest="style", action="store_false",
                         help=f"Pandoc's own look instead of the project's ({STYLE_REL})")
     parsed = parser.parse_args(args)
@@ -98,6 +102,10 @@ def main(argv=None) -> int:
     for source in args.sources:
         for fmt in formats:
             try:
+                if not args.quiet:
+                    note = rights_note_text(source, target_for(source, fmt, args.out))
+                    if note:
+                        print(f"Note: {note}", file=sys.stderr)
                 print(render(source, fmt, args.out, force=args.force, style=args.style, toc=args.toc))
             except RenderError as problem:
                 print(f"{COMMAND} render: {problem}", file=sys.stderr)
