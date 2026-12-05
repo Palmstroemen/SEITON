@@ -298,6 +298,34 @@ because SEITON works on files and Markdown, not on Google Docs (2026-12-05).
 - Left out: per-user views of a document ("finance", "technology"). SEITON has lenses for that,
   on folders; sections of one document do not need them.
 
+### 4) Links across rights
+A link may point to a document in a folder with other rights: a note readable by all links to
+`4_Finanz`, which only some may read. The reader sees the link but cannot follow it. That is
+consistent, and SEITON needs it as soon as documents link to each other (2026-12-05).
+- **The link itself may be seen:** its text is the author's, who may read both sides.
+- **Nothing SEITON would fetch from the target may be seen:** not its short description on hover
+  (1), not a preview, not an embed's content. Otherwise the tooltip leaks what the rights
+  protect. This belongs in 1 and 3 from the start.
+- **Locked and broken look the same to the reader.** Telling them apart would reveal whether a
+  file exists in a folder one may not read (Nextcloud, too, shows such a file as simply not
+  there). The reader sees one state, "out of your reach": pale, with a lock. Red stays for
+  broken links, as in wikis, and only for whoever could see the target; the check (2) runs in the
+  core service with its rights and tells the project's admin.
+- A click on the lock may offer "ask for access": a message to the project's admin.
+- **Embedded sections show each reader what they may read;** the others stand as "section locked".
+  So the per-user views left out above come back by themselves, through the rights, with no
+  second version and no setting.
+- **Exporting fixes what the exporter sees.** A PDF is set in stone as one sees one's work now, to
+  show it; from then on it is the exporter's to decide whom to show it. That is what exporting
+  means today, so SEITON does not stand in the way (no warning, no export per role).
+- **Keeping links whole belongs in the core service,** as the reconciling of rights does: whoever
+  moves a file may be unable to read the documents that point to it, so their Scope cannot mend
+  those links.
+- Open: **links by path or by id?** Deep Documents linked by id, so renaming did no harm.
+  Nextcloud has a `fileid`, locally an id could sit in an attribute. But Markdown links are paths,
+  and Obsidian keeps to paths. A way between: the path in the text, the id in the background as a
+  fallback, so the core service can mend a broken path by itself.
+
 Order, if built: 1 first (small, much use), 2 with Scope's moving, 3 after the new PostFix.
 
 ## One Markdown source, many formats (idea, not decided)
