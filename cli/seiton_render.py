@@ -12,6 +12,7 @@ style.css, pdf.typ or pdf.tex, pandoc.yaml); --no-style leaves it out.
     seiton render Bericht.md                  Bericht.pdf
     seiton render Bericht.md --to docx,slides Bericht.docx, Bericht.slides.html
     seiton render *.md --out Ausgang          each as PDF into Ausgang/
+    seiton render --again [FOLDER]            build again what is out of date below FOLDER
 """
 
 import argparse
@@ -20,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.brand import COMMAND  # noqa: E402
-from core.render import FORMATS, STYLE_REL, RenderError, render  # noqa: E402
+from core.render import FORMATS, STYLE_REL, RenderError, render, render_again  # noqa: E402
 
 
 def parse_args(args=None) -> argparse.Namespace:
@@ -28,7 +29,10 @@ def parse_args(args=None) -> argparse.Namespace:
         prog=f"{COMMAND} render",
         description="Build a Markdown file as PDF, Word, PowerPoint, web page or slides (with Pandoc).",
     )
-    parser.add_argument("sources", nargs="+", metavar="FILE", help="the Markdown file(s)")
+    parser.add_argument("sources", nargs="*", metavar="FILE",
+                        help="the Markdown file(s); with --again the folder(s), here by default")
+    parser.add_argument("--again", action="store_true",
+                        help="build again every built file below the folder(s) whose source is newer")
     parser.add_argument("--to", action="append", metavar="FORMAT",
                         help=f"{', '.join(FORMATS)}; several with commas or repeated (default: pdf)")
     parser.add_argument("--out", metavar="PATH",
@@ -37,7 +41,25 @@ def parse_args(args=None) -> argparse.Namespace:
                         help="overwrite a file of the same name that was not built from this source")
     parser.add_argument("--no-style", dest="style", action="store_false",
                         help=f"Pandoc's own look instead of the project's ({STYLE_REL})")
-    return parser.parse_args(args)
+    parsed = parser.parse_args(args)
+    if not parsed.sources and not parsed.again:
+        parser.error("a Markdown file is needed (or --again)")
+    return parsed
+
+
+def again(folders, style: bool) -> int:
+    failed = built = False
+    for folder in folders or ["."]:
+        for target, problem in render_again(folder, style=style):
+            if problem:
+                print(f"{COMMAND} render: {target}: {problem}", file=sys.stderr)
+                failed = True
+            else:
+                print(target)
+                built = True
+    if not failed and not built:
+        print("Nothing is out of date.")
+    return 1 if failed else 0
 
 
 def formats_of(given) -> list:
@@ -48,6 +70,8 @@ def formats_of(given) -> list:
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    if args.again:
+        return again(args.sources, args.style)
     formats = formats_of(args.to)
     unknown = [fmt for fmt in formats if fmt not in FORMATS]
     if unknown:

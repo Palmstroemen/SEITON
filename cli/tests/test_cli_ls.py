@@ -212,3 +212,28 @@ def test_roentgen_without_a_number_fills_the_terminal(tmp_path, capsys, monkeypa
     Lister(str(tmp_path)).list_roentgen()
 
     assert "📄 a.jpg   (in Fotos)" in capsys.readouterr().out
+
+
+def _built(folder, name, ending, source_newer=False):
+    from core.render import mark_built
+    source, target = folder / f"{name}.md", folder / f"{name}{ending}"
+    source.write_text("x")
+    target.write_text("y")
+    mark_built(target, source)
+    old, new = 1_700_000_000, 1_700_000_100
+    os.utime(source, (new, new) if source_newer else (old, old))
+    os.utime(target, (old, old) if source_newer else (new, new))
+    return source, target
+
+
+def test_a_built_file_says_where_it_comes_from(tmp_path, capsys):
+    if not hasattr(os, "setxattr"):
+        pytest.skip("no extended attributes here")
+    _built(tmp_path, "Bericht", ".pdf")
+    _built(tmp_path, "Folien", ".slides.html", source_newer=True)
+    (tmp_path / "Brief.pdf").write_text("by hand")
+    Lister(str(tmp_path)).list_normal()
+    lines = capsys.readouterr().out.splitlines()
+    assert "📄 Bericht.pdf   (built from Bericht.md)" in lines
+    assert "📄 Folien.slides.html   (built from Folien.md, out of date)" in lines
+    assert "📄 Brief.pdf" in lines

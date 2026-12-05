@@ -15,7 +15,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Callable, Optional, Tuple, Union
+from dataclasses import dataclass
+from typing import Callable, List, Optional, Tuple, Union
 
 from core.brand import META_DIR, XATTR_PREFIX
 
@@ -192,3 +193,69 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         raise RenderError(f"Pandoc could not build {target.name}:\n{said}")
     mark_built(target, source)
     return target
+
+
+# --- built files: from what, and out of date --------------------------------------------------
+
+@dataclass(frozen=True)
+class Built:
+    """What SEITON knows of a file it built."""
+    source: Path
+    stale: bool  # the source changed after the build
+    lost: bool  # the source is no longer where the mark says
+
+
+def format_of(target: PathLike) -> Optional[str]:
+    """The format a file was built as, from its ending; None for an ending SEITON does not build."""
+    name = Path(target).name
+    for fmt, (ending, _) in sorted(FORMATS.items(), key=lambda item: -len(item[1][0])):
+        if name.endswith(ending) and len(name) > len(ending):
+            return fmt
+    return None
+
+
+def built_state(target: PathLike) -> Optional[Built]:
+    """From what `target` was built and whether that is still so; None for a file not built."""
+    source = source_of(target)
+    if source is None:
+        return None
+    try:
+        source_time = source.stat().st_mtime
+    except OSError:
+        return Built(source, stale=False, lost=True)
+    return Built(source, stale=source_time > Path(target).stat().st_mtime, lost=False)
+
+
+def built_files(folder: PathLike) -> List[Tuple[Path, Built]]:
+    """The built files below `folder`, in order. Hidden folders (.seiton among them) are not
+    looked into; symlinks are not followed."""
+    found = []
+    for here, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for name in sorted(files):
+            path = Path(here) / name
+            if path.is_symlink() or format_of(path) is None:
+                continue
+            state = built_state(path)
+            if state is not None:
+                found.append((path, state))
+    return found
+
+
+def render_again(folder: PathLike, *, style: bool = True, which: Which = shutil.which,
+                 run=subprocess.run) -> List[Tuple[Path, Optional[str]]]:
+    """Build again what is out of date below `folder`, each in its place and format. For each:
+    the built file and None, or what went wrong."""
+    results = []
+    for target, state in built_files(folder):
+        if state.lost:
+            results.append((target, f"its source {state.source} is gone."))
+            continue
+        if not state.stale:
+            continue
+        try:
+            render(state.source, format_of(target), target, style=style, which=which, run=run)
+            results.append((target, None))
+        except RenderError as problem:
+            results.append((target, str(problem)))
+    return results

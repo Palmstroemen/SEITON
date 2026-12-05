@@ -90,3 +90,30 @@ def test_no_style_leaves_the_projects_look_out(monkeypatch):
     seiton_render.main(["Bericht.md", "--no-style"])
     seiton_render.main(["Bericht.md"])
     assert seen == [False, True]
+
+
+def test_again_builds_what_is_out_of_date_below_the_folders(monkeypatch, capsys, tmp_path):
+    asked = []
+
+    def fake_again(folder, *, style=True):
+        asked.append((Path(folder), style))
+        return [(Path(folder) / "a.pdf", None), (Path(folder) / "b.docx", "its source b.md is gone.")]
+
+    monkeypatch.setattr(seiton_render, "render_again", fake_again)
+    assert seiton_render.main(["--again", str(tmp_path), "--no-style"]) == 1
+    said = capsys.readouterr()
+    assert asked == [(tmp_path, False)]
+    assert "a.pdf" in said.out and "b.docx: its source b.md is gone." in said.err
+
+
+def test_again_without_a_folder_is_here(monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr(seiton_render, "render_again",
+                        lambda folder, *, style=True: asked.append(Path(folder)) or [])
+    assert seiton_render.main(["--again"]) == 0
+    assert asked == [Path(".")] and "Nothing is out of date." in capsys.readouterr().out
+
+
+def test_without_files_and_without_again_it_asks_for_a_file(capsys):
+    with pytest.raises(SystemExit):
+        seiton_render.main([])

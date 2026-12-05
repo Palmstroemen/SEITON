@@ -22,9 +22,24 @@ try:
     from core.localBlueprintLayer import Blueprint
     from core.tags import read_tags, tag_list
     from core.xray import xray_listing
+    from core.render import built_state
     HAS_CORE = True
 except ImportError:
     HAS_CORE = False
+
+def built_note(path: Path) -> str:
+    """For a file SEITON built (seiton render): from what, and whether out of date."""
+    state = built_state(path) if HAS_CORE else None
+    if state is None:
+        return ""
+    try:
+        source = state.source.relative_to(path.parent).as_posix()
+    except ValueError:
+        source = str(state.source)
+    if state.lost:
+        return f"   (built from {source}, which is gone)"
+    return f"   (built from {source}{', out of date' if state.stale else ''})"
+
 
 class Lister:
     def __init__(self, path: str) -> None:
@@ -102,7 +117,7 @@ class Lister:
             elif item.is_dir():
                 print(f"{icon} {name:<40} [physical]")
             else:
-                print(f"{icon} {name}")
+                print(f"{icon} {name}{built_note(item)}")
         
         # Embryo summary
         embryos = self.get_embryos()
@@ -153,7 +168,7 @@ class Lister:
                 if item.is_dir():
                     print(f"📁 {item.name}/")
                 else:
-                    print(f"📄 {item.name}")
+                    print(f"📄 {item.name}{built_note(item)}")
         except PermissionError:
             print(f"Error: Cannot read directory {self.root}", file=sys.stderr)
     

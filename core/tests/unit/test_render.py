@@ -384,3 +384,89 @@ def test_real_slides_carry_the_projects_stylesheet(tmp_path):
     source.write_text("# Bericht\n\n## Folie\n\nText.\n", encoding="utf-8")
     for fmt in ("slides", "html"):
         assert "color: teal" in render.render(source, fmt).read_text(encoding="utf-8")
+
+
+# --- built files: from what, and out of date (step 3) -----------------------------------------
+
+def built_pair(folder, name="Bericht", ending=".pdf", source_newer=False):
+    source, target = folder / f"{name}.md", folder / f"{name}{ending}"
+    source.write_text("x")
+    target.write_text("y")
+    render.mark_built(target, source)
+    old, new = 1_700_000_000, 1_700_000_100
+    os.utime(source, (new, new) if source_newer else (old, old))
+    os.utime(target, (old, old) if source_newer else (new, new))
+    return source, target
+
+
+@pytest.mark.parametrize("name, fmt", [
+    ("a.pdf", "pdf"), ("a.docx", "docx"), ("a.pptx", "pptx"), ("a.html", "html"),
+    ("a.slides.html", "slides"), ("a.txt", None),
+])
+def test_the_format_of_a_built_file_from_its_ending(name, fmt):
+    assert render.format_of(Path(name)) == fmt
+
+
+def test_a_built_file_up_to_date(tmp_path):
+    needs_xattr()
+    source, target = built_pair(tmp_path)
+    state = render.built_state(target)
+    assert state.source == source and not state.stale and not state.lost
+
+
+def test_a_built_file_older_than_its_source_is_out_of_date(tmp_path):
+    needs_xattr()
+    _, target = built_pair(tmp_path, source_newer=True)
+    assert render.built_state(target).stale
+
+
+def test_a_built_file_whose_source_is_gone(tmp_path):
+    needs_xattr()
+    source, target = built_pair(tmp_path)
+    source.unlink()
+    state = render.built_state(target)
+    assert state.lost and not state.stale
+
+
+def test_a_file_not_built_has_no_state(tmp_path):
+    (tmp_path / "Brief.pdf").write_text("y")
+    assert render.built_state(tmp_path / "Brief.pdf") is None
+
+
+def test_the_built_files_below_a_folder(tmp_path):
+    needs_xattr()
+    (tmp_path / "sub").mkdir()
+    (tmp_path / ".seiton").mkdir()
+    _, a = built_pair(tmp_path, "a")
+    _, b = built_pair(tmp_path / "sub", "b", ".docx")
+    _, hidden = built_pair(tmp_path / ".seiton", "c")
+    (tmp_path / "Brief.pdf").write_text("by hand")
+    assert sorted(path for path, _ in render.built_files(tmp_path)) == [a, b]
+
+
+def test_again_builds_only_what_is_out_of_date(tmp_path):
+    needs_xattr()
+    _, fresh = built_pair(tmp_path, "fresh")
+    _, stale = built_pair(tmp_path, "stale", ".slides.html", source_newer=True)
+    pandoc = FakePandoc()
+    results = render.render_again(tmp_path, which=which_of("pandoc"), run=pandoc)
+    assert [(target, problem) for target, problem in results] == [(stale, None)]
+    cmd = pandoc.calls[0][0]
+    assert cmd[cmd.index("-o") + 1] == str(stale) and "--to=revealjs" in cmd
+    assert render.source_of(stale) == tmp_path / "stale.md"
+
+
+def test_again_says_where_the_source_is_gone(tmp_path):
+    needs_xattr()
+    source, target = built_pair(tmp_path, source_newer=True)
+    source.unlink()
+    results = render.render_again(tmp_path, which=which_of("pandoc"), run=FakePandoc())
+    assert results[0][0] == target and "Bericht.md" in results[0][1]
+
+
+def test_again_goes_on_after_a_problem(tmp_path):
+    needs_xattr()
+    built_pair(tmp_path, "a", source_newer=True)
+    built_pair(tmp_path, "b", ".docx", source_newer=True)
+    results = render.render_again(tmp_path, which=which_of("pandoc"), run=FakePandoc())  # no PDF engine
+    assert [(t.name, p is None) for t, p in results] == [("a.pdf", False), ("b.docx", True)]
