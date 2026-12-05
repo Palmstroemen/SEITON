@@ -328,10 +328,11 @@ class ACLSidebar(SidebarWidget):
                 QPushButton {{
                     background-color: {bg};
                     border: 1px solid rgba(0, 0, 0, 60);
-                    border-top-left-radius: 2px;
-                    border-bottom-left-radius: 2px;
-                    border-top-right-radius: 12px;
-                    border-bottom-right-radius: 12px;
+                    /* Mirrored to the tags (round left, square right), as in Scope. */
+                    border-top-left-radius: 12px;
+                    border-bottom-left-radius: 12px;
+                    border-top-right-radius: 2px;
+                    border-bottom-right-radius: 2px;
                     padding: 4px 8px;
                     margin: 3px;
                 }}

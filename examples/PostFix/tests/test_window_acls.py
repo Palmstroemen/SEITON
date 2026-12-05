@@ -351,3 +351,29 @@ def test_person_editor_shows_groups_and_returns_the_choice():
     editor.toggle("buchhaltung")
     assert editor.chosen_groups() == set()
     assert not editor.empty_note.isHidden()
+
+
+def test_acl_chips_mirror_the_tags_round_left_square_right():
+    """As in Scope (FilesPanel, 2026-10-26): the tags are square left and round right, the ACL
+    chips the other way round, so the two kinds of chips tell apart at a glance."""
+    import re
+
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from examples.PostFix.ui_panels import ACLSidebar, TagSidebar
+
+    app = QApplication.instance() or QApplication([])
+    sidebar = ACLSidebar()
+    sidebar.set_principals([{"name": "Buchhaltung", "kind": "role", "rights": ["read"]}])
+    app.processEvents()
+    [chip] = [b for b in sidebar.findChildren(QPushButton) if b.property("aclName") == "Buchhaltung"]
+
+    def radii(style):
+        return {corner: int(px) for corner, px in re.findall(r"border-(\w+-\w+)-radius:\s*(\d+)px", style)}
+
+    acl = radii(chip.styleSheet())
+    assert acl["top-left"] > acl["top-right"] and acl["bottom-left"] > acl["bottom-right"]
+    tags = TagSidebar()
+    tags.set_tags(["wichtig"])
+    app.processEvents()
+    tag = radii(next(b for b in tags.findChildren(QPushButton) if "wichtig" in b.text()).styleSheet())
+    assert (acl["top-left"], acl["top-right"]) == (tag["top-right"], tag["top-left"])  # mirrored
