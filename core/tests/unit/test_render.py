@@ -554,3 +554,12 @@ def test_offers_read_a_file(tmp_path):
 def test_a_table_of_contents_is_asked_of_pandoc(tmp_path):
     cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.pdf", "pdf", pdf_engine="typst", toc=True)
     assert "--toc" in cmd
+
+
+def test_again_says_each_file_before_it_waits(tmp_path):
+    needs_xattr()
+    built_pair(tmp_path, "fresh")
+    _, stale = built_pair(tmp_path, "stale", ".docx", source_newer=True)
+    started = []
+    render.render_again(tmp_path, on_start=started.append, which=which_of("pandoc"), run=FakePandoc())
+    assert started == [stale]

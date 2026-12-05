@@ -95,7 +95,7 @@ def test_no_style_leaves_the_projects_look_out(monkeypatch):
 def test_again_builds_what_is_out_of_date_below_the_folders(monkeypatch, capsys, tmp_path):
     asked = []
 
-    def fake_again(folder, *, style=True):
+    def fake_again(folder, *, style=True, on_start=None):
         asked.append((Path(folder), style))
         return [(Path(folder) / "a.pdf", None), (Path(folder) / "b.docx", "its source b.md is gone.")]
 
@@ -109,7 +109,7 @@ def test_again_builds_what_is_out_of_date_below_the_folders(monkeypatch, capsys,
 def test_again_without_a_folder_is_here(monkeypatch, capsys):
     asked = []
     monkeypatch.setattr(seiton_render, "render_again",
-                        lambda folder, *, style=True: asked.append(Path(folder)) or [])
+                        lambda folder, *, style=True, on_start=None: asked.append(Path(folder)) or [])
     assert seiton_render.main(["--again"]) == 0
     assert asked == [Path(".")] and "Nothing is out of date." in capsys.readouterr().out
 
@@ -152,3 +152,13 @@ def test_it_says_what_it_is_making_before_it_waits(built, capsys):
     seiton_render.main(["Bericht.md", "--to", "pdf,docx"])
     err = capsys.readouterr().err
     assert "Making Bericht.pdf …" in err and "Making Bericht.docx …" in err
+
+
+def test_again_says_each_file_before_it_waits(monkeypatch, capsys, tmp_path):
+    def fake_again(folder, *, style=True, on_start=None):
+        on_start(Path(folder) / "a.pdf")
+        return [(Path(folder) / "a.pdf", None)]
+
+    monkeypatch.setattr(seiton_render, "render_again", fake_again)
+    seiton_render.main(["--again", str(tmp_path)])
+    assert "Making a.pdf …" in capsys.readouterr().err

@@ -317,10 +317,12 @@ def built_files(folder: PathLike) -> List[Tuple[Path, Built]]:
     return found
 
 
-def render_again(folder: PathLike, *, style: bool = True, which: Which = shutil.which,
+def render_again(folder: PathLike, *, style: bool = True,
+                 on_start: Optional[Callable[[Path], None]] = None, which: Which = shutil.which,
                  run=subprocess.run) -> List[Tuple[Path, Optional[str]]]:
     """Build again what is out of date below `folder`, each in its place and format. For each:
-    the built file and None, or what went wrong."""
+    the built file and None, or what went wrong. on_start hears of each before it is built
+    (a PDF takes seconds)."""
     results = []
     for target, state in built_files(folder):
         if state.lost:
@@ -328,6 +330,8 @@ def render_again(folder: PathLike, *, style: bool = True, which: Which = shutil.
             continue
         if not state.stale:
             continue
+        if on_start is not None:
+            on_start(target)
         try:
             render(state.source, format_of(target), target, style=style, which=which, run=run)
             results.append((target, None))

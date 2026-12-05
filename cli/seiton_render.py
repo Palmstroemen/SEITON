@@ -58,7 +58,10 @@ def parse_args(args=None) -> argparse.Namespace:
 def again(folders, style: bool) -> int:
     failed = built = False
     for folder in folders or ["."]:
-        for target, problem in render_again(folder, style=style):
+        def making(target):
+            print(f"Making {Path(target).name} …", file=sys.stderr, flush=True)
+
+        for target, problem in render_again(folder, style=style, on_start=making):
             if problem:
                 print(f"{COMMAND} render: {target}: {problem}", file=sys.stderr)
                 failed = True
