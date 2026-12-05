@@ -258,6 +258,48 @@ itself: each admin decided what to pass on to the next level.
   "save into `4_Finanz` of this project, create it if needed".
 
 
+
+## Ideas from Deep Documents (not decided)
+Deep Documents (2019-2021, a Google Docs add-on, never finished) cut large project documents
+step by step into a tree of subdocuments: a section is moved into a document of its own, the
+original keeps a link and a short description, and the subdocument can be folded in again. Its
+motive is SEITON's: bring order into document and folder structures that have grown, and keep
+it. The add-on itself is not worth reviving (an add-on has no clickable marks in the text, cannot
+be found by anyone, and per-user views fight a shared document). Three of its pieces fit SEITON,
+because SEITON works on files and Markdown, not on Google Docs (2026-12-05).
+
+### 1) Every folder and document says what it is
+- The `About.md` of the FreeDMS ideas (1), for every folder, not only the template's: a folder's
+  own description in its `.seiton`.
+- Every Markdown document has a short description: `description:` in its frontmatter. Scope shows
+  it on hover, as it would show a folder's.
+- From both, a generated overview of a folder: its subfolders and documents with their
+  descriptions. Its natural place is `1_Info/11_Einstieg`, the page for someone new to the
+  project (Deep Documents' first use case: a project folder strangers understand).
+- Later, optional: descriptions written by an AI.
+
+### 2) Links survive moving and renaming
+- Scope moves and renames files itself, so it can update the links in the project's notes as it
+  does it (as Obsidian does on renaming). Then broken links do not arise in the first place.
+- For what happens past SEITON (terminal, Nextcloud, another file manager), a check per project:
+  links without a target, documents nothing points to, documents new since a date (the last
+  ties in with the recents, "core/Dokumentation/Designdocument Recent.md", not built).
+
+### 3) A document grows into a folder
+- Move a section out: it becomes a `.md` file of its own in a companion folder named after the
+  document; its headings move up a level; the original keeps a link and the short description.
+  Folding it back in moves its own subdocuments up a level and mends the links.
+- Showing a subdocument inside the original is an embed (`![[Section]]`, as in Obsidian), so there
+  are never two versions of the same text. This needs the new PostFix (CodeMirror plan).
+- Exporting (the next section) puts the tree back together into one document: one PDF from many
+  parts.
+- The line it draws: a document grows into a folder, as a folder grows into a project and a
+  project into a company ("Vision/Wie aus einem Projekt eine Firma wächst.md").
+- Left out: per-user views of a document ("finance", "technology"). SEITON has lenses for that,
+  on folders; sections of one document do not need them.
+
+Order, if built: 1 first (small, much use), 2 with Scope's moving, 3 after the new PostFix.
+
 ## One Markdown source, many formats (idea, not decided)
 SEITON is Markdown-first: notes, reports, offers and the project's own settings are Markdown
 files. Tools exist that turn one Markdown file into slides, a web page, a PDF and a Word file:
