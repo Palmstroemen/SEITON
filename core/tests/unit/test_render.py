@@ -287,3 +287,100 @@ def test_real_pdf(tmp_path):
             pytest.skip("the LaTeX here lacks packages")
         raise
     assert target.read_bytes().startswith(b"%PDF")
+
+
+# --- the look lives in the project (step 2) ---------------------------------------------------
+
+def make_style(folder, *names):
+    style = folder / ".seiton" / "Style"
+    style.mkdir(parents=True)
+    for name in names:
+        (style / name).write_text("body { color: teal }" if name.endswith(".css") else "x")
+    return style
+
+
+def test_the_nearest_style_folder_upwards(tmp_path):
+    style = make_style(tmp_path, "style.css")
+    (tmp_path / "32_Berichte" / "2026").mkdir(parents=True)
+    assert render.find_style_dir(tmp_path / "32_Berichte" / "2026" / "Bericht.md") == style
+
+
+def test_a_subproject_with_its_own_look_wins_as_a_whole(tmp_path):
+    make_style(tmp_path, "style.css", "reference.docx")
+    own = make_style(tmp_path / "Produkt", "style.css")
+    assert render.find_style_dir(tmp_path / "Produkt" / "Bericht.md") == own
+    args = render.style_args(own, "docx", None, tmp_path)
+    assert not any("reference" in part for part in args)  # not mixed with the parent's
+
+
+def test_without_a_style_folder_pandocs_own_look(tmp_path):
+    assert render.find_style_dir(tmp_path / "Bericht.md") is None
+    assert render.style_args(None, "pdf", "typst", tmp_path) == []
+
+
+@pytest.mark.parametrize("fmt", ["docx", "pptx"])
+def test_office_files_take_their_reference_document(tmp_path, fmt):
+    style = make_style(tmp_path, f"reference.{fmt}")
+    assert render.style_args(style, fmt, None, tmp_path) == [f"--reference-doc={style / f'reference.{fmt}'}"]
+
+
+def test_word_does_not_take_the_powerpoint_reference(tmp_path):
+    style = make_style(tmp_path, "reference.pptx")
+    assert render.style_args(style, "docx", None, tmp_path) == []
+
+
+@pytest.mark.parametrize("fmt", ["html", "slides"])
+def test_web_pages_and_slides_carry_the_stylesheet_inside(tmp_path, fmt):
+    # inside, not linked: the page is one file that keeps its look when sent on
+    style = make_style(tmp_path, "style.css")
+    work = tmp_path / "work"
+    work.mkdir()
+    args = render.style_args(style, fmt, None, work)
+    assert len(args) == 1 and args[0].startswith("--include-in-header=")
+    header = Path(args[0].split("=", 1)[1]).read_text()
+    assert header.startswith("<style>") and "color: teal" in header
+
+
+@pytest.mark.parametrize("engine, name", [("typst", "pdf.typ"), ("lualatex", "pdf.tex"), ("pdflatex", "pdf.tex")])
+def test_a_pdf_takes_the_head_for_its_engine(tmp_path, engine, name):
+    style = make_style(tmp_path, "pdf.typ", "pdf.tex")
+    assert render.style_args(style, "pdf", engine, tmp_path) == [f"--include-in-header={style / name}"]
+
+
+def test_pandoc_settings_of_ones_own_come_first(tmp_path):
+    style = make_style(tmp_path, "pandoc.yaml", "reference.docx")
+    args = render.style_args(style, "docx", None, tmp_path)
+    assert args[0] == f"--defaults={style / 'pandoc.yaml'}" and len(args) == 2
+
+
+def test_render_uses_the_projects_look(tmp_path):
+    needs_xattr()
+    style = make_style(tmp_path, "reference.docx")
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    pandoc = FakePandoc()
+    render.render(source, "docx", which=which_of("pandoc"), run=pandoc)
+    assert f"--reference-doc={style / 'reference.docx'}" in pandoc.calls[0][0]
+
+
+def test_render_can_leave_the_look_out(tmp_path):
+    needs_xattr()
+    make_style(tmp_path, "reference.docx")
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    pandoc = FakePandoc()
+    render.render(source, "docx", style=False, which=which_of("pandoc"), run=pandoc)
+    assert not any("reference" in part for part in pandoc.calls[0][0])
+
+
+@real
+def test_real_slides_carry_the_projects_stylesheet(tmp_path):
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    make_style(tmp_path, "style.css")
+    source = tmp_path / "Bericht.md"
+    source.write_text("# Bericht\n\n## Folie\n\nText.\n", encoding="utf-8")
+    for fmt in ("slides", "html"):
+        assert "color: teal" in render.render(source, fmt).read_text(encoding="utf-8")

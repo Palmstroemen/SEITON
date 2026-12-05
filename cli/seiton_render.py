@@ -5,7 +5,9 @@ seiton render - a Markdown file as PDF, Word, PowerPoint, web page or slides.
 
 Pandoc does the work (core/render.py). The result lies beside the source unless --out says
 otherwise, and remembers its source: building again overwrites it, a file of the same name that
-was not built from this source is left alone (--force overwrites it).
+was not built from this source is left alone (--force overwrites it). The look is the
+project's: the nearest .seiton/Style above the source (reference.docx, reference.pptx,
+style.css, pdf.typ or pdf.tex, pandoc.yaml); --no-style leaves it out.
 
     seiton render Bericht.md                  Bericht.pdf
     seiton render Bericht.md --to docx,slides Bericht.docx, Bericht.slides.html
@@ -18,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.brand import COMMAND  # noqa: E402
-from core.render import FORMATS, RenderError, render  # noqa: E402
+from core.render import FORMATS, STYLE_REL, RenderError, render  # noqa: E402
 
 
 def parse_args(args=None) -> argparse.Namespace:
@@ -33,6 +35,8 @@ def parse_args(args=None) -> argparse.Namespace:
                         help="a folder for the results, or the file for a single one (default: beside the source)")
     parser.add_argument("--force", action="store_true",
                         help="overwrite a file of the same name that was not built from this source")
+    parser.add_argument("--no-style", dest="style", action="store_false",
+                        help=f"Pandoc's own look instead of the project's ({STYLE_REL})")
     return parser.parse_args(args)
 
 
@@ -58,7 +62,7 @@ def main(argv=None) -> int:
     for source in args.sources:
         for fmt in formats:
             try:
-                print(render(source, fmt, args.out, force=args.force))
+                print(render(source, fmt, args.out, force=args.force, style=args.style))
             except RenderError as problem:
                 print(f"{COMMAND} render: {problem}", file=sys.stderr)
                 failed = True

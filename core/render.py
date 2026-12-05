@@ -13,12 +13,21 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Callable, Optional, Tuple, Union
 
-from core.brand import XATTR_PREFIX
+from core.brand import META_DIR, XATTR_PREFIX
 
 SOURCE_ATTR = XATTR_PREFIX + "source"
+# The project's look: <project>/.seiton/Style/, the nearest above the source wins as a whole
+# (a subproject with a look of its own does not mix it with its parent's), as the templates do.
+# What it may hold; whatever is missing, Pandoc's own look stands in:
+#   reference.docx, reference.pptx   Word and PowerPoint take their styles from these
+#   style.css                        web pages and slides, carried inside the page
+#   pdf.typ / pdf.tex                laid into the head of a PDF set by typst / by LaTeX
+#   pandoc.yaml                      Pandoc's own settings (a defaults file), for everything else
+STYLE_REL = Path(META_DIR) / "Style"
 MIN_PANDOC = (3, 0)  # --embed-resources, the typst engine; distributions ship older ones
 
 # Each format: the ending of the built file, and what Pandoc is told beyond the ending.
@@ -78,6 +87,38 @@ def target_for(source: PathLike, fmt: str, out: Optional[PathLike] = None) -> Pa
     return out / name if out.is_dir() else out
 
 
+def find_style_dir(start: PathLike) -> Optional[Path]:
+    """The look that serves `start` (a file or folder in a project), or None."""
+    current = Path(start).expanduser().resolve()
+    for folder in (current, *current.parents):
+        candidate = folder / STYLE_REL
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
+def style_args(style: Optional[Path], fmt: str, engine: Optional[str], work: PathLike) -> list:
+    """What Pandoc is told of the project's look for `fmt`. A stylesheet is wrapped into a
+    header in `work`, a folder that lives as long as the build."""
+    if style is None:
+        return []
+    args = []
+    if (style / "pandoc.yaml").is_file():
+        args.append(f"--defaults={style / 'pandoc.yaml'}")
+    if fmt in ("docx", "pptx") and (style / f"reference.{fmt}").is_file():
+        args.append(f"--reference-doc={style / f'reference.{fmt}'}")
+    if fmt in ("html", "slides") and (style / "style.css").is_file():
+        header = Path(work) / "style.html"
+        css = (style / "style.css").read_text(encoding="utf-8")
+        header.write_text(f"<style>\n{css}\n</style>\n", encoding="utf-8")
+        args.append(f"--include-in-header={header}")
+    if fmt == "pdf" and engine:
+        head = style / ("pdf.typ" if engine == "typst" else "pdf.tex")
+        if head.is_file():
+            args.append(f"--include-in-header={head}")
+    return args
+
+
 def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str = "pandoc",
                    pdf_engine: Optional[str] = None) -> list:
     """What Pandoc is asked to do. Pictures and other files are looked for beside the source."""
@@ -115,9 +156,9 @@ def source_of(target: PathLike) -> Optional[Path]:
 
 
 def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force: bool = False,
-           which: Which = shutil.which, run=subprocess.run) -> Path:
-    """Build `source` as `fmt`; return the built file. A file at the target that was not built
-    from this source is left alone unless `force`."""
+           style: bool = True, which: Which = shutil.which, run=subprocess.run) -> Path:
+    """Build `source` as `fmt` in the project's look (unless not `style`); return the built
+    file. A file at the target that was not built from this source is left alone unless `force`."""
     source = Path(source).absolute()
     if not source.is_file():
         raise RenderError(f"{source} does not exist.")
@@ -137,7 +178,10 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
             raise RenderError("A PDF needs a program that sets it. Typst is recommended "
                               "(https://typst.app, one file); a LaTeX such as texlive-luatex works too.")
     cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine)
-    done = run(cmd, capture_output=True, text=True, cwd=source.parent)
+    look = find_style_dir(source.parent) if style else None
+    with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
+        cmd += style_args(look, fmt, engine, work)
+        done = run(cmd, capture_output=True, text=True, cwd=source.parent)
     if done.returncode != 0:
         said = (done.stderr or done.stdout or "").strip()
         missing = re.search(r"File `([^']+\.sty)' not found", said)

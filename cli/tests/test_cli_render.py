@@ -20,7 +20,7 @@ def built(monkeypatch):
     """The core's render, replaced: it records what it was asked and builds nothing."""
     calls = []
 
-    def fake(source, fmt, out=None, *, force=False):
+    def fake(source, fmt, out=None, *, force=False, style=True):
         calls.append((Path(source), fmt, out, force))
         return Path(source).with_suffix("." + fmt)
 
@@ -60,7 +60,7 @@ def test_an_unknown_format_is_refused_before_anything_is_built(built, capsys):
 
 
 def test_a_problem_is_said_and_the_rest_still_built(monkeypatch, capsys):
-    def fake(source, fmt, out=None, *, force=False):
+    def fake(source, fmt, out=None, *, force=False, style=True):
         if Path(source).name == "a.md":
             raise RenderError("a.md does not exist.")
         return Path(source).with_suffix(".pdf")
@@ -81,3 +81,12 @@ def test_through_the_one_command(tmp_path):
         pytest.skip(result.stderr)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "Bericht.html").exists()
+
+
+def test_no_style_leaves_the_projects_look_out(monkeypatch):
+    seen = []
+    monkeypatch.setattr(seiton_render, "render",
+                        lambda source, fmt, out=None, *, force=False, style=True: seen.append(style) or Path("x"))
+    seiton_render.main(["Bericht.md", "--no-style"])
+    seiton_render.main(["Bericht.md"])
+    assert seen == [False, True]
