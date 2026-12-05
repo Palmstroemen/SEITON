@@ -317,7 +317,18 @@ consistent, and SEITON needs it as soon as documents link to each other (2026-12
   second version and no setting.
 - **Exporting fixes what the exporter sees.** A PDF is set in stone as one sees one's work now, to
   show it; from then on it is the exporter's to decide whom to show it. That is what exporting
-  means today, so SEITON does not stand in the way (no warning, no export per role).
+  means today, so SEITON does not stand in the way (no blocking, no export per role).
+- **But it says what is in it.** When the export holds parts fewer people may read than the
+  document itself, a note before exporting names them: "This PDF will contain financial data
+  (4_Finanz) reserved for the groups Administration and Finance. Please keep this in mind when
+  handling the document." A note, not a question of permission; one click goes on.
+  - It is most useful where the PDF is saved: when the target folder is read by more people than
+    the parts (a PDF with 4_Finanz in `35_Kunden`, which outsiders see), the note says so.
+  - Perhaps the PDF carries it too, as a line in the footer ("Contains: 4_Finanz - Administration,
+    Finance"), as a "confidential" stamp did on paper.
+  - Why it matters beyond the PDF: rights are usually invisible until something is refused. Here
+    they show up at the moment they protect something, in plain words, and so show what they
+    are worth.
 - **Keeping links whole belongs in the core service,** as the reconciling of rights does: whoever
   moves a file may be unable to read the documents that point to it, so their Scope cannot mend
   those links.
