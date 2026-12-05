@@ -1,0 +1,289 @@
+"""One Markdown source, many formats (core/render.py; docs/Designdokument.md, "One Markdown
+source, many formats"): Pandoc called as a program of its own, the built file remembers its
+source."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from core import render
+from core.brand import XATTR_PREFIX
+from core.render import RenderError
+
+
+def which_of(*present):
+    """A shutil.which that knows only the given programs."""
+    return lambda name: f"/usr/bin/{name}" if name in present else None
+
+
+def pandoc_says(version):
+    def run(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout=f"pandoc {version}\nFeatures: +server\n", stderr="")
+    return run
+
+
+def needs_xattr():
+    if not hasattr(os, "setxattr"):
+        pytest.skip("no extended attributes here")
+
+
+# --- finding Pandoc ---------------------------------------------------------------------------
+
+def test_pandoc_is_found_with_its_version():
+    assert render.find_pandoc(which=which_of("pandoc"), run=pandoc_says("3.14")) == ("/usr/bin/pandoc", (3, 14))
+
+
+def test_without_pandoc_it_says_how_to_get_it():
+    with pytest.raises(RenderError, match="pandoc.org"):
+        render.find_pandoc(which=which_of(), run=pandoc_says("3.14"))
+
+
+def test_an_old_pandoc_is_refused_with_its_version():
+    # Mint 21.3 ships 2.9 from 2020
+    with pytest.raises(RenderError, match="2.9"):
+        render.find_pandoc(which=which_of("pandoc"), run=pandoc_says("2.9.2.1"))
+
+
+# --- the program that sets the PDF ------------------------------------------------------------
+
+def test_typst_is_preferred():
+    assert render.pdf_engine(which=which_of("pdflatex", "lualatex", "typst")) == "typst"
+
+
+def test_then_lualatex_for_unicode():
+    assert render.pdf_engine(which=which_of("pdflatex", "lualatex")) == "lualatex"
+
+
+def test_pdflatex_is_the_last_resort():
+    assert render.pdf_engine(which=which_of("pdflatex")) == "pdflatex"
+
+
+def test_without_any_no_engine():
+    assert render.pdf_engine(which=which_of()) is None
+
+
+# --- where the result goes --------------------------------------------------------------------
+
+@pytest.mark.parametrize("fmt, name", [
+    ("pdf", "Bericht.pdf"), ("docx", "Bericht.docx"), ("pptx", "Bericht.pptx"),
+    ("html", "Bericht.html"), ("slides", "Bericht.slides.html"),
+])
+def test_beside_the_source_by_default(tmp_path, fmt, name):
+    assert render.target_for(tmp_path / "Bericht.md", fmt) == tmp_path / name
+
+
+def test_into_a_folder_with_the_sources_name(tmp_path):
+    out = tmp_path / "Ausgang"
+    out.mkdir()
+    assert render.target_for(tmp_path / "Bericht.md", "pdf", out) == out / "Bericht.pdf"
+
+
+def test_or_to_a_file_named_outright(tmp_path):
+    assert render.target_for(tmp_path / "Bericht.md", "pdf", tmp_path / "x.pdf") == tmp_path / "x.pdf"
+
+
+def test_an_unknown_format_names_the_known_ones(tmp_path):
+    with pytest.raises(RenderError, match="pdf.*docx"):
+        render.target_for(tmp_path / "Bericht.md", "odt")
+
+
+# --- what Pandoc is asked ---------------------------------------------------------------------
+
+def test_pdf_names_its_engine(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.pdf", "pdf", pdf_engine="lualatex")
+    assert cmd[:2] == ["pandoc", str(tmp_path / "a.md")]
+    assert cmd[cmd.index("-o") + 1] == str(tmp_path / "a.pdf")
+    assert "--pdf-engine=lualatex" in cmd and "--standalone" in cmd
+
+
+def test_html_is_one_file_that_carries_its_pictures(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.html", "html")
+    assert "--embed-resources" in cmd and "--to=html5" in cmd
+
+
+def test_slides_are_reveal_js(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.slides.html", "slides")
+    assert "--to=revealjs" in cmd
+
+
+@pytest.mark.parametrize("fmt", ["docx", "pptx"])
+def test_office_formats_need_nothing_more(tmp_path, fmt):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / f"a.{fmt}", fmt)
+    assert not any(part.startswith("--pdf-engine") or part.startswith("--to") for part in cmd)
+
+
+def test_pictures_are_looked_for_beside_the_source(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "out" / "a.pdf", "pdf", pdf_engine="typst")
+    assert f"--resource-path={tmp_path}" in cmd
+
+
+# --- the built file remembers its source ------------------------------------------------------
+
+def test_the_mark_is_a_seiton_attribute():
+    assert render.SOURCE_ATTR == XATTR_PREFIX + "source"
+
+
+def test_a_built_file_knows_its_source(tmp_path):
+    needs_xattr()
+    source, built = tmp_path / "Bericht.md", tmp_path / "Bericht.pdf"
+    source.write_text("x")
+    built.write_text("y")
+    render.mark_built(built, source)
+    assert render.source_of(built) == source
+
+
+def test_the_mark_is_relative_so_it_survives_moving_both(tmp_path):
+    needs_xattr()
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "Bericht.md").write_text("x")
+    (tmp_path / "a" / "Bericht.pdf").write_text("y")
+    render.mark_built(tmp_path / "a" / "Bericht.pdf", tmp_path / "a" / "Bericht.md")
+    (tmp_path / "a").rename(tmp_path / "b")
+    assert render.source_of(tmp_path / "b" / "Bericht.pdf") == tmp_path / "b" / "Bericht.md"
+
+
+def test_a_file_written_by_hand_has_no_source(tmp_path):
+    (tmp_path / "Brief.pdf").write_text("y")
+    assert render.source_of(tmp_path / "Brief.pdf") is None
+
+
+# --- render: the whole way --------------------------------------------------------------------
+
+class FakePandoc:
+    """Writes the target as Pandoc would, and remembers what it was asked."""
+
+    def __init__(self, version="3.14", fail=None):
+        self.version, self.fail, self.calls = version, fail, []
+
+    def __call__(self, cmd, **kwargs):
+        if "--version" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout=f"pandoc {self.version}\n", stderr="")
+        self.calls.append((cmd, kwargs))
+        if self.fail:
+            return subprocess.CompletedProcess(cmd, 43, stdout="", stderr=self.fail)
+        Path(cmd[cmd.index("-o") + 1]).write_text("built")
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+
+def test_render_builds_and_marks(tmp_path):
+    needs_xattr()
+    source = tmp_path / "Bericht.md"
+    source.write_text("# Bericht\n")
+    pandoc = FakePandoc()
+    target = render.render(source, "pdf", which=which_of("pandoc", "lualatex"), run=pandoc)
+    assert target == tmp_path / "Bericht.pdf" and target.read_text() == "built"
+    assert render.source_of(target) == source
+    assert "--pdf-engine=lualatex" in pandoc.calls[0][0]
+    assert pandoc.calls[0][1]["cwd"] == tmp_path
+
+
+def test_a_missing_source_is_said(tmp_path):
+    with pytest.raises(RenderError, match="Bericht.md"):
+        render.render(tmp_path / "Bericht.md", "pdf", which=which_of("pandoc", "typst"), run=FakePandoc())
+
+
+def test_pdf_without_engine_says_what_to_install(tmp_path):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    with pytest.raises(RenderError, match="typst"):
+        render.render(source, "pdf", which=which_of("pandoc"), run=FakePandoc())
+
+
+def test_other_formats_need_no_pdf_engine(tmp_path):
+    needs_xattr()
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    assert render.render(source, "docx", which=which_of("pandoc"), run=FakePandoc()).name == "Bericht.docx"
+
+
+def test_pandocs_complaint_is_passed_on(tmp_path):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    with pytest.raises(RenderError, match="Undefined control sequence"):
+        render.render(source, "pdf", which=which_of("pandoc", "pdflatex"),
+                      run=FakePandoc(fail="Error producing PDF.\n! Undefined control sequence."))
+
+
+def test_a_latex_without_its_packages_says_what_to_install(tmp_path):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    with pytest.raises(RenderError, match="(?s)xcolor.sty.*texlive-latex-recommended.*[Tt]ypst"):
+        render.render(source, "pdf", which=which_of("pandoc", "lualatex"),
+                      run=FakePandoc(fail="Error producing PDF.\n! LaTeX Error: File `xcolor.sty' not found."))
+
+
+def test_a_file_not_built_from_this_source_is_not_overwritten(tmp_path):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    (tmp_path / "Bericht.pdf").write_text("signed by hand")
+    pandoc = FakePandoc()
+    with pytest.raises(RenderError, match="--force"):
+        render.render(source, "pdf", which=which_of("pandoc", "typst"), run=pandoc)
+    assert (tmp_path / "Bericht.pdf").read_text() == "signed by hand" and not pandoc.calls
+
+
+def test_force_overwrites_it(tmp_path):
+    needs_xattr()
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    (tmp_path / "Bericht.pdf").write_text("old")
+    render.render(source, "pdf", force=True, which=which_of("pandoc", "typst"), run=FakePandoc())
+    assert (tmp_path / "Bericht.pdf").read_text() == "built"
+
+
+def test_its_own_earlier_build_is_overwritten_without_asking(tmp_path):
+    needs_xattr()
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    kwargs = dict(which=which_of("pandoc", "typst"), run=FakePandoc())
+    render.render(source, "pdf", **kwargs)
+    render.render(source, "pdf", **kwargs)
+    assert len(kwargs["run"].calls) == 2
+
+
+def test_the_source_is_never_the_target(tmp_path):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    with pytest.raises(RenderError):
+        render.render(source, "html", out=source, force=True, which=which_of("pandoc"), run=FakePandoc())
+    assert source.read_text() == "x"
+
+
+# --- with the real Pandoc, where there is one -------------------------------------------------
+
+real = pytest.mark.skipif(shutil.which("pandoc") is None, reason="no pandoc here")
+
+
+@real
+@pytest.mark.parametrize("fmt, magic", [("docx", b"PK"), ("pptx", b"PK"), ("html", b"<!DOCTYPE html>")])
+def test_real_pandoc_builds(tmp_path, fmt, magic):
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    source = tmp_path / "Bericht.md"
+    source.write_text("# Bericht\n\nÄpfel und Birnen.\n\n## Zweite Folie\n\n- eins\n", encoding="utf-8")
+    target = render.render(source, fmt)
+    assert target.read_bytes().startswith(magic)
+
+
+@real
+def test_real_pdf(tmp_path):
+    if render.pdf_engine() is None:
+        pytest.skip("no program to set PDF")
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    source = tmp_path / "Bericht.md"
+    source.write_text("# Bericht\n\nÄpfel und Birnen.\n", encoding="utf-8")
+    try:
+        target = render.render(source, "pdf")
+    except RenderError as said:
+        if "texlive-latex-recommended" in str(said):
+            pytest.skip("the LaTeX here lacks packages")
+        raise
+    assert target.read_bytes().startswith(b"%PDF")

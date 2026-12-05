@@ -41,6 +41,7 @@ COMMANDS = {
     "acl": "rights: show, check, edit; bring them to Nextcloud (acl sync)",
     "edit": "open a project's settings files",
     "filter": "choose and show filters",
+    "render": "a Markdown file as PDF, Word, PowerPoint, web page or slides",
     "export": "pack a folder with its metadata",
     "import": "unpack such a package into a project",
     "drive": "mount the drive \"Perspektiven\"",

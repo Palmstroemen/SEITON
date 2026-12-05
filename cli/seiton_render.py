@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+seiton render - a Markdown file as PDF, Word, PowerPoint, web page or slides.
+
+Pandoc does the work (core/render.py). The result lies beside the source unless --out says
+otherwise, and remembers its source: building again overwrites it, a file of the same name that
+was not built from this source is left alone (--force overwrites it).
+
+    seiton render Bericht.md                  Bericht.pdf
+    seiton render Bericht.md --to docx,slides Bericht.docx, Bericht.slides.html
+    seiton render *.md --out Ausgang          each as PDF into Ausgang/
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from core.brand import COMMAND  # noqa: E402
+from core.render import FORMATS, RenderError, render  # noqa: E402
+
+
+def parse_args(args=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=f"{COMMAND} render",
+        description="Build a Markdown file as PDF, Word, PowerPoint, web page or slides (with Pandoc).",
+    )
+    parser.add_argument("sources", nargs="+", metavar="FILE", help="the Markdown file(s)")
+    parser.add_argument("--to", action="append", metavar="FORMAT",
+                        help=f"{', '.join(FORMATS)}; several with commas or repeated (default: pdf)")
+    parser.add_argument("--out", metavar="PATH",
+                        help="a folder for the results, or the file for a single one (default: beside the source)")
+    parser.add_argument("--force", action="store_true",
+                        help="overwrite a file of the same name that was not built from this source")
+    return parser.parse_args(args)
+
+
+def formats_of(given) -> list:
+    """The formats asked for, in order, each once."""
+    wanted = [part.strip() for item in (given or ["pdf"]) for part in item.split(",") if part.strip()]
+    return list(dict.fromkeys(wanted))
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    formats = formats_of(args.to)
+    unknown = [fmt for fmt in formats if fmt not in FORMATS]
+    if unknown:
+        print(f"{COMMAND} render: unknown format {', '.join(unknown)}. Known: {', '.join(FORMATS)}.",
+              file=sys.stderr)
+        return 2
+    many = len(args.sources) * len(formats) > 1
+    if many and args.out and not Path(args.out).is_dir():
+        print(f"{COMMAND} render: several results need a folder for --out, not a file.", file=sys.stderr)
+        return 2
+    failed = False
+    for source in args.sources:
+        for fmt in formats:
+            try:
+                print(render(source, fmt, args.out, force=args.force))
+            except RenderError as problem:
+                print(f"{COMMAND} render: {problem}", file=sys.stderr)
+                failed = True
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

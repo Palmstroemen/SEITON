@@ -12,7 +12,7 @@ import pytest
 from cli import seiton
 
 REPO = Path(__file__).resolve().parents[2]
-COMMANDS = ("ls", "project", "tag", "acl", "edit", "filter", "export", "import", "drive")
+COMMANDS = ("ls", "project", "tag", "acl", "edit", "filter", "render", "export", "import", "drive")
 
 
 def _run(*args, cwd=None):

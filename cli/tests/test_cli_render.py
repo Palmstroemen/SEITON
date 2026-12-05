@@ -1,0 +1,83 @@
+"""seiton render: a Markdown file as PDF, Word, PowerPoint, web page or slides (core/render.py)."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from cli import seiton_render
+from core.render import RenderError
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def built(monkeypatch):
+    """The core's render, replaced: it records what it was asked and builds nothing."""
+    calls = []
+
+    def fake(source, fmt, out=None, *, force=False):
+        calls.append((Path(source), fmt, out, force))
+        return Path(source).with_suffix("." + fmt)
+
+    monkeypatch.setattr(seiton_render, "render", fake)
+    return calls
+
+
+def test_pdf_is_the_default(built, capsys):
+    assert seiton_render.main(["Bericht.md"]) == 0
+    assert built == [(Path("Bericht.md"), "pdf", None, False)]
+    assert "Bericht.pdf" in capsys.readouterr().out
+
+
+def test_several_formats_at_once(built):
+    assert seiton_render.main(["Bericht.md", "--to", "pdf", "--to", "docx,slides"]) == 0
+    assert [fmt for _, fmt, _, _ in built] == ["pdf", "docx", "slides"]
+
+
+def test_several_files(built):
+    assert seiton_render.main(["a.md", "b.md", "--to", "html"]) == 0
+    assert [source.name for source, *_ in built] == ["a.md", "b.md"]
+
+
+def test_out_and_force_are_passed_on(built):
+    seiton_render.main(["Bericht.md", "--out", "Ausgang", "--force"])
+    assert built == [(Path("Bericht.md"), "pdf", "Ausgang", True)]
+
+
+def test_one_named_file_cannot_take_several_results(built, capsys, tmp_path):
+    assert seiton_render.main(["a.md", "b.md", "--out", str(tmp_path / "x.pdf")]) == 2
+    assert "--out" in capsys.readouterr().err and not built
+
+
+def test_an_unknown_format_is_refused_before_anything_is_built(built, capsys):
+    assert seiton_render.main(["Bericht.md", "--to", "pdf,odt"]) == 2
+    assert "odt" in capsys.readouterr().err and not built
+
+
+def test_a_problem_is_said_and_the_rest_still_built(monkeypatch, capsys):
+    def fake(source, fmt, out=None, *, force=False):
+        if Path(source).name == "a.md":
+            raise RenderError("a.md does not exist.")
+        return Path(source).with_suffix(".pdf")
+
+    monkeypatch.setattr(seiton_render, "render", fake)
+    assert seiton_render.main(["a.md", "b.md"]) == 1
+    said = capsys.readouterr()
+    assert "a.md does not exist." in said.err and "b.pdf" in said.out
+
+
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="no pandoc here")
+def test_through_the_one_command(tmp_path):
+    (tmp_path / "Bericht.md").write_text("# Bericht\n\nText.\n", encoding="utf-8")
+    result = subprocess.run([sys.executable, str(REPO / "cli" / "seiton.py"), "render",
+                             str(tmp_path / "Bericht.md"), "--to", "html"],
+                            capture_output=True, text=True)
+    if "too old" in result.stderr:
+        pytest.skip(result.stderr)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "Bericht.html").exists()
