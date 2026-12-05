@@ -372,7 +372,7 @@ Order, if built: the core and the CLI first, then Scope, PostFix, the Obsidian p
 and importer with the cloud work. Of the pieces: 1 first (small, much use), 2 with Scope's
 moving, 3 after the new PostFix.
 
-## One Markdown source, many formats (idea, not decided)
+## One Markdown source, many formats (being built since 2026-12-05)
 SEITON is Markdown-first: notes, reports, offers and the project's own settings are Markdown
 files. Tools exist that turn one Markdown file into slides, a web page, a PDF and a Word file:
 Pandoc (the engine, in every distribution, also for Windows and macOS), Quarto (built on Pandoc,
@@ -408,6 +408,36 @@ a trap:
   (Mint 21.3: 2.9 from 2020); slides and templates need a newer one, or Quarto's own.
 - Limits: large numbers, tiles and the like need small extra marks in the Markdown, and PostFix
   must show them without making the text hard to read. Wait until PostFix is further along.
+
+### 4) The offers grow with the document (decided 2026-12-05)
+SEITON does not convert; it hands the file to Pandoc. What SEITON adds is the file side: the
+project's look, "built from", out of date, the rights. And it decides which formats it offers,
+the way embryos offer only folders that fit: a short note is not offered as slides.
+- The measure is the document's structure, not its length: Pandoc makes a slide of each section,
+  so a long text without headings gives no presentation, five short sections do.
+- First criteria (each format will get its own, refined with use):
+
+  | Offer | from when |
+  |---|---|
+  | PDF, Word, web page | always; a letter of ten lines wants out as a PDF too |
+  | Slides, PowerPoint | about 3 sections (`##`) |
+  | Table of contents | about 5 sections |
+
+- The rule lives in the core (`render.offers`): PostFix's buttons ("make a presentation of it"),
+  Scope's right click and the CLI show the same. It hides, it does not forbid:
+  `seiton render --to slides` builds slides of three lines all the same.
+- SEITON stays on its side: no editor, no link syntax of its own, no layout. Wikilinks and
+  embeds (the ideas from Deep Documents) are the editor's (Obsidian, PostFix); SEITON may answer
+  the rights questions they raise.
+
+### 5) Built so far
+- `seiton render FILE --to pdf,docx,pptx,html,slides [--out] [--force] [--no-style]`
+  (`core/render.py`, `cli/seiton_render.py`): beside the source by default; the built file carries
+  `user.seiton.source` (relative); a file of the same name not built from this source is left
+  alone. PDF by typst, else lualatex, xelatex, pdflatex.
+- The look: the nearest `.seiton/Style` above the source, as a whole (`reference.docx`,
+  `reference.pptx`, `style.css` carried inside the page, `pdf.typ` / `pdf.tex`, `pandoc.yaml`).
+- `seiton ls` shows "built from …, out of date"; `seiton render --again` builds what is out of date.
 
 ---
 
