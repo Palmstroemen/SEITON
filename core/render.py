@@ -43,6 +43,11 @@ FORMATS = {
 # know Unicode fonts, pdflatex is everywhere.
 PDF_ENGINES = ("typst", "lualatex", "xelatex", "pdflatex")
 
+# From how many sections a format is offered (docs/Designdokument.md, "The offers grow with the
+# document"): Pandoc makes a slide of each section. First values, to be refined with use.
+SLIDES_FROM = 3
+TOC_FROM = 5
+
 PathLike = Union[str, Path]
 Which = Callable[[str], Optional[str]]
 
@@ -120,8 +125,51 @@ def style_args(style: Optional[Path], fmt: str, engine: Optional[str], work: Pat
     return args
 
 
+def sections(text: str) -> int:
+    """How many sections a Markdown text has: its headings of the first level when there are
+    several, else those of the second (below a title). Headings in code and in the front
+    matter do not count."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        end = next((i for i, line in enumerate(lines[1:], 1) if line.strip() in ("---", "...")), 0)
+        lines = lines[end + 1:]
+    counts = {1: 0, 2: 0}
+    fence = None
+    for line in lines:
+        stripped = line.lstrip()
+        if fence:
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        if stripped.startswith(("```", "~~~")):
+            fence = stripped[:3]
+            continue
+        match = re.match(r"(#{1,2})\s+\S", line)
+        if match:
+            counts[len(match.group(1))] += 1
+    return max(counts[1], counts[2]) if counts[1] >= 2 else counts[2]
+
+
+def offers(text: str) -> List[str]:
+    """The formats that make sense for this text now; they grow with it. PDF, Word and a web
+    page always; slides and PowerPoint once there are sections enough to be slides."""
+    found = ["pdf", "docx", "html"]
+    if sections(text) >= SLIDES_FROM:
+        found += ["slides", "pptx"]
+    return found
+
+
+def toc_fits(text: str) -> bool:
+    """Whether a table of contents is worth offering."""
+    return sections(text) >= TOC_FROM
+
+
+def offers_for(source: PathLike) -> List[str]:
+    return offers(Path(source).read_text(encoding="utf-8", errors="replace"))
+
+
 def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str = "pandoc",
-                   pdf_engine: Optional[str] = None) -> list:
+                   pdf_engine: Optional[str] = None, toc: bool = False) -> list:
     """What Pandoc is asked to do. Pictures and other files are looked for beside the source."""
     source = Path(source)
     cmd = [pandoc, str(source), "-o", str(target), "--standalone",
@@ -129,6 +177,8 @@ def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str 
     cmd += FORMATS[fmt][1]
     if fmt == "pdf" and pdf_engine:
         cmd.append(f"--pdf-engine={pdf_engine}")
+    if toc:
+        cmd.append("--toc")
     return cmd
 
 
@@ -157,7 +207,8 @@ def source_of(target: PathLike) -> Optional[Path]:
 
 
 def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force: bool = False,
-           style: bool = True, which: Which = shutil.which, run=subprocess.run) -> Path:
+           style: bool = True, toc: bool = False, which: Which = shutil.which,
+           run=subprocess.run) -> Path:
     """Build `source` as `fmt` in the project's look (unless not `style`); return the built
     file. A file at the target that was not built from this source is left alone unless `force`."""
     source = Path(source).absolute()
@@ -178,7 +229,7 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         if engine is None:
             raise RenderError("A PDF needs a program that sets it. Typst is recommended "
                               "(https://typst.app, one file); a LaTeX such as texlive-luatex works too.")
-    cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine)
+    cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc)
     look = find_style_dir(source.parent) if style else None
     with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
         cmd += style_args(look, fmt, engine, work)

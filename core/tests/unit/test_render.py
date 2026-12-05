@@ -470,3 +470,50 @@ def test_again_goes_on_after_a_problem(tmp_path):
     built_pair(tmp_path, "b", ".docx", source_newer=True)
     results = render.render_again(tmp_path, which=which_of("pandoc"), run=FakePandoc())  # no PDF engine
     assert [(t.name, p is None) for t, p in results] == [("a.pdf", False), ("b.docx", True)]
+
+
+# --- the offers grow with the document (step 3b) ----------------------------------------------
+
+def doc(*sections, title="# Bericht\n\n"):
+    return title + "".join(f"## {name}\n\nText.\n\n" for name in sections)
+
+
+def test_a_short_note_is_offered_as_pdf_word_and_web_page():
+    assert render.offers("Lieber Herr Huber,\n\ndanke.\n") == ["pdf", "docx", "html"]
+
+
+def test_three_sections_make_slides():
+    assert render.offers(doc("Ziel", "Weg", "Kosten")) == ["pdf", "docx", "html", "slides", "pptx"]
+
+
+def test_two_sections_do_not_yet():
+    assert "slides" not in render.offers(doc("Ziel", "Weg"))
+
+
+def test_length_alone_is_no_presentation():
+    assert "slides" not in render.offers("# Roman\n\n" + "Ein langer Satz.\n" * 500)
+
+
+def test_the_title_is_no_section():
+    assert render.sections("# A\n\n# B\n\n# C\n") == 3
+    assert render.sections("# Titel\n\n## A\n\n## B\n") == 2
+
+
+def test_headings_in_code_and_front_matter_do_not_count():
+    text = "---\ntitle: x\n---\n\n```\n## no\n## no\n## no\n```\n## Ja\n"
+    assert render.sections(text) == 1
+
+
+def test_a_table_of_contents_from_five_sections():
+    assert not render.toc_fits(doc("a", "b", "c", "d"))
+    assert render.toc_fits(doc("a", "b", "c", "d", "e"))
+
+
+def test_offers_read_a_file(tmp_path):
+    (tmp_path / "a.md").write_text(doc("a", "b", "c"), encoding="utf-8")
+    assert "slides" in render.offers_for(tmp_path / "a.md")
+
+
+def test_a_table_of_contents_is_asked_of_pandoc(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.pdf", "pdf", pdf_engine="typst", toc=True)
+    assert "--toc" in cmd

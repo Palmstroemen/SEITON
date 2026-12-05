@@ -20,7 +20,7 @@ def built(monkeypatch):
     """The core's render, replaced: it records what it was asked and builds nothing."""
     calls = []
 
-    def fake(source, fmt, out=None, *, force=False, style=True):
+    def fake(source, fmt, out=None, *, force=False, style=True, toc=False):
         calls.append((Path(source), fmt, out, force))
         return Path(source).with_suffix("." + fmt)
 
@@ -60,7 +60,7 @@ def test_an_unknown_format_is_refused_before_anything_is_built(built, capsys):
 
 
 def test_a_problem_is_said_and_the_rest_still_built(monkeypatch, capsys):
-    def fake(source, fmt, out=None, *, force=False, style=True):
+    def fake(source, fmt, out=None, *, force=False, style=True, toc=False):
         if Path(source).name == "a.md":
             raise RenderError("a.md does not exist.")
         return Path(source).with_suffix(".pdf")
@@ -86,7 +86,7 @@ def test_through_the_one_command(tmp_path):
 def test_no_style_leaves_the_projects_look_out(monkeypatch):
     seen = []
     monkeypatch.setattr(seiton_render, "render",
-                        lambda source, fmt, out=None, *, force=False, style=True: seen.append(style) or Path("x"))
+                        lambda source, fmt, out=None, *, force=False, style=True, toc=False: seen.append(style) or Path("x"))
     seiton_render.main(["Bericht.md", "--no-style"])
     seiton_render.main(["Bericht.md"])
     assert seen == [False, True]
@@ -117,3 +117,17 @@ def test_again_without_a_folder_is_here(monkeypatch, capsys):
 def test_without_files_and_without_again_it_asks_for_a_file(capsys):
     with pytest.raises(SystemExit):
         seiton_render.main([])
+
+
+def test_offers_lists_what_fits(tmp_path, capsys):
+    (tmp_path / "a.md").write_text("# A\n\n## 1\n\nx\n\n## 2\n\nx\n\n## 3\n\nx\n", encoding="utf-8")
+    assert seiton_render.main(["--offers", str(tmp_path / "a.md")]) == 0
+    assert capsys.readouterr().out.split() == ["pdf", "docx", "html", "slides", "pptx"]
+
+
+def test_toc_is_passed_on(built, monkeypatch):
+    seen = []
+    monkeypatch.setattr(seiton_render, "render",
+                        lambda source, fmt, out=None, *, force=False, style=True, toc=False: seen.append(toc) or Path("x"))
+    seiton_render.main(["Bericht.md", "--toc"])
+    assert seen == [True]

@@ -13,6 +13,7 @@ style.css, pdf.typ or pdf.tex, pandoc.yaml); --no-style leaves it out.
     seiton render Bericht.md --to docx,slides Bericht.docx, Bericht.slides.html
     seiton render *.md --out Ausgang          each as PDF into Ausgang/
     seiton render --again [FOLDER]            build again what is out of date below FOLDER
+    seiton render --offers Bericht.md         the formats that fit the file now (they grow with it)
 """
 
 import argparse
@@ -21,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.brand import COMMAND  # noqa: E402
-from core.render import FORMATS, STYLE_REL, RenderError, render, render_again  # noqa: E402
+from core.render import FORMATS, STYLE_REL, RenderError, offers_for, render, render_again  # noqa: E402
 
 
 def parse_args(args=None) -> argparse.Namespace:
@@ -39,6 +40,9 @@ def parse_args(args=None) -> argparse.Namespace:
                         help="a folder for the results, or the file for a single one (default: beside the source)")
     parser.add_argument("--force", action="store_true",
                         help="overwrite a file of the same name that was not built from this source")
+    parser.add_argument("--offers", action="store_true",
+                        help="only list the formats that fit the file now, one per line")
+    parser.add_argument("--toc", action="store_true", help="with a table of contents")
     parser.add_argument("--no-style", dest="style", action="store_false",
                         help=f"Pandoc's own look instead of the project's ({STYLE_REL})")
     parsed = parser.parse_args(args)
@@ -72,6 +76,14 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     if args.again:
         return again(args.sources, args.style)
+    if args.offers:
+        for source in args.sources:
+            try:
+                print("\n".join(offers_for(source)))
+            except OSError as problem:
+                print(f"{COMMAND} render: {problem}", file=sys.stderr)
+                return 1
+        return 0
     formats = formats_of(args.to)
     unknown = [fmt for fmt in formats if fmt not in FORMATS]
     if unknown:
@@ -86,7 +98,7 @@ def main(argv=None) -> int:
     for source in args.sources:
         for fmt in formats:
             try:
-                print(render(source, fmt, args.out, force=args.force, style=args.style))
+                print(render(source, fmt, args.out, force=args.force, style=args.style, toc=args.toc))
             except RenderError as problem:
                 print(f"{COMMAND} render: {problem}", file=sys.stderr)
                 failed = True
