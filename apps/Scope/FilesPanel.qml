@@ -190,6 +190,29 @@ Rectangle { // Files panel
     /// What the context menu offers for a folder: "create", "remove" or "" (set by the window).
     property var projectActionFor: function(path) { return "" }
     property string contextProjectAction: ""
+    /// Context menu on one Markdown file: build it as PDF, Word, slides ... (seiton render).
+    /// The formats offered grow with the document (render.offers; set by the window).
+    signal renderRequested(string path, string fmt)
+    property var renderOffersFor: function(path) { return [] }
+    property var contextRenderOffers: []
+    /// A built file out of date: its source and format, to build it again.
+    property string contextRenderAgainSource: ""
+    property string contextRenderAgainFormat: ""
+    function renderFormatName(fmt) {
+        if (fmt === "pdf") return qsTr("PDF")
+        if (fmt === "docx") return qsTr("Word document")
+        if (fmt === "pptx") return qsTr("PowerPoint")
+        if (fmt === "html") return qsTr("Web page")
+        if (fmt === "slides") return qsTr("Slides")
+        return fmt
+    }
+    /// "← Bericht.md" behind a built file's name.
+    function builtNote(row) {
+        if (!row || !row.builtFrom) return ""
+        if (row.builtLost) return qsTr("← %1, which is gone").arg(row.builtFrom)
+        if (row.builtStale) return qsTr("← %1, out of date").arg(row.builtFrom)
+        return "← " + row.builtFrom
+    }
     signal createSettingsAndEnter()
     signal xrayClicked()
     /// X-ray view on (button highlighted); see visibleCapacity.
@@ -457,6 +480,15 @@ Rectangle { // Files panel
     /// Selection without embryos (what can be renamed or deleted).
     property var contextTargetRealSelection: []
 
+    function entryAt(path) {
+        if (!itemsModel || !path) return null
+        for (var i = 0; i < itemsModel.count; i++) {
+            var entry = itemsModel.get(i)
+            if (entry && String(entry.path || "") === path) return entry
+        }
+        return null
+    }
+
     function isPathEmbryo(path) {
         if (!itemsModel || !path) return false
         for (var i = 0; i < itemsModel.count; i++) {
@@ -481,6 +513,12 @@ Rectangle { // Files panel
         contextTargetRealSelection = real
         contextProjectAction = (contextTargetIsDir && !contextTargetIsEmbryo && contextTargetSelection.length === 1)
             ? String(projectActionFor(contextTargetPath) || "") : ""
+        var single = !contextTargetIsDir && contextTargetFileSelection.length === 1
+        contextRenderOffers = single ? (renderOffersFor(contextTargetPath) || []) : []
+        var row = single ? entryAt(contextTargetPath) : null
+        var again = row && row.builtStale && !row.builtLost && row.builtSource && row.builtFormat
+        contextRenderAgainSource = again ? String(row.builtSource) : ""
+        contextRenderAgainFormat = again ? String(row.builtFormat) : ""
         itemContextMenu.x = mouseX
         itemContextMenu.y = mouseY
         itemContextMenu.open()
@@ -1762,6 +1800,7 @@ Rectangle { // Files panel
                 // A virtual folder (files grouped by date, nothing on disk): faint; an embryo
                 // (a template folder not born yet): pale, as in the folder rows.
                 opacity: model.isVirtual ? 0.55 : (model.isEmbryo ? root.embryoOpacity : 1.0)
+                nameNote: model.isDir ? "" : root.builtNote(model)
                 textSize: root.baseFont
                 detailColumns: {
                     if (root.itemStyle === "largeIcon") return []
@@ -2067,6 +2106,27 @@ Rectangle { // Files panel
             text: qsTr("Open with ...")
             enabled: (!root.contextTargetIsDir && root.contextTargetFileSelection.length === 1)
             onTriggered: root.openWithRequested(root.contextTargetFileSelection[0])
+        }
+        Menu {
+            id: renderMenu
+            title: qsTr("Make into")
+            enabled: root.contextRenderOffers.length > 0
+            Repeater {
+                model: root.contextRenderOffers
+                delegate: MenuItem {
+                    objectName: "renderOfferItem"
+                    text: root.renderFormatName(modelData)
+                    onTriggered: root.renderRequested(root.contextTargetPath, modelData)
+                }
+            }
+        }
+        MenuItem {
+            objectName: "renderAgainItem"
+            text: root.contextRenderAgainSource.length > 0
+                ? qsTr("Make again from “%1”").arg(root.contextRenderAgainSource.split("/").pop())
+                : qsTr("Make again")
+            enabled: root.contextRenderAgainSource.length > 0
+            onTriggered: root.renderRequested(root.contextRenderAgainSource, root.contextRenderAgainFormat)
         }
         MenuSeparator {}
         MenuItem {

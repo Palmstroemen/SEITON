@@ -56,6 +56,11 @@ class RenderError(Exception):
     """Something the user can act on: the message says what and, where it can, how."""
 
 
+class NotBuiltHere(RenderError):
+    """A file of the target's name exists that was not built from this source; each client says
+    in its own way how to overwrite it anyway (the CLI: --force)."""
+
+
 def find_pandoc(which: Which = shutil.which, run=subprocess.run) -> Tuple[str, Tuple[int, ...]]:
     """Pandoc's path and version, or a RenderError that says how to get a new enough one."""
     path = which("pandoc")
@@ -220,8 +225,7 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
     if target.exists() and not force:
         built_from = source_of(target)
         if built_from is None or built_from.resolve() != source.resolve():
-            raise RenderError(f"{target} exists and was not built from {source.name}. "
-                              "--force overwrites it.")
+            raise NotBuiltHere(f"{target.name} exists and was not built from {source.name}.")
     pandoc, _version = find_pandoc(which=which, run=run)
     engine = None
     if fmt == "pdf":

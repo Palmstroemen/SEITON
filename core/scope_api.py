@@ -45,6 +45,9 @@ from core.perspective import (
 )
 from core.filing import destination_for, file_due, sorted_folder_for, sorted_folders, virtual_groups, virtual_listing
 from core.brand import META_DIR, getenv
+from core.render import FORMATS as RENDER_FORMATS, RenderError, built_state, format_of as render_format_of
+from core.render import offers_for as render_offers_for, render as render_markdown
+from core.render import rights_note_text as render_rights_note, target_for as render_target_for
 
 try:
     from core.localBlueprintLayer import Blueprint
@@ -1951,12 +1954,77 @@ class ScopeApi:
         entry["group"] = _group_name(info.st_gid)
         if not is_dir:
             entry["sizeBytes"] = int(info.st_size)
+            if render_format_of(path):  # one attribute read, only for endings render builds
+                built = built_state(path)
+                if built is not None:
+                    # Shown as "← Bericht.md" behind the name (docs/Designdokument.md, "Built
+                    # files show where they come from").
+                    try:
+                        entry["builtFrom"] = built.source.relative_to(Path(path).parent).as_posix()
+                    except ValueError:
+                        entry["builtFrom"] = str(built.source)
+                    entry["builtSource"] = str(built.source)
+                    entry["builtFormat"] = render_format_of(path) or ""
+                    entry["builtStale"] = bool(built.stale)
+                    entry["builtLost"] = bool(built.lost)
         elif os.path.isfile(os.path.join(path, META_DIR, "Project.md")):
             entry["isProject"] = True  # the P badge on the folder
             color = self._resolve_effective_project_color(Path(path))
             if color:
                 entry["projectColor"] = color  # behind the folder's name
         return entry
+
+    # --- render: a Markdown file as PDF, Word, slides (core/render.py) -------------------------
+
+    def _render_source(self, path: str) -> Optional[Path]:
+        """The Markdown file at path when it may be read here, else None."""
+        try:
+            source = Path(path).expanduser().resolve()
+        except OSError:
+            return None
+        if source.suffix.lower() not in (".md", ".markdown") or not source.is_file():
+            return None
+        acl_result = self._acl_probe("open_markdown", source)
+        if acl_result and acl_result.enforced and not acl_result.allowed:
+            return None
+        return source
+
+    def render_offers(self, path: str) -> List[str]:
+        """The formats that fit the Markdown file at path now (they grow with it); [] for
+        anything else."""
+        source = self._render_source(path)
+        if source is None:
+            return []
+        try:
+            return render_offers_for(source)
+        except OSError:
+            return []
+
+    def render_note(self, path: str, fmt: str) -> str:
+        """The note to show before building path as fmt, when the result goes where more people
+        read than its source; "" when there is nothing to say."""
+        source = self._render_source(path)
+        if source is None or fmt not in RENDER_FORMATS:
+            return ""
+        try:
+            return render_rights_note(source, render_target_for(source, fmt)) or ""
+        except Exception:
+            return ""
+
+    def render_file(self, path: str, fmt: str) -> Dict[str, Any]:
+        """Build the Markdown file at path as fmt beside it: {ok, path, message}. Takes seconds
+        (Pandoc): Scope calls it in a background thread."""
+        source = self._render_source(path)
+        if source is None:
+            return {"ok": False, "path": "", "message": f"{Path(path).name} cannot be read here."}
+        acl_result = self._acl_probe("create_note", source.parent)
+        if acl_result and acl_result.enforced and not acl_result.allowed:
+            return {"ok": False, "path": "", "message": f"No right to write in {source.parent.name}."}
+        try:
+            target = render_markdown(source, fmt)
+        except RenderError as problem:
+            return {"ok": False, "path": "", "message": str(problem)}
+        return {"ok": True, "path": str(target), "message": ""}
 
     def acl_summary(self, path: str, entry_paths: Iterable[str]) -> Dict[str, Any]:
         """

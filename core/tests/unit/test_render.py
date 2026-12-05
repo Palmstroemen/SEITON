@@ -220,7 +220,7 @@ def test_a_file_not_built_from_this_source_is_not_overwritten(tmp_path):
     source.write_text("x")
     (tmp_path / "Bericht.pdf").write_text("signed by hand")
     pandoc = FakePandoc()
-    with pytest.raises(RenderError, match="--force"):
+    with pytest.raises(render.NotBuiltHere, match="not built from Bericht.md"):
         render.render(source, "pdf", which=which_of("pandoc", "typst"), run=pandoc)
     assert (tmp_path / "Bericht.pdf").read_text() == "signed by hand" and not pandoc.calls
 

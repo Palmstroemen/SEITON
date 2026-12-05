@@ -11,3 +11,4 @@ AclRoleDialog 1.0 AclRoleDialog.qml
 AclPersonDialog 1.0 AclPersonDialog.qml
 TrashDialog 1.0 TrashDialog.qml
 ProjectRemoveDialog 1.0 ProjectRemoveDialog.qml
+RenderNoteDialog 1.0 RenderNoteDialog.qml

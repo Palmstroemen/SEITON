@@ -139,7 +139,8 @@ var _LIST_ROLE_DEFAULTS = {
     typeName: "", permissions: "", owner: "", group: "",
     isEmbryo: false, isProject: false, isVirtual: false, projectColor: "", xrayVia: "",
     thumb: "", batch: "", batchText: "", iconName: "",
-    originPath: "", filterGroup: "", filterActive: false
+    originPath: "", filterGroup: "", filterActive: false,
+    builtFrom: "", builtSource: "", builtFormat: "", builtStale: false, builtLost: false
 }
 
 function listRow(entry) {

@@ -286,6 +286,8 @@ class Backend(QObject):
     folderSizesReady = Signal(str, "QVariantList")
     # (listingPath, summary) for the ACL filter panel, see ScopeApi.acl_summary.
     aclSummaryReady = Signal(str, "QVariantMap")
+    # seiton render in the background: source, format, ok, the built file, what went wrong.
+    renderDone = Signal(str, str, bool, str, str)
     # Filing by date moved files (catch-up at start and once a day): listings may be stale.
     filingDone = Signal()
     # FilesPanel views: tiles and list.
@@ -326,6 +328,9 @@ class Backend(QObject):
         # ACL panel: computed in the background, newest request wins (like folder sizes).
         self._acl_pool = QThreadPool(self)
         self._acl_pool.setMaxThreadCount(1)
+        # Pandoc takes seconds: builds run here, one after the other.
+        self._render_pool = QThreadPool(self)
+        self._render_pool.setMaxThreadCount(1)
         self._acl_generation = 0
         self._watcher = QFileSystemWatcher(self)
         self._watcher.fileChanged.connect(self._on_watched_file_changed)
@@ -585,6 +590,23 @@ class Backend(QObject):
             return
         paths = [str(p or "") for p in (entryPaths or []) if str(p or "")]
         self._acl_pool.start(AclSummaryTask(self, str(path or ""), paths, self._acl_generation))
+
+    @Slot(str, result="QVariantList")
+    def renderOffers(self, path: str) -> list:
+        """The formats that fit the Markdown file at path now (core/render.py offers)."""
+        return self._api.render_offers(path)
+
+    @Slot(str, str, result=str)
+    def renderNote(self, path: str, fmt: str) -> str:
+        """The note about rights to show before building, or ""."""
+        return self._api.render_note(path, fmt)
+
+    @Slot(str, str)
+    def renderFile(self, path: str, fmt: str) -> None:
+        """Build path as fmt in the background; renderDone says how it went."""
+        if self._shutting_down:
+            return
+        self._render_pool.start(RenderTask(self, str(path or ""), str(fmt or "")))
 
     @Slot(str, result="QVariantList")
     def trashEntries(self, path: str) -> list:
@@ -1019,6 +1041,8 @@ class Backend(QObject):
         self._acl_generation += 1
         self._acl_pool.clear()
         self._acl_pool.waitForDone(1000)
+        self._render_pool.clear()  # a build in progress finishes (Pandoc is its own process)
+        self._render_pool.waitForDone(3000)
         self._filing_timer.stop()
         self._filing_pool.waitForDone(3000)  # a move in progress finishes
         self._lens_link.close()  # the drive ends with the Scope that started it
@@ -1062,6 +1086,25 @@ class EntriesTask(QRunnable):
         except Exception:
             self._owner._store_entries(self._path, [])
             self._owner.entriesReady.emit(self._path, [])
+
+
+class RenderTask(QRunnable):
+    """Build one Markdown file with Pandoc (ScopeApi.render_file) and say how it went."""
+
+    def __init__(self, owner: Backend, path: str, fmt: str) -> None:
+        super().__init__()
+        self._owner = owner
+        self._path = path
+        self._fmt = fmt
+
+    def run(self) -> None:
+        try:
+            result = self._owner._api.render_file(self._path, self._fmt)
+        except Exception as problem:
+            result = {"ok": False, "path": "", "message": str(problem)}
+        if not self._owner._shutting_down:
+            self._owner.renderDone.emit(self._path, self._fmt, bool(result.get("ok")),
+                                        str(result.get("path") or ""), str(result.get("message") or ""))
 
 
 class AclSummaryTask(QRunnable):

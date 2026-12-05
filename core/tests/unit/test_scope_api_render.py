@@ -1,0 +1,107 @@
+"""Scope and render (core/render.py): built files say where they come from, a Markdown file
+offers the formats that fit it, and is built in the background (the bridge's thread)."""
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import core.render as render_module
+from core.brand import META_DIR, env_name
+from core.render import mark_built
+from core.scope_api import ScopeApi
+
+
+def needs_xattr():
+    if not hasattr(os, "setxattr"):
+        pytest.skip("no extended attributes here")
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    monkeypatch.delenv(env_name("ACL_MODE"), raising=False)
+    root = tmp_path / "Data"
+    root.mkdir()
+    return root
+
+
+def entry_named(api, folder, name):
+    return next(e for e in api.list_entries(str(folder)) if e["name"] == name)
+
+
+def test_a_built_file_says_from_what(folder):
+    needs_xattr()
+    (folder / "Bericht.md").write_text("x")
+    (folder / "Bericht.pdf").write_text("y")
+    mark_built(folder / "Bericht.pdf", folder / "Bericht.md")
+    old, new = 1_700_000_000, 1_700_000_100
+    os.utime(folder / "Bericht.md", (old, old))
+    os.utime(folder / "Bericht.pdf", (new, new))
+    api = ScopeApi(str(folder))
+    entry = entry_named(api, folder, "Bericht.pdf")
+    assert entry["builtFrom"] == "Bericht.md" and entry["builtStale"] is False
+    assert entry["builtSource"] == str((folder / "Bericht.md").resolve()) and entry["builtFormat"] == "pdf"
+    os.utime(folder / "Bericht.md", (new + 50, new + 50))
+    assert entry_named(api, folder, "Bericht.pdf")["builtStale"] is True
+
+
+def test_other_files_say_nothing_of_it(folder):
+    (folder / "Brief.pdf").write_text("y")
+    (folder / "Notiz.md").write_text("y")
+    api = ScopeApi(str(folder))
+    for name in ("Brief.pdf", "Notiz.md"):
+        assert "builtFrom" not in entry_named(api, folder, name)
+
+
+def test_a_markdown_file_offers_what_fits(folder):
+    (folder / "Kurz.md").write_text("Danke.\n")
+    (folder / "Lang.md").write_text("# T\n\n## a\n\nx\n\n## b\n\nx\n\n## c\n\nx\n")
+    (folder / "Bild.png").write_bytes(b"x")
+    api = ScopeApi(str(folder))
+    assert api.render_offers(str(folder / "Kurz.md")) == ["pdf", "docx", "html"]
+    assert "slides" in api.render_offers(str(folder / "Lang.md"))
+    assert api.render_offers(str(folder / "Bild.png")) == []
+    assert api.render_offers(str(folder / "fehlt.md")) == []
+
+
+def test_render_builds_and_says_where(folder, monkeypatch):
+    needs_xattr()
+    (folder / "Bericht.md").write_text("x")
+
+    def fake_run(cmd, **kwargs):
+        if "--version" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout="pandoc 3.14\n", stderr="")
+        Path(cmd[cmd.index("-o") + 1]).write_text("built")
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(render_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(render_module.shutil, "which", lambda name: f"/usr/bin/{name}" if name == "pandoc" else None)
+    result = ScopeApi(str(folder)).render_file(str(folder / "Bericht.md"), "docx")
+    assert result == {"ok": True, "path": str(folder / "Bericht.docx"), "message": ""}
+
+
+def test_render_says_what_went_wrong(folder, monkeypatch):
+    (folder / "Bericht.md").write_text("x")
+    (folder / "Bericht.pdf").write_text("by hand")
+    result = ScopeApi(str(folder)).render_file(str(folder / "Bericht.md"), "pdf")
+    assert result["ok"] is False and "--force" not in result["message"] and "Bericht.pdf" in result["message"]
+    assert (folder / "Bericht.pdf").read_text() == "by hand"
+
+
+def test_the_note_before_building_is_empty_without_rights(folder):
+    (folder / "Bericht.md").write_text("x")
+    assert ScopeApi(str(folder)).render_note(str(folder / "Bericht.md"), "pdf") == ""
+
+
+def test_render_needs_the_right_to_write_there(folder, monkeypatch):
+    project = folder / "P"
+    (project / META_DIR).mkdir(parents=True)
+    (project / META_DIR / "Project.md").write_text("# SEITON Project\n")
+    (project / META_DIR / "ACLs.md").write_text(
+        "# Permissions\n\n## Leser\n- /*: read\n\n# Users\nmia: Leser\n")
+    (project / "Bericht.md").write_text("x")
+    monkeypatch.setenv(env_name("ACL_MODE"), "enforce")
+    monkeypatch.setenv(env_name("ACL_USER"), "mia")
+    result = ScopeApi(str(project)).render_file(str(project / "Bericht.md"), "html")
+    assert result["ok"] is False and not (project / "Bericht.html").exists()

@@ -43,7 +43,8 @@ def test_a_list_row_carries_every_role_the_panel_reads(js):
     for role in ("isEmbryo", "isProject", "isVirtual", "projectColor", "xrayVia", "thumb", "batch",
                  "batchText", "iconName", "originPath", "filterGroup", "filterActive",
                  "sizeBytes", "folderSizeBytes", "folderSizeComplete", "modifiedTs", "accessedTs",
-                 "typeName", "permissions", "owner", "group", "tagsText"):
+                 "typeName", "permissions", "owner", "group", "tagsText",
+                 "builtFrom", "builtSource", "builtFormat", "builtStale", "builtLost"):
         assert role in row, role
     assert row["isEmbryo"] is False and row["projectColor"] == "" and row["sizeBytes"] == -1
     assert row["tagsText"] == "#t" and row["name"] == "a.pdf"

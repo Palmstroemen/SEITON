@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.brand import COMMAND  # noqa: E402
-from core.render import (FORMATS, STYLE_REL, RenderError, offers_for, render, render_again,  # noqa: E402
+from core.render import (FORMATS, STYLE_REL, NotBuiltHere, RenderError, offers_for, render, render_again,  # noqa: E402
                          rights_note_text, target_for)
 
 
@@ -108,7 +108,8 @@ def main(argv=None) -> int:
                         print(f"Note: {note}", file=sys.stderr)
                 print(render(source, fmt, args.out, force=args.force, style=args.style, toc=args.toc))
             except RenderError as problem:
-                print(f"{COMMAND} render: {problem}", file=sys.stderr)
+                hint = " --force overwrites it." if isinstance(problem, NotBuiltHere) else ""
+                print(f"{COMMAND} render: {problem}{hint}", file=sys.stderr)
                 failed = True
     return 1 if failed else 0
 

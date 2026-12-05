@@ -65,9 +65,11 @@ Rectangle {
         sourceSize.width: width
         sourceSize.height: height
     }
-    ToolTip.visible: xrayVia !== "" && hitArea.containsMouse
+    /// Said small behind the name: where a built file comes from ("← Bericht.md", seiton render).
+    property string nameNote: ""
+    ToolTip.visible: (xrayVia !== "" || nameNote !== "") && hitArea.containsMouse
     ToolTip.delay: 600
-    ToolTip.text: qsTr("in %1").arg(xrayVia)
+    ToolTip.text: xrayVia !== "" ? qsTr("in %1").arg(xrayVia) : nameNote
     /// Behind the name (e.g. the project's colour in the FilesPanel); transparent: none.
     property color labelBackground: "transparent"
     component LabelBackground: Rectangle {
@@ -459,6 +461,20 @@ Rectangle {
                 x: -4
                 width: parent.width + 8
             }
+        }
+        Text {
+            objectName: "nameNoteLabel"
+            text: root.nameNote
+            visible: root.nameNote !== "" && !renaming
+            color: textColor
+            opacity: 0.6
+            font.pixelSize: Math.max(9, Math.round(textSize * 0.85))
+            y: smallIconLabel.y + Math.round((smallIconLabel.height - height) / 2)
+            // What room the name leaves in its column; elided before the next column.
+            width: root.nameColumnWidth > 0
+                ? Math.min(implicitWidth, Math.max(0, root.nameColumnWidth - iconSmall - 24 - smallIconLabel.width))
+                : implicitWidth
+            elide: Text.ElideRight
         }
     }
 

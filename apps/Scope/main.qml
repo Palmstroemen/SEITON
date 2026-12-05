@@ -1886,6 +1886,24 @@ ApplicationWindow {
         openFilePath(fullPath)
     }
 
+    /// A Markdown file as PDF, Word, slides ... (seiton render, core/render.py). When the result
+    /// goes where more people read than its source, the note comes first; then it is built in
+    /// the background (backend.renderDone).
+    function requestRender(path, fmt) {
+        if (!hasBackend() || typeof backend.renderFile !== "function") return
+        var note = typeof backend.renderNote === "function" ? String(backend.renderNote(path, fmt) || "") : ""
+        if (note.length > 0) {
+            renderNoteDialog.openFor(path, fmt, note)
+            return
+        }
+        startRender(path, fmt)
+    }
+
+    function startRender(path, fmt) {
+        if (!hasBackend() || typeof backend.renderFile !== "function") return
+        backend.renderFile(path, fmt)
+    }
+
     function requestOpenWith(path) {
         pendingOpenWithPath = String(path || "").trim()
         if (!pendingOpenWithPath) {
@@ -2403,6 +2421,13 @@ ApplicationWindow {
         function onFilingDone() {
             updateFiles()
         }
+        function onRenderDone(source, fmt, ok, built, message) {
+            if (ok) {
+                updateFiles()  // the built file appears beside its source
+                return
+            }
+            showReport(String(message || ""))
+        }
         function onEntriesReady(path, entries) {
             // The full list of the folder the FilesPanel shows (it may not be the CWD: a click
             // in the rows, the preview, a lens) - else it kept the quick list for good.
@@ -2634,6 +2659,7 @@ ApplicationWindow {
 
     RenameEntryDialog { id: renameEntryDialog; window: window }
     ProjectRemoveDialog { id: projectRemoveDialog; window: window }
+    RenderNoteDialog { id: renderNoteDialog; window: window }
     TrashDialog {
         id: trashDialog
         window: window
@@ -3393,6 +3419,11 @@ ApplicationWindow {
             }
             onCreateProjectAtRequested: function(path) { window.createProjectAt(path) }
             onRemoveProjectAtRequested: function(path) { window.removeProjectAt(path, false) }
+            renderOffersFor: function(path) {
+                if (!hasBackend() || typeof backend.renderOffers !== "function") return []
+                return backend.renderOffers(path) || []
+            }
+            onRenderRequested: function(path, fmt) { requestRender(path, fmt) }
             hasSettingsDirInCwp: window.hasSettingsInCwp
             showLeaveSettingsButton: window.isInsideSettingsFolder
             availableTags: window.availableTags
