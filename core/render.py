@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Mapping, Optional, Tuple, Union
 
 from core.brand import META_DIR, XATTR_PREFIX
 
@@ -48,6 +48,10 @@ UNICODE_ENGINES = ("lualatex", "xelatex")
 
 # From how many sections a format is offered (docs/Designdokument.md, "The offers grow with the
 # document"): Pandoc makes a slide of each section. First values, to be refined with use.
+# Where Letter is the paper (the territory of the locale); A4 everywhere else. Pandoc's own is
+# Letter, which elsewhere shows only when printing.
+LETTER_TERRITORIES = {"US", "CA", "MX", "PH"}
+
 SLIDES_FROM = 3
 TOC_FROM = 5
 
@@ -138,6 +142,27 @@ def style_args(style: Optional[Path], fmt: str, engine: Optional[str], work: Pat
     return args
 
 
+def paper_size(env: Mapping[str, str] = os.environ) -> Optional[str]:
+    """The paper for a PDF: "a4", or None where Letter is used (Pandoc's own). Asked as the system
+    asks it: LC_ALL, else the paper's own setting LC_PAPER, else LANG; none set: A4."""
+    value = env.get("LC_ALL") or env.get("LC_PAPER") or env.get("LANG") or ""
+    territory = re.match(r"[a-z]+_([A-Z]+)", value)
+    return None if territory and territory.group(1) in LETTER_TERRITORIES else "a4"
+
+
+def names_its_paper(text: str) -> bool:
+    """Whether the text's front matter says its paper (papersize: ...)."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False
+    for line in lines[1:]:
+        if line.strip() in ("---", "..."):
+            return False
+        if re.match(r"\s*papersize\s*:", line):
+            return True
+    return False
+
+
 def sections(text: str) -> int:
     """How many sections a Markdown text has: its headings of the first level when there are
     several, else those of the second (below a title). Headings in code and in the front
@@ -182,7 +207,8 @@ def offers_for(source: PathLike) -> List[str]:
 
 
 def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str = "pandoc",
-                   pdf_engine: Optional[str] = None, toc: bool = False) -> list:
+                   pdf_engine: Optional[str] = None, toc: bool = False,
+                   papersize: Optional[str] = None) -> list:
     """What Pandoc is asked to do. Pictures and other files are looked for beside the source."""
     source = Path(source)
     cmd = [pandoc, str(source), "-o", str(target), "--standalone",
@@ -190,6 +216,8 @@ def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str 
     cmd += FORMATS[fmt][1]
     if fmt == "pdf" and pdf_engine:
         cmd.append(f"--pdf-engine={pdf_engine}")
+    if fmt == "pdf" and papersize:
+        cmd.append(f"--variable=papersize:{papersize}")
     if toc:
         cmd.append("--toc")
     return cmd
@@ -242,9 +270,16 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
             raise RenderError("A PDF needs a program that sets it. Typst is recommended "
                               "(https://typst.app, one file); a LaTeX such as texlive-luatex works too.")
     look = find_style_dir(source.parent) if style else None
+    paper = None
+    if fmt == "pdf":
+        try:
+            paper = None if names_its_paper(source.read_text(encoding="utf-8", errors="replace")) else paper_size()
+        except OSError:
+            paper = paper_size()
 
     def build(engine):
-        cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc)
+        # The project's pandoc.yaml comes after (style_args) and wins over the paper.
+        cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc, papersize=paper)
         with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
             cmd += style_args(look, fmt, engine, work)
             return run(cmd, capture_output=True, text=True, cwd=source.parent)

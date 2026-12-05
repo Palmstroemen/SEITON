@@ -563,3 +563,48 @@ def test_again_says_each_file_before_it_waits(tmp_path):
     started = []
     render.render_again(tmp_path, on_start=started.append, which=which_of("pandoc"), run=FakePandoc())
     assert started == [stale]
+
+
+# --- A4 unless one lives where Letter is the paper --------------------------------------------
+
+@pytest.mark.parametrize("env, size", [
+    ({"LANG": "de_AT.UTF-8"}, "a4"),
+    ({"LANG": "en_GB.UTF-8"}, "a4"),
+    ({"LANG": "en_US.UTF-8"}, None),  # Pandoc's own: Letter
+    ({"LANG": "fr_CA.UTF-8"}, None),
+    ({"LANG": "en_US.UTF-8", "LC_PAPER": "de_DE.UTF-8"}, "a4"),  # the paper's own setting wins
+    ({"LANG": "de_DE.UTF-8", "LC_ALL": "en_US.UTF-8"}, None),
+    ({}, "a4"),
+])
+def test_the_paper_follows_the_systems_setting(env, size):
+    assert render.paper_size(env) == size
+
+
+def test_a_pdf_is_set_on_that_paper(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.pdf", "pdf", pdf_engine="typst", papersize="a4")
+    assert "--variable=papersize:a4" in cmd
+
+
+def test_other_formats_have_no_paper(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.docx", "docx", papersize="a4")
+    assert not any("papersize" in part for part in cmd)
+
+
+def test_the_projects_pandoc_settings_come_after_and_win(tmp_path, monkeypatch):
+    monkeypatch.setenv("LC_PAPER", "de_AT.UTF-8")
+    style = make_style(tmp_path, "pandoc.yaml")
+    source = tmp_path / "a.md"
+    source.write_text("x")
+    pandoc = FakePandoc()
+    render.render(source, "pdf", which=which_of("pandoc", "typst"), run=pandoc)
+    cmd = pandoc.calls[0][0]
+    assert cmd.index(f"--defaults={style / 'pandoc.yaml'}") > cmd.index("--variable=papersize:a4")
+
+
+def test_a_document_that_names_its_paper_keeps_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("LC_PAPER", "de_AT.UTF-8")
+    source = tmp_path / "a.md"
+    source.write_text("---\npapersize: letter\n---\n# A\n")
+    pandoc = FakePandoc()
+    render.render(source, "pdf", which=which_of("pandoc", "typst"), run=pandoc)
+    assert not any("papersize" in part for part in pandoc.calls[0][0])
