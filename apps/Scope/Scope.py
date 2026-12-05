@@ -601,6 +601,11 @@ class Backend(QObject):
         """The note about rights to show before building, or ""."""
         return self._api.render_note(path, fmt)
 
+    @Slot(str, str, result=str)
+    def renderTargetName(self, path: str, fmt: str) -> str:
+        """What path becomes as fmt ("Bericht.pdf"), to say what is being made."""
+        return self._api.render_target_name(path, fmt)
+
     @Slot(str, str)
     def renderFile(self, path: str, fmt: str) -> None:
         """Build path as fmt in the background; renderDone says how it went."""

@@ -194,6 +194,8 @@ Rectangle { // Files panel
     /// The formats offered grow with the document (render.offers; set by the window).
     signal renderRequested(string path, string fmt)
     property var renderOffersFor: function(path) { return [] }
+    /// While something is being made (Pandoc takes seconds): said at the bottom, with a spinner.
+    property string busyText: ""
     property var contextRenderOffers: []
     /// A built file out of date: its source and format, to build it again.
     property string contextRenderAgainSource: ""
@@ -1799,8 +1801,10 @@ Rectangle { // Files panel
                 textColor: root.text
                 // A virtual folder (files grouped by date, nothing on disk): faint; an embryo
                 // (a template folder not born yet): pale, as in the folder rows.
-                opacity: model.isVirtual ? 0.55 : (model.isEmbryo ? root.embryoOpacity : 1.0)
-                nameNote: model.isDir ? "" : root.builtNote(model)
+                // Being made (seiton render): there at once, pale, a spinner on its icon.
+                opacity: model.isVirtual || model.renderPending ? 0.55 : (model.isEmbryo ? root.embryoOpacity : 1.0)
+                busy: !!model.renderPending
+                nameNote: model.isDir ? "" : (model.renderPending ? qsTr("being made – please wait") : root.builtNote(model))
                 textSize: root.baseFont
                 detailColumns: {
                     if (root.itemStyle === "largeIcon") return []
@@ -2070,6 +2074,38 @@ Rectangle { // Files panel
                 border.color: root.selectionBoxBorder
                 border.width: 1
                 radius: 3
+            }
+        }
+    }
+
+    Rectangle {
+        objectName: "renderBusy"
+        visible: root.busyText !== ""
+        z: 50
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
+        width: busyRow.implicitWidth + 28
+        height: busyRow.implicitHeight + 14
+        radius: height / 2
+        color: root.panelAlt
+        border.color: root.pillBorder
+        border.width: 1
+        Row {
+            id: busyRow
+            anchors.centerIn: parent
+            spacing: 10
+            BusyIndicator {
+                running: parent.parent.visible
+                width: 22
+                height: 22
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Text {
+                text: root.busyText
+                color: root.text
+                font.pixelSize: root.baseFont
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }

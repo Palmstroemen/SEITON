@@ -62,13 +62,15 @@ def panel(tmp_path):
         '  property var asked: []\n'
         '  ListModel { id: files\n'
         '    ListElement { name: "Bericht.md"; isDir: false; isEmbryo: false; isVirtual: false; path: "/x/Bericht.md";'
-        ' builtFrom: ""; builtSource: ""; builtFormat: ""; builtStale: false; builtLost: false }\n'
+        ' builtFrom: ""; builtSource: ""; builtFormat: ""; builtStale: false; builtLost: false; renderPending: false }\n'
         '    ListElement { name: "Bericht.pdf"; isDir: false; isEmbryo: false; isVirtual: false; path: "/x/Bericht.pdf";'
-        ' builtFrom: "Bericht.md"; builtSource: "/x/Bericht.md"; builtFormat: "pdf"; builtStale: false; builtLost: false }\n'
+        ' builtFrom: "Bericht.md"; builtSource: "/x/Bericht.md"; builtFormat: "pdf"; builtStale: false; builtLost: false; renderPending: false }\n'
         '    ListElement { name: "Folien.slides.html"; isDir: false; isEmbryo: false; isVirtual: false; path: "/x/Folien.slides.html";'
-        ' builtFrom: "Folien.md"; builtSource: "/x/Folien.md"; builtFormat: "slides"; builtStale: true; builtLost: false }\n'
+        ' builtFrom: "Folien.md"; builtSource: "/x/Folien.md"; builtFormat: "slides"; builtStale: true; builtLost: false; renderPending: false }\n'
         '    ListElement { name: "Bild.png"; isDir: false; isEmbryo: false; isVirtual: false; path: "/x/Bild.png";'
-        ' builtFrom: ""; builtSource: ""; builtFormat: ""; builtStale: false; builtLost: false }\n'
+        ' builtFrom: ""; builtSource: ""; builtFormat: ""; builtStale: false; builtLost: false; renderPending: false }\n'
+        '    ListElement { name: "Umzug.pdf"; isDir: false; isEmbryo: false; isVirtual: false; path: "/x/Umzug.pdf";'
+        ' builtFrom: ""; builtSource: ""; builtFormat: ""; builtStale: false; builtLost: false; renderPending: true }\n'
         '  }\n'
         '  FilesPanel { objectName: "panel"; anchors.fill: parent; itemsModel: files; showFolders: true\n'
         '    currentPath: "/x"\n'
@@ -98,7 +100,8 @@ def test_the_note_is_shown_behind_the_name(panel):
     _named(panel, "panel").setProperty("itemStyle", "smallIcon")  # the list: names in a row
     QTest.qWait(100)
     notes = [i for i in _in(panel, "nameNoteLabel", panel.rootObject()) if i.isVisible()]
-    assert sorted(n.property("text") for n in notes) == ["← Bericht.md", "← Folien.md, out of date"]
+    assert sorted(n.property("text") for n in notes) == ["being made – please wait", "← Bericht.md",
+                                                         "← Folien.md, out of date"]
 
 
 def test_a_markdown_file_offers_what_fits(panel):
@@ -171,3 +174,45 @@ def test_the_bridge_passes_offers_and_note_on(backend, tmp_path):
     source.write_text("x")
     assert backend.renderOffers(str(source)) == ["pdf", "docx", "html"]
     assert backend.renderNote(str(source), "pdf") == ""
+
+
+def test_while_it_is_made_the_panel_says_so(panel):
+    root = _named(panel, "panel")
+    busy = _named(panel, "renderBusy")
+    assert busy is not None and not busy.isVisible()
+    root.setProperty("busyText", "Bericht.pdf is being made – one moment")
+    QTest.qWait(50)
+    assert busy.isVisible()
+    texts = [i.property("text") for i in _walk(busy) if i.property("text")]
+    assert "Bericht.pdf is being made – one moment" in texts
+    spinner = [i for i in _walk(busy) if "BusyIndicator" in i.metaObject().className()]
+    assert spinner and spinner[0].property("running")
+    root.setProperty("busyText", "")
+    QTest.qWait(50)
+    assert not busy.isVisible()
+
+
+def test_seen_from_another_folder_a_line_at_the_bottom_says_so():
+    main = (SCOPE_DIR / "main.qml").read_text(encoding="utf-8")
+    busy = main.split("readonly property string renderBusyText:", 1)[1].split("\n    }\n", 1)[0]
+    assert "job.dir !== here" in busy
+    assert "busyText: window.renderBusyText" in main
+
+
+def test_what_is_being_made_stands_there_at_once_pale_with_a_spinner(panel):
+    entry = _entry(panel, "Umzug.pdf")
+    assert entry.opacity() < 1.0
+    assert entry.property("nameNote") == "being made – please wait"
+    spinners = [i for i in _walk(entry) if i.objectName() == "busySpinner" and i.isVisible()]
+    assert spinners and spinners[0].property("running")
+    assert not [i for i in _walk(_entry(panel, "Bild.png")) if i.objectName() == "busySpinner" and i.isVisible()]
+
+
+def test_the_window_puts_what_is_being_made_into_the_list():
+    main = (SCOPE_DIR / "main.qml").read_text(encoding="utf-8")
+    apply = main.split("function applyEntries(", 1)[1].split("\n    }\n", 1)[0]
+    assert "withRenderPending(" in apply
+    start = main.split("function startRender(", 1)[1].split("\n    }\n", 1)[0]
+    assert "applyEntries(fileItemsAll)" in start  # shown at once, before Pandoc is done
+    done = main.split("function onRenderDone(", 1)[1].split("\n        }\n", 1)[0]
+    assert done.count("updateFiles()") >= 1 and "if (ok)" not in done.split("updateFiles()")[0]

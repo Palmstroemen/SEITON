@@ -2011,6 +2011,12 @@ class ScopeApi:
         except Exception:
             return ""
 
+    def render_target_name(self, path: str, fmt: str) -> str:
+        """The name of the file path becomes as fmt ("Bericht.pdf"), for saying what is made."""
+        if fmt not in RENDER_FORMATS:
+            return ""
+        return render_target_for(path, fmt).name
+
     def render_file(self, path: str, fmt: str) -> Dict[str, Any]:
         """Build the Markdown file at path as fmt beside it: {ok, path, message}. Takes seconds
         (Pandoc): Scope calls it in a background thread."""

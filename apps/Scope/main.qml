@@ -1420,7 +1420,7 @@ ApplicationWindow {
                 next[n].folderSizeComplete = hit.folderSizeComplete
             }
         }
-        fileItemsAll = next
+        fileItemsAll = withRenderPending(next)
         filterEntries()
         Qt.callLater(function() { recomputeTagBuckets() })
         Qt.callLater(requestAclSummary)
@@ -1899,8 +1899,55 @@ ApplicationWindow {
         startRender(path, fmt)
     }
 
+    /// What is being made right now: {name, path, dir, iconName}. In its folder it stands in
+    /// the list at once, pale with a spinner (withRenderPending); seen from another folder, a
+    /// line at the bottom says so.
+    property var renderingJobs: []
+    readonly property string renderBusyText: {
+        var here = PathUtils.normalizeFsPath(currentFilesPath())
+        var away = renderingJobs.filter(function(job) { return job.dir !== here })
+        if (away.length === 0) return ""
+        if (away.length === 1) return qsTr("%1 is being made – one moment").arg(away[0].name)
+        return qsTr("%1 is being made – one moment (and %2 more)").arg(away[0].name).arg(away.length - 1)
+    }
+
+    function renderIconName(fmt) {
+        if (fmt === "pdf") return "application-pdf"
+        if (fmt === "docx") return "x-office-document"
+        if (fmt === "pptx" || fmt === "slides") return "x-office-presentation"
+        if (fmt === "html") return "text-html"
+        return ""
+    }
+
+    /// The files of the folder shown, with what is being made in it: a file there already
+    /// (made again) is marked, a new one stands in as it will be called.
+    function withRenderPending(entries) {
+        var here = PathUtils.normalizeFsPath(currentFilesPath())
+        var out = entries.slice()
+        for (var j = 0; j < renderingJobs.length; j++) {
+            var job = renderingJobs[j]
+            if (job.dir !== here) continue
+            var found = false
+            for (var i = 0; i < out.length; i++) {
+                if (out[i] && out[i].path === job.path) {
+                    out[i].renderPending = true
+                    found = true
+                }
+            }
+            if (!found) out.push({ name: job.name, path: job.path, isDir: false, tags: [],
+                                   iconName: job.iconName, renderPending: true })
+        }
+        return out
+    }
+
     function startRender(path, fmt) {
         if (!hasBackend() || typeof backend.renderFile !== "function") return
+        var name = typeof backend.renderTargetName === "function" ? String(backend.renderTargetName(path, fmt) || "") : ""
+        var dir = PathUtils.normalizeFsPath(PathUtils.dirname(path))
+        name = name || PathUtils.basename(path)
+        renderingJobs = renderingJobs.concat([{ name: name, path: dir + "/" + name, dir: dir,
+                                                iconName: renderIconName(fmt) }])
+        applyEntries(fileItemsAll)  // there at once, before Pandoc is done
         backend.renderFile(path, fmt)
     }
 
@@ -2422,11 +2469,17 @@ ApplicationWindow {
             updateFiles()
         }
         function onRenderDone(source, fmt, ok, built, message) {
-            if (ok) {
-                updateFiles()  // the built file appears beside its source
-                return
+            // One build done: its job leaves (the first of that name: they finish in order),
+            // the list shows the file as it is now - built, or gone again when it failed.
+            var name = typeof backend.renderTargetName === "function" ? String(backend.renderTargetName(source, fmt) || "") : ""
+            var path = PathUtils.normalizeFsPath(PathUtils.dirname(source)) + "/" + (name || PathUtils.basename(source))
+            var left = renderingJobs.slice()
+            for (var j = 0; j < left.length; j++) {
+                if (left[j].path === path) { left.splice(j, 1); break }
             }
-            showReport(String(message || ""))
+            renderingJobs = left
+            updateFiles()
+            if (!ok) showReport(String(message || ""))
         }
         function onEntriesReady(path, entries) {
             // The full list of the folder the FilesPanel shows (it may not be the CWD: a click
@@ -3424,6 +3477,7 @@ ApplicationWindow {
                 return backend.renderOffers(path) || []
             }
             onRenderRequested: function(path, fmt) { requestRender(path, fmt) }
+            busyText: window.renderBusyText
             hasSettingsDirInCwp: window.hasSettingsInCwp
             showLeaveSettingsButton: window.isInsideSettingsFolder
             availableTags: window.availableTags

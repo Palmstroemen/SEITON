@@ -105,3 +105,10 @@ def test_render_needs_the_right_to_write_there(folder, monkeypatch):
     monkeypatch.setenv(env_name("ACL_USER"), "mia")
     result = ScopeApi(str(project)).render_file(str(project / "Bericht.md"), "html")
     assert result["ok"] is False and not (project / "Bericht.html").exists()
+
+
+def test_the_name_of_what_is_made(folder):
+    (folder / "Bericht.md").write_text("x")
+    api = ScopeApi(str(folder))
+    assert api.render_target_name(str(folder / "Bericht.md"), "slides") == "Bericht.slides.html"
+    assert api.render_target_name(str(folder / "Bericht.md"), "odt") == ""

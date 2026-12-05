@@ -47,3 +47,10 @@ def test_the_place_after_a_removal(js, place, removed, after):
 ])
 def test_the_place_after_a_move(js, place, moves, after):
     assert js("placeAfterMove", place, moves) == after
+
+
+@pytest.mark.parametrize("path, folder", [
+    ("/x/Bericht.md", "/x"), ("/Bericht.md", "/"), ("/x/y/", "/x"), ("Bericht.md", ""),
+])
+def test_the_folder_of_a_path(js, path, folder):
+    assert js("dirname", path) == folder

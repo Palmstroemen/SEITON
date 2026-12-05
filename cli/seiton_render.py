@@ -102,10 +102,13 @@ def main(argv=None) -> int:
     for source in args.sources:
         for fmt in formats:
             try:
+                target = target_for(source, fmt, args.out)
                 if not args.quiet:
-                    note = rights_note_text(source, target_for(source, fmt, args.out))
+                    note = rights_note_text(source, target)
                     if note:
                         print(f"Note: {note}", file=sys.stderr)
+                # Pandoc takes seconds (a PDF with LaTeX up to 20): say what is waited for.
+                print(f"Making {target.name} …", file=sys.stderr, flush=True)
                 print(render(source, fmt, args.out, force=args.force, style=args.style, toc=args.toc))
             except RenderError as problem:
                 hint = " --force overwrites it." if isinstance(problem, NotBuiltHere) else ""

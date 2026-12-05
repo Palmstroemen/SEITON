@@ -67,6 +67,17 @@ Rectangle {
     }
     /// Said small behind the name: where a built file comes from ("← Bericht.md", seiton render).
     property string nameNote: ""
+    /// Being made right now (seiton render): a spinner on the icon until the file is there.
+    property bool busy: false
+    component BusySpinner: BusyIndicator {
+        objectName: "busySpinner"
+        visible: root.busy
+        running: root.busy
+        anchors.centerIn: parent
+        width: Math.round(parent.width * 0.8)
+        height: width
+        z: 2
+    }
     ToolTip.visible: (xrayVia !== "" || nameNote !== "") && hitArea.containsMouse
     ToolTip.delay: 600
     ToolTip.text: xrayVia !== "" ? qsTr("in %1").arg(xrayVia) : nameNote
@@ -441,6 +452,7 @@ Rectangle {
                 }
             }
             ProjectBadge {}
+            BusySpinner {}
         }
         Text {
             id: smallIconLabel
@@ -519,6 +531,7 @@ Rectangle {
             anchors.leftMargin: largeIconAlignLeft ? 6 : 0
             anchors.horizontalCenter: largeIconAlignLeft ? undefined : parent.horizontalCenter
             XrayFolder {}
+            BusySpinner {}
             Image {
                 id: largeIconImage
                 anchors.fill: parent

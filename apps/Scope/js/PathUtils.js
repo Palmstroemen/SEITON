@@ -45,6 +45,14 @@ function normalizeFsPath(path) {
     return trimTrailingSlash(value)
 }
 
+/// The folder a path lies in ("/x/Bericht.md" -> "/x"; "" for a bare name).
+function dirname(path) {
+    var text = trimTrailingSlash(String(path || ""))
+    var cut = text.lastIndexOf("/")
+    if (cut < 0) return ""
+    return cut === 0 ? "/" : text.slice(0, cut)
+}
+
 function basename(path) {
     var text = String(path || "")
     if (text.length === 0) {

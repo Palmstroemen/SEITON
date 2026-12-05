@@ -146,3 +146,9 @@ def test_quiet_leaves_the_note_out(built, monkeypatch, capsys):
     monkeypatch.setattr(seiton_render, "rights_note_text", lambda source, target: "something")
     seiton_render.main(["Bilanz.md", "--quiet"])
     assert "something" not in capsys.readouterr().err
+
+
+def test_it_says_what_it_is_making_before_it_waits(built, capsys):
+    seiton_render.main(["Bericht.md", "--to", "pdf,docx"])
+    err = capsys.readouterr().err
+    assert "Making Bericht.pdf …" in err and "Making Bericht.docx …" in err
