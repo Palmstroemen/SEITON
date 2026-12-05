@@ -413,31 +413,47 @@ a trap:
 SEITON does not convert; it hands the file to Pandoc. What SEITON adds is the file side: the
 project's look, "built from", out of date, the rights. And it decides which formats it offers,
 the way embryos offer only folders that fit: a short note is not offered as slides.
-- The measure is the document's structure, not its length: Pandoc makes a slide of each section,
-  so a long text without headings gives no presentation, five short sections do.
-- First criteria (each format will get its own, refined with use):
+- Each format has its own measure: slides the document's structure (Pandoc makes a slide of each
+  section, so a long text without headings gives no presentation, five short sections do), Word
+  its length (there must be text to work on).
+- The rules (decided 2026-12-05), fixed in the core for all projects, not set per project:
 
   | Offer | from when |
   |---|---|
-  | PDF, Word, web page | always; a letter of ten lines wants out as a PDF too |
-  | Slides, PowerPoint | about 3 sections (`##`) |
-  | Table of contents | about 5 sections |
+  | PDF, web page | always; a letter of ten lines wants out as a PDF too |
+  | Word | 50 lines of text (empty lines and the front matter do not count) |
+  | Slides, PowerPoint | 5 sections (`#` when there are several, else `##`) |
+  | Table of contents | 5 sections |
 
-- The rule lives in the core (`render.offers`): PostFix's buttons ("make a presentation of it"),
-  Scope's right click and the CLI show the same. It hides, it does not forbid:
-  `seiton render --to slides` builds slides of three lines all the same.
+- The rules live in the core (`OFFER_RULES` and `render.offers` in `core/render.py`): PostFix's
+  buttons, Scope's right click and the CLI (`seiton render --offers`) show the same. They hide,
+  they do not forbid: `seiton render --to slides` builds slides of three lines all the same.
 - SEITON stays on its side: no editor, no link syntax of its own, no layout. Wikilinks and
   embeds (the ideas from Deep Documents) are the editor's (Obsidian, PostFix); SEITON may answer
   the rights questions they raise.
 
 ### 5) Built so far
-- `seiton render FILE --to pdf,docx,pptx,html,slides [--out] [--force] [--no-style]`
+- `seiton render FILE --to pdf,docx,pptx,html,slides [--out] [--force] [--no-style] [--toc]`
   (`core/render.py`, `cli/seiton_render.py`): beside the source by default; the built file carries
   `user.seiton.source` (relative); a file of the same name not built from this source is left
-  alone. PDF by typst, else lualatex, xelatex, pdflatex.
+  alone. `--offers` lists what fits, `--again` builds what is out of date; before waiting it says
+  "Making Bericht.pdf …".
+- PDF by Typst when installed (under a second), else pdflatex (some 4 s); a character pdflatex
+  does not know goes to lualatex or xelatex (some 17 s). A4, unless the system's paper setting is
+  from where Letter is used (US, CA, MX, PH); a document's `papersize:` or the project's
+  `pandoc.yaml` win.
+- Slides carry reveal.js inside: they show without network, from a USB stick at the projector.
 - The look: the nearest `.seiton/Style` above the source, as a whole (`reference.docx`,
   `reference.pptx`, `style.css` carried inside the page, `pdf.typ` / `pdf.tex`, `pandoc.yaml`).
-- `seiton ls` shows "built from …, out of date"; `seiton render --again` builds what is out of date.
+- The note about rights before building (see "Links across rights"), with no `ACLs.md` none.
+- `seiton ls` shows "built from …, out of date".
+- Scope: right click "Make into ▸"; what is being made stands in the list at once, pale, with a
+  spinner on its icon; built files say "← Bericht.md" behind their name; out of date ones offer
+  "Make again from …".
+- PostFix: "Make into" in the bottom bar beside "Print"; the button turns while it is made, the
+  made file opens. "Print → PDF" stays (quick, without Pandoc).
+- `./install.sh --render` brings Pandoc, LaTeX (texlive-latex-recommended, texlive-luatex) and
+  reveal.js 5 and 6 (checked against npm's checksum); a Pandoc too old is said.
 
 ---
 
