@@ -53,12 +53,19 @@ def test_typst_is_preferred():
     assert render.pdf_engine(which=which_of("pdflatex", "lualatex", "typst")) == "typst"
 
 
-def test_then_lualatex_for_unicode():
-    assert render.pdf_engine(which=which_of("pdflatex", "lualatex")) == "lualatex"
+def test_then_pdflatex_it_is_fast():
+    # lualatex takes some 17 s for a page (unicode-math, TeX Live 2021), pdflatex 3.5 s
+    assert render.pdf_engine(which=which_of("pdflatex", "lualatex")) == "pdflatex"
 
 
-def test_pdflatex_is_the_last_resort():
-    assert render.pdf_engine(which=which_of("pdflatex")) == "pdflatex"
+def test_lualatex_without_pdflatex():
+    assert render.pdf_engine(which=which_of("lualatex")) == "lualatex"
+
+
+def test_for_characters_pdflatex_lacks_a_unicode_engine():
+    assert render.unicode_engine(which=which_of("pdflatex", "xelatex", "lualatex")) == "lualatex"
+    assert render.unicode_engine(which=which_of("pdflatex", "xelatex")) == "xelatex"
+    assert render.unicode_engine(which=which_of("pdflatex")) is None
 
 
 def test_without_any_no_engine():
@@ -205,6 +212,36 @@ def test_pandocs_complaint_is_passed_on(tmp_path):
     with pytest.raises(RenderError, match="Undefined control sequence"):
         render.render(source, "pdf", which=which_of("pandoc", "pdflatex"),
                       run=FakePandoc(fail="Error producing PDF.\n! Undefined control sequence."))
+
+
+class EngineFussy(FakePandoc):
+    """pdflatex fails on a character it does not know, the others build."""
+
+    def __call__(self, cmd, **kwargs):
+        if "--pdf-engine=pdflatex" in cmd:
+            self.calls.append((cmd, kwargs))
+            return subprocess.CompletedProcess(cmd, 43, stdout="", stderr=(
+                "Error producing PDF.\n! LaTeX Error: Unicode character 🙂 (U+1F642)\n"
+                "               not set up for use with LaTeX."))
+        return super().__call__(cmd, **kwargs)
+
+
+def test_a_character_pdflatex_does_not_know_goes_to_lualatex(tmp_path):
+    needs_xattr()
+    source = tmp_path / "Bericht.md"
+    source.write_text("A → B 🙂")
+    pandoc = EngineFussy()
+    target = render.render(source, "pdf", which=which_of("pandoc", "pdflatex", "lualatex"), run=pandoc)
+    assert target.read_text() == "built"
+    engines = [next(p for p in cmd if p.startswith("--pdf-engine")) for cmd, _ in pandoc.calls]
+    assert engines == ["--pdf-engine=pdflatex", "--pdf-engine=lualatex"]
+
+
+def test_without_a_unicode_engine_it_says_which_character(tmp_path):
+    source = tmp_path / "Bericht.md"
+    source.write_text("🙂")
+    with pytest.raises(RenderError, match="(?s)U\\+1F642.*texlive-luatex"):
+        render.render(source, "pdf", which=which_of("pandoc", "pdflatex"), run=EngineFussy())
 
 
 def test_a_latex_without_its_packages_says_what_to_install(tmp_path):

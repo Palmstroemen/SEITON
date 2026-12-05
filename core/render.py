@@ -39,9 +39,12 @@ FORMATS = {
     "html": (".html", ["--to=html5", "--embed-resources"]),
     "slides": (".slides.html", ["--to=revealjs"]),
 }
-# The programs that set a PDF, the best first: typst is small and fast, lualatex and xelatex
-# know Unicode fonts, pdflatex is everywhere.
-PDF_ENGINES = ("typst", "lualatex", "xelatex", "pdflatex")
+# The programs that set a PDF, the best first: typst is small and fast; pdflatex is fast too and
+# everywhere, but knows only the characters of Western text; lualatex and xelatex know every
+# Unicode character, but take long (lualatex some 17 s for a page with TeX Live 2021). So a PDF
+# goes to pdflatex, and only when it meets a character it does not know, to one of those.
+PDF_ENGINES = ("typst", "pdflatex", "lualatex", "xelatex")
+UNICODE_ENGINES = ("lualatex", "xelatex")
 
 # From how many sections a format is offered (docs/Designdokument.md, "The offers grow with the
 # document"): Pandoc makes a slide of each section. First values, to be refined with use.
@@ -83,6 +86,11 @@ def find_pandoc(which: Which = shutil.which, run=subprocess.run) -> Tuple[str, T
 def pdf_engine(which: Which = shutil.which) -> Optional[str]:
     """The best program here that sets a PDF, or None."""
     return next((name for name in PDF_ENGINES if which(name)), None)
+
+
+def unicode_engine(which: Which = shutil.which) -> Optional[str]:
+    """A LaTeX here that knows every Unicode character, or None."""
+    return next((name for name in UNICODE_ENGINES if which(name)), None)
 
 
 def target_for(source: PathLike, fmt: str, out: Optional[PathLike] = None) -> Path:
@@ -233,13 +241,25 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         if engine is None:
             raise RenderError("A PDF needs a program that sets it. Typst is recommended "
                               "(https://typst.app, one file); a LaTeX such as texlive-luatex works too.")
-    cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc)
     look = find_style_dir(source.parent) if style else None
-    with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
-        cmd += style_args(look, fmt, engine, work)
-        done = run(cmd, capture_output=True, text=True, cwd=source.parent)
-    if done.returncode != 0:
+
+    def build(engine):
+        cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc)
+        with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
+            cmd += style_args(look, fmt, engine, work)
+            return run(cmd, capture_output=True, text=True, cwd=source.parent)
+
+    done = build(engine)
+    said = (done.stderr or done.stdout or "").strip()
+    unknown = re.search(r"Unicode character (.+?)\s*\n?\s*not set up", said)
+    if done.returncode != 0 and engine == "pdflatex" and unknown:
+        slower = unicode_engine(which=which)
+        if slower is None:
+            raise RenderError(f"pdflatex does not know the character {unknown.group(1).strip()}. "
+                              "Install texlive-luatex (or Typst, https://typst.app), which know them all.")
+        done = build(slower)
         said = (done.stderr or done.stdout or "").strip()
+    if done.returncode != 0:
         missing = re.search(r"File `([^']+\.sty)' not found", said)
         if missing:
             raise RenderError(f"The LaTeX here lacks {missing.group(1)}, which Pandoc needs. "
