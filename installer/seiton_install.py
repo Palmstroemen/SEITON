@@ -23,8 +23,8 @@ What it does:
    Cinnamon its applet; on request the Headline at login.
 6. On request SunTree at login and Markdown previews in the file browsers.
 7. On request what `seiton render` needs (a Markdown file as PDF, Word, slides): Pandoc and a
-   LaTeX with lualatex, through the package manager. A Pandoc too old (Mint 21.3 ships 2.9) is
-   said, with where to get a new one.
+   LaTeX with lualatex, through the package manager; reveal.js for slides without network, from
+   npm, checked. A Pandoc too old (Mint 21.3 ships 2.9) is said, with where to get a new one.
 
 Everything written outside the venv is listed in ~/.local/share/seiton/installed.txt; uninstalling
 takes exactly that, the venv, and SunTree's login entry.
@@ -69,6 +69,14 @@ RENDER_PACKAGES = {
     "zypper": ["pandoc", "texlive-collection-latexrecommended", "texlive-collection-luatex"],
     "pacman": ["pandoc-cli", "texlive-latexrecommended", "texlive-luatex"],
 }
+# reveal.js, the slides' program, carried inside every slide deck so it shows without network
+# (core/render.py). Pandoc 3.14 and newer want 6, older ones (Ubuntu 24.04's 3.1) 5: both, from
+# npm, each checked against the checksum npm publishes. MIT licence, some 2.4 MB each.
+REVEAL_VERSIONS = {
+    "5.1.0": "sha512-KDt7m0+xwKV6nAZt4CNPVFBf42sTKRQapg0bGGKB5PKO5XvChnMfwlZkybydHiQJ7p5+6LbHKRGrhXODdoNIaA==",
+    "6.0.2": "sha512-JYIg5D9aoxoaLeb84O+OvAwsKWdIavVgEDScxtYEXFCT6t6TQrhNtSgogcjdCpdLsWglhJn3zyE3fUOwiH5KEg==",
+}
+REVEAL_URL = "https://registry.npmjs.org/reveal.js/-/reveal.js-{version}.tgz"
 # The program that tells the manager, the query whether a package is there, the install command.
 FINDS = (("apt-get", "apt"), ("dnf", "dnf"), ("zypper", "zypper"), ("pacman", "pacman"))
 QUERY = {"apt": ["dpkg", "-s"], "dnf": ["rpm", "-q"], "zypper": ["rpm", "-q"], "pacman": ["pacman", "-Q"]}
@@ -241,7 +249,62 @@ def system_packages(places: Places, options: Options, run: Run, ask: Ask, which:
         print(f"Not installed. Later: {' '.join(command)}")
 
 
-def render_tools(options: Options, run: Run, ask: Ask, which: Which) -> None:
+def fetch_url(url: str) -> bytes:
+    import urllib.request
+    with urllib.request.urlopen(url, timeout=60) as answer:  # noqa: S310 - a fixed https URL
+        return answer.read()
+
+
+def reveal_js(places: Places, fetch: Optional[Callable[[str], bytes]] = None) -> None:
+    """reveal.js into ~/.local/share/seiton/reveal.js/<version>, each version once."""
+    fetch = fetch or fetch_url
+    import base64
+    import hashlib
+    import io
+    import tarfile
+    home = places.own / "reveal.js"
+    for version, integrity in REVEAL_VERSIONS.items():
+        folder = home / version
+        if (folder / "dist" / "reveal.js").is_file():
+            continue
+        try:
+            raw = fetch(REVEAL_URL.format(version=version))
+        except OSError as problem:
+            print(f"reveal.js {version} could not be fetched ({problem}); slides need network while built.")
+            continue
+        # Security: what was fetched must be what npm published, byte for byte.
+        if "sha512-" + base64.b64encode(hashlib.sha512(raw).digest()).decode() != integrity:
+            print(f"reveal.js {version} does not match its checksum: not laid down.")
+            continue
+        try:
+            with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
+                members = []
+                for member in tar.getmembers():
+                    name = Path(member.name)
+                    # Security: only plain files and folders below package/, nothing that leaves it.
+                    if (name.parts[:1] != ("package",) or ".." in name.parts or name.is_absolute()
+                            or not (member.isfile() or member.isdir())):
+                        raise ValueError(f"unexpected entry {member.name}")
+                    members.append(member)
+                staging = home / f".{version}.new"
+                shutil.rmtree(staging, ignore_errors=True)
+                for member in members:
+                    target = staging / Path(*Path(member.name).parts[1:])
+                    if member.isdir():
+                        target.mkdir(parents=True, exist_ok=True)
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(tar.extractfile(member).read())
+        except (tarfile.TarError, ValueError, OSError) as problem:
+            print(f"reveal.js {version} could not be unpacked ({problem}).")
+            shutil.rmtree(home / f".{version}.new", ignore_errors=True)
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+        staging.rename(folder)
+
+
+def render_tools(places: Places, options: Options, run: Run, ask: Ask, which: Which,
+                 fetch: Optional[Callable[[str], bytes]] = None) -> None:
     """Pandoc and LaTeX for seiton render, after asking; then whether the Pandoc is new enough."""
     if not options.render:
         return
@@ -260,6 +323,7 @@ def render_tools(options: Options, run: Run, ask: Ask, which: Which) -> None:
     problem = pandoc_problem()
     if problem:
         print(problem)
+    reveal_js(places, fetch)
 
 
 def python_packages(places: Places, run: Run) -> None:
@@ -427,7 +491,7 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
     take_over_old_config({"XDG_CONFIG_HOME": str(places.config.parent)})
     print(f"{NAME}: system packages ...")
     system_packages(places, options, run, ask, which)
-    render_tools(options, run, ask, which)
+    render_tools(places, options, run, ask, which)
     print(f"{NAME}: Python packages in {places.venv} ...")
     python_packages(places, run)
     print(f"{NAME}: launchers, icon, menu entry ...")
@@ -475,6 +539,7 @@ def uninstall(places: Places, run: Run = run_command) -> None:
     if places.python.exists():
         run([str(places.python), str(places.repo / "examples" / "SunTree" / "install_autostart.py"), "--remove"], quiet=True)
     shutil.rmtree(places.venv, ignore_errors=True)
+    shutil.rmtree(places.own / "reveal.js", ignore_errors=True)
     places.manifest.unlink(missing_ok=True)
     print(f"{NAME} is uninstalled. Settings ({places.config}) and templates ({places.templates}) stay.")
 

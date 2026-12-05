@@ -42,6 +42,14 @@ class Runner:
     manager = "apt"
 
 
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """The tests never fetch: whatever would (reveal.js) is told there is no network."""
+    def offline(url):
+        raise OSError("no network in tests")
+    monkeypatch.setattr(inst, "fetch_url", offline)
+
+
 @pytest.fixture
 def places(tmp_path):
     env = {"HOME": str(tmp_path / "home"), "XDG_DATA_HOME": str(tmp_path / "data"),
@@ -482,3 +490,63 @@ def test_render_is_asked_only_while_something_is_missing():
     lacking = Runner(installed=["pandoc"])
     lacking.manager = "apt"
     assert inst.render_missing("apt", lacking) == ["texlive-latex-recommended", "texlive-luatex"]
+
+
+# --- reveal.js for slides without internet (with --render) -----------------------------------
+
+def _tarball(files):
+    import base64
+    import hashlib
+    import io
+    import tarfile
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    raw = buf.getvalue()
+    return raw, "sha512-" + base64.b64encode(hashlib.sha512(raw).digest()).decode()
+
+
+def test_reveal_js_is_fetched_checked_and_laid_down(places, monkeypatch):
+    raw, integrity = _tarball({"package/dist/reveal.js": b"reveal", "package/LICENSE": b"MIT"})
+    monkeypatch.setattr(inst, "REVEAL_VERSIONS", {"6.0.2": integrity})
+    fetched = []
+    inst.reveal_js(places, fetch=lambda url: fetched.append(url) or raw)
+    assert fetched == ["https://registry.npmjs.org/reveal.js/-/reveal.js-6.0.2.tgz"]
+    assert (places.own / "reveal.js" / "6.0.2" / "dist" / "reveal.js").read_bytes() == b"reveal"
+    inst.reveal_js(places, fetch=lambda url: fetched.append(url) or raw)
+    assert len(fetched) == 1  # there already: not fetched again
+
+
+def test_a_reveal_js_that_does_not_match_its_checksum_is_not_laid_down(places, monkeypatch, capsys):
+    raw, _ = _tarball({"package/dist/reveal.js": b"changed on the way"})
+    monkeypatch.setattr(inst, "REVEAL_VERSIONS", {"6.0.2": "sha512-AAAA"})
+    inst.reveal_js(places, fetch=lambda url: raw)
+    assert not (places.own / "reveal.js" / "6.0.2").exists()
+    assert "checksum" in capsys.readouterr().out
+
+
+def test_a_reveal_js_that_reaches_outside_its_folder_is_refused(places, monkeypatch):
+    raw, integrity = _tarball({"package/dist/reveal.js": b"x", "package/../../evil": b"x"})
+    monkeypatch.setattr(inst, "REVEAL_VERSIONS", {"6.0.2": integrity})
+    inst.reveal_js(places, fetch=lambda url: raw)
+    assert not (places.own / "evil").exists() and not (places.own / "reveal.js" / "6.0.2").exists()
+
+
+def test_without_network_it_says_so_and_goes_on(places, monkeypatch, capsys):
+    def offline(url):
+        raise OSError("no network")
+    inst.reveal_js(places, fetch=offline)
+    assert "reveal.js" in capsys.readouterr().out
+
+
+def test_both_majors_are_known_for_old_and_new_pandocs():
+    assert {v.split(".")[0] for v in inst.REVEAL_VERSIONS} == {"5", "6"}
+
+
+def test_uninstall_takes_reveal_js_too(places):
+    (places.own / "reveal.js" / "6.0.2" / "dist").mkdir(parents=True)
+    inst.uninstall(places, run=Runner())
+    assert not (places.own / "reveal.js").exists()

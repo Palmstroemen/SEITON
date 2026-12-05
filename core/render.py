@@ -18,7 +18,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Callable, List, Mapping, Optional, Tuple, Union
 
-from core.brand import META_DIR, XATTR_PREFIX
+from core.brand import CONFIG_DIR, META_DIR, XATTR_PREFIX
 
 SOURCE_ATTR = XATTR_PREFIX + "source"
 # The project's look: <project>/.seiton/Style/, the nearest above the source wins as a whole
@@ -37,7 +37,9 @@ FORMATS = {
     "docx": (".docx", []),
     "pptx": (".pptx", []),
     "html": (".html", ["--to=html5", "--embed-resources"]),
-    "slides": (".slides.html", ["--to=revealjs"]),
+    # Carried inside too: reveal.js (the slides' program) from a copy here, else fetched by Pandoc
+    # while building - never at the projector, where there may be no network.
+    "slides": (".slides.html", ["--to=revealjs", "--embed-resources"]),
 }
 # The programs that set a PDF, the best first: typst is small and fast; pdflatex is fast too and
 # everywhere, but knows only the characters of Western text; lualatex and xelatex know every
@@ -90,6 +92,36 @@ def find_pandoc(which: Which = shutil.which, run=subprocess.run) -> Tuple[str, T
 def pdf_engine(which: Which = shutil.which) -> Optional[str]:
     """The best program here that sets a PDF, or None."""
     return next((name for name in PDF_ENGINES if which(name)), None)
+
+
+def reveal_home(env: Mapping[str, str] = os.environ) -> Path:
+    """Where the installer keeps reveal.js, one folder per version (installer --render)."""
+    data = env.get("XDG_DATA_HOME") or str(Path(env.get("HOME") or Path.home()) / ".local" / "share")
+    return Path(data) / CONFIG_DIR / "reveal.js"
+
+
+def reveal_major(template: str) -> int:
+    """Which reveal.js Pandoc's slide template is written for: 6 keeps its plugins in dist/plugin
+    (Pandoc 3.14 and newer), 5 in plugin/ (older ones, Ubuntu 24.04's 3.1)."""
+    return 6 if "/dist/plugin/" in template else 5
+
+
+def local_reveal(major: int, home: Optional[Path] = None) -> Optional[Path]:
+    """The newest copy of reveal.js `major` here, or None."""
+    home = reveal_home() if home is None else Path(home)
+    try:
+        found = [d for d in home.iterdir() if (d / "dist" / "reveal.js").is_file()]
+    except OSError:
+        return None
+
+    def version(folder: Path) -> Tuple[int, ...]:
+        try:
+            return tuple(int(part) for part in folder.name.split("."))
+        except ValueError:
+            return ()
+
+    fitting = [d for d in found if version(d)[:1] == (major,)]
+    return max(fitting, key=version) if fitting else None
 
 
 def unicode_engine(which: Which = shutil.which) -> Optional[str]:
@@ -208,7 +240,7 @@ def offers_for(source: PathLike) -> List[str]:
 
 def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str = "pandoc",
                    pdf_engine: Optional[str] = None, toc: bool = False,
-                   papersize: Optional[str] = None) -> list:
+                   papersize: Optional[str] = None, reveal: Optional[Path] = None) -> list:
     """What Pandoc is asked to do. Pictures and other files are looked for beside the source."""
     source = Path(source)
     cmd = [pandoc, str(source), "-o", str(target), "--standalone",
@@ -218,6 +250,8 @@ def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str 
         cmd.append(f"--pdf-engine={pdf_engine}")
     if fmt == "pdf" and papersize:
         cmd.append(f"--variable=papersize:{papersize}")
+    if fmt == "slides" and reveal is not None:
+        cmd.append(f"--variable=revealjs-url:{reveal}")
     if toc:
         cmd.append("--toc")
     return cmd
@@ -277,9 +311,15 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         except OSError:
             paper = paper_size()
 
+    reveal = None
+    if fmt == "slides":
+        template = run([pandoc, "--print-default-template=revealjs"], capture_output=True, text=True)
+        reveal = local_reveal(reveal_major(template.stdout or ""))
+
     def build(engine):
         # The project's pandoc.yaml comes after (style_args) and wins over the paper.
-        cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc, papersize=paper)
+        cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc,
+                             papersize=paper, reveal=reveal)
         with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
             cmd += style_args(look, fmt, engine, work)
             return run(cmd, capture_output=True, text=True, cwd=source.parent)
@@ -295,6 +335,9 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         done = build(slower)
         said = (done.stderr or done.stdout or "").strip()
     if done.returncode != 0:
+        if fmt == "slides" and reveal is None and "Could not fetch" in said:
+            raise RenderError("Slides carry reveal.js inside, and there is no copy here and no "
+                              "network to fetch it. ./install.sh --render fetches it once.")
         missing = re.search(r"File `([^']+\.sty)' not found", said)
         if missing:
             raise RenderError(f"The LaTeX here lacks {missing.group(1)}, which Pandoc needs. "

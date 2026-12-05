@@ -111,9 +111,14 @@ def test_html_is_one_file_that_carries_its_pictures(tmp_path):
     assert "--embed-resources" in cmd and "--to=html5" in cmd
 
 
-def test_slides_are_reveal_js(tmp_path):
+def test_slides_are_reveal_js_carried_inside(tmp_path):
     cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.slides.html", "slides")
-    assert "--to=revealjs" in cmd
+    assert "--to=revealjs" in cmd and "--embed-resources" in cmd
+
+
+def test_slides_take_reveal_js_from_here_when_given(tmp_path):
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.slides.html", "slides", reveal=tmp_path / "r")
+    assert f"--variable=revealjs-url:{tmp_path / 'r'}" in cmd
 
 
 @pytest.mark.parametrize("fmt", ["docx", "pptx"])
@@ -162,12 +167,15 @@ def test_a_file_written_by_hand_has_no_source(tmp_path):
 class FakePandoc:
     """Writes the target as Pandoc would, and remembers what it was asked."""
 
-    def __init__(self, version="3.14", fail=None):
+    def __init__(self, version="3.14", fail=None, reveal_template="<script src=\"$revealjs-url$/dist/plugin/notes.js\">"):
         self.version, self.fail, self.calls = version, fail, []
+        self.reveal_template = reveal_template
 
     def __call__(self, cmd, **kwargs):
         if "--version" in cmd:
             return subprocess.CompletedProcess(cmd, 0, stdout=f"pandoc {self.version}\n", stderr="")
+        if "--print-default-template=revealjs" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout=self.reveal_template, stderr="")
         self.calls.append((cmd, kwargs))
         if self.fail:
             return subprocess.CompletedProcess(cmd, 43, stdout="", stderr=self.fail)
@@ -419,8 +427,29 @@ def test_real_slides_carry_the_projects_stylesheet(tmp_path):
     make_style(tmp_path, "style.css")
     source = tmp_path / "Bericht.md"
     source.write_text("# Bericht\n\n## Folie\n\nText.\n", encoding="utf-8")
-    for fmt in ("slides", "html"):
+    # Slides only with a copy of reveal.js here (installer --render): tests fetch nothing.
+    formats = ("slides", "html") if _reveal_here() else ("html",)
+    for fmt in formats:
         assert "color: teal" in render.render(source, fmt).read_text(encoding="utf-8")
+
+
+def _reveal_here():
+    done = subprocess.run(["pandoc", "--print-default-template=revealjs"], capture_output=True, text=True)
+    return render.local_reveal(render.reveal_major(done.stdout)) is not None
+
+
+@real
+def test_real_slides_show_without_network(tmp_path):
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    if not _reveal_here():
+        pytest.skip("no copy of reveal.js here (./install.sh --render)")
+    source = tmp_path / "Bericht.md"
+    source.write_text("# Bericht\n\n## Folie\n\nText.\n", encoding="utf-8")
+    page = render.render(source, "slides").read_text(encoding="utf-8")
+    assert "unpkg.com" not in page and "Reveal.initialize" in page
 
 
 # --- built files: from what, and out of date (step 3) -----------------------------------------
@@ -608,3 +637,67 @@ def test_a_document_that_names_its_paper_keeps_it(tmp_path, monkeypatch):
     pandoc = FakePandoc()
     render.render(source, "pdf", which=which_of("pandoc", "typst"), run=pandoc)
     assert not any("papersize" in part for part in pandoc.calls[0][0])
+
+
+# --- slides without internet: reveal.js from here (installer --render) ------------------------
+
+@pytest.mark.parametrize("template, major", [
+    ('<script src="$revealjs-url$/dist/plugin/notes.js">', 6),  # Pandoc 3.14 and newer
+    ('<script src="$revealjs-url$/plugin/notes/notes.js">', 5),  # Pandoc 3.1 (Ubuntu 24.04)
+])
+def test_which_reveal_js_pandoc_wants(template, major):
+    assert render.reveal_major(template) == major
+
+
+def make_reveal(home, version):
+    (home / version / "dist").mkdir(parents=True)
+    (home / version / "dist" / "reveal.js").write_text("x")
+    return home / version
+
+
+def test_the_newest_copy_of_the_wanted_major(tmp_path):
+    make_reveal(tmp_path, "5.1.0")
+    six = make_reveal(tmp_path, "6.0.2")
+    make_reveal(tmp_path, "6.0.10")
+    (tmp_path / "6.1.0").mkdir()  # no dist/reveal.js: not a copy
+    assert render.local_reveal(6, tmp_path) == tmp_path / "6.0.10"
+    assert render.local_reveal(5, tmp_path) == tmp_path / "5.1.0"
+    assert render.local_reveal(7, tmp_path) is None
+    assert render.local_reveal(6, tmp_path / "nowhere") is None
+    assert six.exists()
+
+
+def test_the_copies_lie_in_seitons_data(tmp_path):
+    assert render.reveal_home({"XDG_DATA_HOME": str(tmp_path)}) == tmp_path / "seiton" / "reveal.js"
+    assert render.reveal_home({"HOME": str(tmp_path)}) == tmp_path / ".local" / "share" / "seiton" / "reveal.js"
+
+
+def test_render_takes_the_local_copy(tmp_path, monkeypatch):
+    needs_xattr()
+    home = tmp_path / "data" / "seiton" / "reveal.js"
+    six = make_reveal(home, "6.0.2")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    source = tmp_path / "a.md"
+    source.write_text("x")
+    pandoc = FakePandoc()
+    render.render(source, "slides", which=which_of("pandoc"), run=pandoc)
+    assert f"--variable=revealjs-url:{six}" in pandoc.calls[-1][0]
+
+
+def test_without_a_local_copy_pandoc_fetches_it(tmp_path, monkeypatch):
+    needs_xattr()
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    source = tmp_path / "a.md"
+    source.write_text("x")
+    pandoc = FakePandoc()
+    render.render(source, "slides", which=which_of("pandoc"), run=pandoc)
+    assert not any("revealjs-url" in part for part in pandoc.calls[-1][0])
+
+
+def test_without_copy_and_without_internet_it_says_how_to_get_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    source = tmp_path / "a.md"
+    source.write_text("x")
+    offline = FakePandoc(fail="[WARNING] Could not fetch resource https://unpkg.com/reveal.js@^6//dist/reveal.js")
+    with pytest.raises(RenderError, match="install.sh --render"):
+        render.render(source, "slides", which=which_of("pandoc"), run=offline)
