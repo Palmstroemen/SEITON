@@ -544,20 +544,31 @@ def doc(*sections, title="# Bericht\n\n"):
     return title + "".join(f"## {name}\n\nText.\n\n" for name in sections)
 
 
-def test_a_short_note_is_offered_as_pdf_word_and_web_page():
-    assert render.offers("Lieber Herr Huber,\n\ndanke.\n") == ["pdf", "docx", "html"]
+def test_a_short_note_is_offered_as_pdf_and_web_page():
+    assert render.offers("Lieber Herr Huber,\n\ndanke.\n") == ["pdf", "html"]
 
 
-def test_three_sections_make_slides():
-    assert render.offers(doc("Ziel", "Weg", "Kosten")) == ["pdf", "docx", "html", "slides", "pptx"]
+def test_word_from_fifty_lines_of_text():
+    assert "docx" not in render.offers("Zeile\n" * 49)
+    assert render.offers("Zeile\n" * 50) == ["pdf", "docx", "html"]
 
 
-def test_two_sections_do_not_yet():
-    assert "slides" not in render.offers(doc("Ziel", "Weg"))
+def test_empty_lines_and_the_front_matter_are_no_text():
+    assert render.text_lines("---\ntitle: x\n---\n\nA\n\n\nB\n") == 2
+    assert "docx" not in render.offers("Zeile\n\n" * 30)
+
+
+def test_five_sections_make_slides():
+    assert render.offers(doc("a", "b", "c", "d", "e")) == ["pdf", "html", "slides", "pptx"]
+
+
+def test_four_sections_do_not_yet():
+    assert "slides" not in render.offers(doc("a", "b", "c", "d"))
 
 
 def test_length_alone_is_no_presentation():
-    assert "slides" not in render.offers("# Roman\n\n" + "Ein langer Satz.\n" * 500)
+    offered = render.offers("# Roman\n\n" + "Ein langer Satz.\n" * 500)
+    assert "slides" not in offered and "docx" in offered
 
 
 def test_the_title_is_no_section():
@@ -576,7 +587,7 @@ def test_a_table_of_contents_from_five_sections():
 
 
 def test_offers_read_a_file(tmp_path):
-    (tmp_path / "a.md").write_text(doc("a", "b", "c"), encoding="utf-8")
+    (tmp_path / "a.md").write_text(doc("a", "b", "c", "d", "e"), encoding="utf-8")
     assert "slides" in render.offers_for(tmp_path / "a.md")
 
 

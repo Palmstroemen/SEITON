@@ -48,14 +48,22 @@ FORMATS = {
 PDF_ENGINES = ("typst", "pdflatex", "lualatex", "xelatex")
 UNICODE_ENGINES = ("lualatex", "xelatex")
 
-# From how many sections a format is offered (docs/Designdokument.md, "The offers grow with the
-# document"): Pandoc makes a slide of each section. First values, to be refined with use.
 # Where Letter is the paper (the territory of the locale); A4 everywhere else. Pandoc's own is
 # Letter, which elsewhere shows only when printing.
 LETTER_TERRITORIES = {"US", "CA", "MX", "PH"}
 
-SLIDES_FROM = 3
-TOC_FROM = 5
+# When a format is offered (docs/Designdokument.md, "The offers grow with the document"), fixed
+# here for all projects: per format, the sections (Pandoc makes a slide of each) and the lines of
+# text (not empty, not the front matter) a note needs at least. PDF and a web page always: a
+# letter of ten lines wants out as a PDF too; Word once there is text to work on.
+OFFER_RULES = {
+    "pdf": {"sections": 0, "lines": 0},
+    "docx": {"sections": 0, "lines": 50},
+    "html": {"sections": 0, "lines": 0},
+    "slides": {"sections": 5, "lines": 0},
+    "pptx": {"sections": 5, "lines": 0},
+}
+TOC_FROM = 5  # sections from which a table of contents is worth it
 
 PathLike = Union[str, Path]
 Which = Callable[[str], Optional[str]]
@@ -195,14 +203,25 @@ def names_its_paper(text: str) -> bool:
     return False
 
 
-def sections(text: str) -> int:
-    """How many sections a Markdown text has: its headings of the first level when there are
-    several, else those of the second (below a title). Headings in code and in the front
-    matter do not count."""
+def _body_lines(text: str) -> List[str]:
+    """The text's lines without its front matter."""
     lines = text.splitlines()
     if lines and lines[0].strip() == "---":
         end = next((i for i, line in enumerate(lines[1:], 1) if line.strip() in ("---", "...")), 0)
         lines = lines[end + 1:]
+    return lines
+
+
+def text_lines(text: str) -> int:
+    """How many lines of text a note has: not the empty ones, not the front matter."""
+    return sum(1 for line in _body_lines(text) if line.strip())
+
+
+def sections(text: str) -> int:
+    """How many sections a Markdown text has: its headings of the first level when there are
+    several, else those of the second (below a title). Headings in code and in the front
+    matter do not count."""
+    lines = _body_lines(text)
     counts = {1: 0, 2: 0}
     fence = None
     for line in lines:
@@ -221,12 +240,10 @@ def sections(text: str) -> int:
 
 
 def offers(text: str) -> List[str]:
-    """The formats that make sense for this text now; they grow with it. PDF, Word and a web
-    page always; slides and PowerPoint once there are sections enough to be slides."""
-    found = ["pdf", "docx", "html"]
-    if sections(text) >= SLIDES_FROM:
-        found += ["slides", "pptx"]
-    return found
+    """The formats that make sense for this text now (OFFER_RULES); they grow with it."""
+    have = {"sections": sections(text), "lines": text_lines(text)}
+    return [fmt for fmt, need in OFFER_RULES.items()
+            if all(have[measure] >= least for measure, least in need.items())]
 
 
 def toc_fits(text: str) -> bool:

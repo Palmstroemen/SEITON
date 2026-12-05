@@ -172,7 +172,7 @@ def test_the_bridge_builds_in_the_background_and_says_so(backend, tmp_path, monk
 def test_the_bridge_passes_offers_and_note_on(backend, tmp_path):
     source = tmp_path / "Bericht.md"
     source.write_text("x")
-    assert backend.renderOffers(str(source)) == ["pdf", "docx", "html"]
+    assert backend.renderOffers(str(source)) == ["pdf", "html"]
     assert backend.renderNote(str(source), "pdf") == ""
 
 

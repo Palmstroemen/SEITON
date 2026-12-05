@@ -56,10 +56,10 @@ def test_other_files_say_nothing_of_it(folder):
 
 def test_a_markdown_file_offers_what_fits(folder):
     (folder / "Kurz.md").write_text("Danke.\n")
-    (folder / "Lang.md").write_text("# T\n\n## a\n\nx\n\n## b\n\nx\n\n## c\n\nx\n")
+    (folder / "Lang.md").write_text("# T\n\n" + "".join(f"## {s}\n\nx\n\n" for s in "abcde"))
     (folder / "Bild.png").write_bytes(b"x")
     api = ScopeApi(str(folder))
-    assert api.render_offers(str(folder / "Kurz.md")) == ["pdf", "docx", "html"]
+    assert api.render_offers(str(folder / "Kurz.md")) == ["pdf", "html"]
     assert "slides" in api.render_offers(str(folder / "Lang.md"))
     assert api.render_offers(str(folder / "Bild.png")) == []
     assert api.render_offers(str(folder / "fehlt.md")) == []

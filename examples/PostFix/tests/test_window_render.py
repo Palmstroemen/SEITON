@@ -89,7 +89,7 @@ def test_a_note_without_a_file_is_not_made(tmp_path):
 
 def test_offers_follow_the_saved_note(tmp_path, monkeypatch):
     note = tmp_path / "Umzug.md"
-    note.write_text("# U\n\n## a\n\nx\n\n## b\n\nx\n\n## c\n\nx\n")
+    note.write_text("# U\n\n" + "".join(f"## {s}\n\nx\n\n" for s in "abcde"))
     w = _Window(note)
     monkeypatch.setattr("examples.PostFix.window_render.shutil.which", lambda name: "/usr/bin/pandoc")
     assert "slides" in w._render_offers()

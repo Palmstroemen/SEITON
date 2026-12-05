@@ -120,9 +120,9 @@ def test_without_files_and_without_again_it_asks_for_a_file(capsys):
 
 
 def test_offers_lists_what_fits(tmp_path, capsys):
-    (tmp_path / "a.md").write_text("# A\n\n## 1\n\nx\n\n## 2\n\nx\n\n## 3\n\nx\n", encoding="utf-8")
+    (tmp_path / "a.md").write_text("# A\n\n" + "".join(f"## {n}\n\nx\n\n" for n in range(5)), encoding="utf-8")
     assert seiton_render.main(["--offers", str(tmp_path / "a.md")]) == 0
-    assert capsys.readouterr().out.split() == ["pdf", "docx", "html", "slides", "pptx"]
+    assert capsys.readouterr().out.split() == ["pdf", "html", "slides", "pptx"]
 
 
 def test_toc_is_passed_on(built, monkeypatch):
