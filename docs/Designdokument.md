@@ -28,6 +28,35 @@ Key ideas:
 - Existing Unix tooling should continue to work.
 - System behavior should be understandable and recoverable.
 
+## Two Paradigms
+SEITON rests on two ideas (written down 2026-12-10). Both come from the same school: the Toyota
+Production System, which gave us 5S (seiri, seiton, seisō, seiketsu, shitsuke). The design
+principles below follow from them.
+
+### 1) Seiton (整頓): everything has its place
+A place for everything, and everything in its place. A project, a folder, a file, a tag, a right:
+each has one place where it belongs and where one finds it again.
+
+### 2) Just in time: everything starts small and grows with the need
+Toyota's rule for just in time:
+
+> 必要なものを、必要なときに、必要なだけ
+> *hitsuyō na mono o, hitsuyō na toki ni, hitsuyō na dake*
+> What is needed, when it is needed, as much as is needed.
+
+Toyota meant parts on the line; in SEITON it is features. A project starts as a folder like any
+other, as simple as Nautilus. Tags, rights, templates, clouds come when someone needs them, not
+before. Its opposite Toyota calls 無駄 (*muda*), waste, and the first of its seven wastes is
+overproduction: making what nobody needs yet. In software that is buttons, menus and settings for
+what nobody uses.
+
+### Seiri (整理): the S before seiton
+The first S of 5S is seiri: sort out what is not needed. It stands right before seiton, and
+together they are the two paradigms: *seiri*, only what is needed; *seiton*, and that has its
+place. Paradigm 2 is seiri thought over time: what is not needed today is not there yet.
+
+Progressive Disclosure (principle 1 below) is how paradigm 2 shows in the interface.
+
 ## Core Design Principles
 
 ### 1) Progressive Disclosure
@@ -421,10 +450,24 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   | Offer | from when |
   |---|---|
   | PDF, web page | always; a letter of ten lines wants out as a PDF too |
-  | Word | 50 lines of text (empty lines and the front matter do not count) |
-  | Slides, PowerPoint | 5 sections (`#` when there are several, else `##`) |
+  | Word, LibreOffice text (ODT) | always (2026-12-10; before: from 50 lines): a short letter is finished there too |
+  | Slides, PowerPoint, LibreOffice presentation (ODP) | 5 sections (`#` when there are several, else `##`); ODP only where LibreOffice is installed |
   | Table of contents | 5 sections |
 
+- Shown in three groups (decided 2026-12-10, `OFFER_GROUPS`), PostFix a button each, Scope a
+  submenu each:
+  - **Print**: the PDF (beside the note) and the printers. A printer gets the same PDF, made
+    apart and gone once printed (`render.print_markdown`, `core/printers.py`); there is one PDF,
+    Pandoc's. Without Pandoc PostFix prints its own way (Qt), as before.
+  - **Edit further as** (text, elsewhere): Obsidian (PostFix: opens the note itself), Word,
+    LibreOffice text, web page. Later perhaps e-mail and EPUB.
+  - **Turn into**: slides, PowerPoint, LibreOffice presentation. Later perhaps a table (Calc,
+    Excel) from the note's tables, a calendar from its dates.
+- Compared 2026-12-10, the same note both ways: Pandoc with Typst sets it properly (justified,
+  hyphenated, a book face, the project's look, tables and footnotes), Qt's `QTextDocument` knows
+  only part of HTML. So Pandoc's PDF is the one.
+- Pandoc reads the notes as `markdown+lists_without_preceding_blankline`: a list right below its
+  line, as Obsidian and PostFix write it, else became running text.
 - The rules live in the core (`OFFER_RULES` and `render.offers` in `core/render.py`): PostFix's
   buttons, Scope's right click and the CLI (`seiton render --offers`) show the same. They hide,
   they do not forbid: `seiton render --to slides` builds slides of three lines all the same.
@@ -433,7 +476,7 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   the rights questions they raise.
 
 ### 5) Built so far
-- `seiton render FILE --to pdf,docx,pptx,html,slides [--out] [--force] [--no-style] [--toc]`
+- `seiton render FILE --to pdf,docx,odt,pptx,odp,html,slides [--out] [--force] [--no-style] [--toc]`
   (`core/render.py`, `cli/seiton_render.py`): beside the source by default; the built file carries
   `user.seiton.source` (relative); a file of the same name not built from this source is left
   alone. `--offers` lists what fits, `--again` builds what is out of date; before waiting it says
@@ -443,17 +486,23 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   from where Letter is used (US, CA, MX, PH); a document's `papersize:` or the project's
   `pandoc.yaml` win.
 - Slides carry reveal.js inside: they show without network, from a USB stick at the projector.
+- LibreOffice (2026-12-10): ODT Pandoc writes itself (`reference.odt` for the look); ODP Pandoc
+  cannot write, so it writes PowerPoint into a work folder (with `reference.pptx`) and LibreOffice
+  turns it without a window (some 3 s), with a profile of its own there, so an open LibreOffice
+  neither blocks it nor is touched.
 - The look: the nearest `.seiton/Style` above the source, as a whole (`reference.docx`,
-  `reference.pptx`, `style.css` carried inside the page, `pdf.typ` / `pdf.tex`, `pandoc.yaml`).
+  `reference.pptx`, `reference.odt`, `style.css` carried inside the page, `pdf.typ` / `pdf.tex`, `pandoc.yaml`).
 - The note about rights before building (see "Links across rights"), with no `ACLs.md` none.
 - `seiton ls` shows "built from …, out of date".
-- Scope: right click "Make into ▸"; what is being made stands in the list at once, pale, with a
+- Scope: right click "Print ▸", "Edit further as ▸", "Turn into ▸"; what is being made stands in the list at once, pale, with a
   spinner on its icon; built files say "← Bericht.md" behind their name; out of date ones offer
   "Make again from …".
-- PostFix: "Make into" in the bottom bar beside "Print"; the button turns while it is made, the
-  made file opens. "Print → PDF" stays (quick, without Pandoc).
+- PostFix: ⎙ Print, ✎ Edit further as, ⇢ Turn into in the bottom bar; the button of the format
+  turns while it is made or printed, the
+  made file opens; without Pandoc PostFix prints the Qt way.
 - `./install.sh --render` brings Pandoc, LaTeX (texlive-latex-recommended, texlive-luatex) and
-  reveal.js 5 and 6 (checked against npm's checksum); a Pandoc too old is said.
+  reveal.js 5 and 6 (checked against npm's checksum); a Pandoc too old is said, and that ODP
+  needs LibreOffice where it is missing (not installed for it).
 
 ---
 
