@@ -165,6 +165,9 @@ def render(clock, ledger: Ledger, now: datetime, *, language: str,
     # How sure it is where the time goes (Designdocument Time.md, 4.8): the time screen's dial.
     light = clock.certainty(now) if hasattr(clock, "certainty") else "grey"
     view.update(light=light, lightText=words.get(light, ""))
+    booked = clock.booked() if hasattr(clock, "booked") else None
+    if booked is not None:  # the piece under way, for the time screen's day ribbon
+        view["booked"] = {"project": str(booked[0]), "since": booked[1].timestamp()}
     project = clock.project
     if project is None:
         view.update(text=words["none"], state="calm")

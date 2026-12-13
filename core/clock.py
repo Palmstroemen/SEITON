@@ -257,6 +257,13 @@ class Clock:
             self._pause(self._running.activity)
         self._save(force=True)
 
+    def booked(self) -> Optional[Tuple[Path, datetime]]:
+        """Where the running stretch is booked, and since when; None while it stands."""
+        running = self._running
+        if running is None or running.project is None or self.state not in ("runs", "asks"):
+            return None
+        return running.project, running.begin
+
     # --- how sure it is (4.8) ---------------------------------------------------------------------
 
     def certainty(self, now: datetime) -> str:

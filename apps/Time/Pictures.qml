@@ -179,99 +179,14 @@ ColumnLayout {
         }
     }
 
-    // --- a day as a ribbon ----------------------------------------------------------------------------
-    Column {
+    // --- a day as a ribbon (DayRibbon.qml, also on Now) ---------------------------------------
+    DayRibbon {
         objectName: "dayPicture"
         visible: pictures.mode === "day"
         Layout.fillWidth: true
-        spacing: 4
-        Item {
-            id: ribbonBox
-            width: parent.width
-            height: 54
-            readonly property real span: Math.max(60, pictures.ribbon.to - pictures.ribbon.from)
-            function xOf(minute) { return (minute - pictures.ribbon.from) / span * width }
-            Rectangle {  // the day's time line
-                y: 6; width: parent.width; height: 26; radius: 3
-                color: pictures.theme.panel || "#1b1d24"
-                border.color: pictures.theme.pillBorder || "#3a3f52"
-            }
-            Repeater {  // the hours
-                model: Math.floor(ribbonBox.span / 60) + 1
-                delegate: Text {
-                    readonly property int minute: pictures.ribbon.from + index * 60
-                    x: ribbonBox.xOf(minute) - width / 2
-                    y: 34
-                    visible: index % (ribbonBox.span > 12 * 60 ? 2 : 1) === 0
-                    color: pictures.muted
-                    font.pixelSize: 10
-                    text: Math.floor(minute / 60)
-                }
-            }
-            Repeater {
-                model: pictures.ribbon.stretches
-                delegate: Rectangle {
-                    objectName: "ribbonStretch"
-                    readonly property var s: modelData
-                    x: ribbonBox.xOf(s.start)
-                    y: 8
-                    width: Math.max(2, ribbonBox.xOf(s.start + s.minutes) - x)
-                    height: 22
-                    radius: 2
-                    color: s.buffer ? pictures.bufferColor : s.color
-                    opacity: s.leisure ? 0.4 : 0.9
-                    ToolTip.visible: stretchMouse.containsMouse
-                    ToolTip.text: s.name + "  " + pictures.hours(s.start) + " · " + pictures.hours(s.minutes) + " h"
-                                  + (s.buffer ? "\n" + qsTr("Where did it belong? Click.") : "")
-                    MouseArea {
-                        id: stretchMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: parent.s.buffer ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: if (parent.s.buffer && parent.s.row) { moveMenu.row = parent.s.row; moveMenu.popup() }
-                    }
-                }
-            }
-        }
-        Flow {  // what has no beginning, and which colour is which project
-            width: parent.width
-            spacing: 10
-            Repeater {
-                model: {
-                    var seen = {}, keys = []
-                    var all = pictures.ribbon.stretches.concat(pictures.ribbon.untimed)
-                    for (var i = 0; i < all.length; i++) {
-                        var item = all[i]
-                        if (!seen[item.path]) { seen[item.path] = { name: item.name, color: item.buffer ? pictures.bufferColor : item.color, minutes: 0 }; keys.push(item.path) }
-                        seen[item.path].minutes += item.minutes
-                    }
-                    return keys.map(function(k) { return seen[k] })
-                }
-                delegate: Row {
-                    objectName: "ribbonLegend"
-                    spacing: 4
-                    Rectangle { width: 10; height: 10; radius: 2; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                    Text { color: pictures.ink; font.pixelSize: 11; text: modelData.name + " " + pictures.hours(modelData.minutes) }
-                }
-            }
-        }
-        Text {
-            visible: pictures.ribbon.untimed.length > 0
-            color: pictures.muted
-            font.pixelSize: 11
-            text: qsTr("Without a time of day: %1 h").arg(pictures.hours(pictures.ribbon.untimed.reduce(function(a, s) { return a + s.minutes }, 0)))
-        }
-        Menu {  // the gathered question, right at the red stretch (4.7)
-            id: moveMenu
-            objectName: "moveMenu"
-            property var row: ({})
-            Repeater {
-                model: pictures.choices
-                delegate: MenuItem {
-                    text: qsTr("Move to %1").arg(modelData.name)
-                    onTriggered: { timeScreen.moveFromBuffer(moveMenu.row, modelData.path); pictures.refresh() }
-                }
-            }
-        }
+        theme: pictures.theme
+        ribbon: pictures.ribbon
+        choices: pictures.choices
+        onMoved: pictures.refresh()
     }
 }

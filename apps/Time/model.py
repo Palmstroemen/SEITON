@@ -108,7 +108,7 @@ class TimeModel:
     def __init__(self, *, active: Optional[Path] = None, widget: Optional[Path] = None,
                  today: Callable[[], date] = date.today, language: str = "de",
                  ledger: Optional[Path] = None, face: Optional[Callable[[], Optional[Path]]] = None,
-                 home: Optional[Path] = None) -> None:
+                 home: Optional[Path] = None, clock_now: Callable[[], float] = clock_time.time) -> None:
         self._active = Path(active) if active is not None else active_file()
         # The clock's ledger: the projects worked on last, to choose from (Z7).
         self._ledger = Path(ledger) if ledger is not None else default_store().with_name("ledger.json")
@@ -117,6 +117,7 @@ class TimeModel:
         self._language = language
         self._face = face if face is not None else system_face
         self._home = Path(home) if home is not None else Path.home()  # where the buffer is found (4.7)
+        self._clock_now = clock_now  # the wall clock, for the piece under way
 
     def today(self) -> date:
         return self._today()
@@ -312,7 +313,44 @@ class TimeModel:
             person = self._person(found[0])
             entries = entries + [tl.Entry(stretch=s, person=person, project=found[0])
                                  for s in tb.waiting(found[0], person) if s.day == when]
-        ribbon = tp.day(entries, when)
+        return self._dressed(tp.day(entries, when), when)
+
+    def today_ribbon(self) -> Dict[str, Any]:
+        """Today on Now (2026-12-13): one's own rows in every project worked on lately (the
+        clock's ledger), the active one, the buffer and Freizeit - and the piece under way, not
+        written yet, from the clock's view."""
+        when = self._today()
+        projects: List[Path] = []
+        found = self._buffer()
+        for candidate in [self.active_project(), *cw.Ledger(self._ledger).recent(), *(found or ())]:
+            if candidate is not None and Path(candidate) not in projects and is_project(Path(candidate)):
+                projects.append(Path(candidate))
+        entries: List[tl.Entry] = []
+        for project in projects:
+            person = self._person(project)
+            path = tl.time_file(project, person)
+            if not path.is_file() or not allowed_at(path, "read"):
+                continue
+            entries += [tl.Entry(stretch=s, person=person, project=project)
+                        for s in tl.read(path).stretches if s.day == when]
+        running = None
+        booked = (self._clock_view() or {}).get("booked")
+        if isinstance(booked, dict) and isinstance(booked.get("project"), str) and type(booked.get("since")) in (int, float):
+            begin = datetime.fromtimestamp(booked["since"])
+            minutes = max(0.0, (self._clock_now() - booked["since"]) / 60)
+            if begin.date() == when and minutes >= 1:
+                running = (Path(booked["project"]), begin.hour * 60 + begin.minute)
+                entries.append(tl.Entry(stretch=tl.Stretch(day=when, start=begin.time().replace(second=0, microsecond=0),
+                                                           duration=timedelta(minutes=round(minutes)), kind="auto"),
+                                        person=self._person(Path(booked["project"])), project=Path(booked["project"])))
+        ribbon = self._dressed(tp.day(entries, when), when)
+        for item in ribbon["stretches"]:
+            item["running"] = running is not None and (Path(item["path"]), item["start"]) == running
+        return ribbon
+
+    def _dressed(self, ribbon: Dict[str, Any], when: date) -> Dict[str, Any]:
+        """A ribbon with each project's colour, and the buffer's rows to move them."""
+        found = self._buffer()
         rows = {}
         if found is not None:
             rows = {(s.start.hour * 60 + s.start.minute if s.start else None, int(round(s.duration.total_seconds() / 60))): s

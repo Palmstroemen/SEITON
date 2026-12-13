@@ -643,3 +643,13 @@ def test_without_a_hold_the_active_project_stays_green(clock):
     clock.set_project(KITCHEN, "anna", at(0))
     clock.tick(at(60), idle(0))
     assert clock.certainty(at(60)) == "green"
+
+
+def test_the_running_stretch_says_where_it_is_booked(held):
+    """For the time screen's day ribbon (2026-12-13): where the minutes go just now, since when."""
+    assert held.booked() is None
+    held.set_project(KITCHEN, "anna", at(0))
+    held.attribute((CLAUDE, "anna"), at(3))
+    assert held.booked() == (CLAUDE, at(3))
+    held.stop(at(5))
+    assert held.booked() is None

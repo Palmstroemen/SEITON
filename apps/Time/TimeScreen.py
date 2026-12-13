@@ -129,6 +129,10 @@ class TimeBackend(QObject):
     def day(self, project: str, day: str) -> dict:
         return self._model.day(project or None, day)
 
+    @Slot(result="QVariantMap")
+    def todayRibbon(self) -> dict:
+        return self._model.today_ribbon()
+
     @Slot(result="QVariantList")
     def buffer(self) -> list:
         return self._model.buffer()

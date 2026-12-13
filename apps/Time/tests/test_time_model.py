@@ -415,3 +415,30 @@ def test_the_pictures_take_a_project_s_own_colour(model, world):
     parts = {p["name"]: p["color"] for d in week for p in d["parts"]}
     assert parts["Küche"] == "#ff8800"
     assert {p["name"]: p["color"] for p in model.overview(str(world["haus"]))["byProject"]}["Küche"] == "#ff8800"
+
+
+# --- today's ribbon on Now (2026-12-13) ---------------------------------------------------------
+
+def test_now_shows_today_over_all_projects_with_the_piece_under_way(buffered, world, tmp_path):
+    from core import clock_widget as cw
+    from apps.Time.model import TimeModel
+    model, buffer, _leisure = buffered
+    other = _project(tmp_path / "Woanders")  # not below the active project
+    tl.add(other, "Oliver", tl.Stretch(day=TODAY, start=time(11, 0), duration=timedelta(minutes=20), kind="auto"),
+           language="de")
+    ledger = cw.Ledger(tmp_path / "ledger.json")
+    ledger.seen(other, datetime(2026, 11, 17, 11, 20), "Oliver")
+    world["widget"].mkdir(parents=True, exist_ok=True)
+    since = datetime(2026, 11, 17, 15, 0).timestamp()
+    (world["widget"] / "view.json").write_text(json.dumps(
+        {"text": "Küche", "state": "active", "items": [], "booked": {"project": str(world["kueche"]), "since": since}}))
+    model = TimeModel(active=world["active"], widget=world["widget"], today=lambda: TODAY, home=tmp_path,
+                      ledger=tmp_path / "ledger.json", clock_now=lambda: since + 30 * 60)
+    ribbon = model.today_ribbon()
+    got = [(Path(s["path"]).name, s["start"], s["minutes"]) for s in ribbon["stretches"]]
+    assert ("Küche", 9 * 60, 90) in got  # the active project's own row
+    assert ("Woanders", 11 * 60, 20) in got  # worked on today, elsewhere
+    assert ("Puffer", 14 * 60, 40) in got  # the buffer, ready to move
+    assert ("Küche", 15 * 60, 30) in got  # under way, not written yet
+    assert not any(Path(s["path"]).name == "Haus" for s in ribbon["stretches"])  # only one's own rows, own project
+    assert [s for s in ribbon["stretches"] if s["start"] == 15 * 60][0]["running"] is True

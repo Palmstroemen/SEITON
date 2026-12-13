@@ -24,6 +24,8 @@ ApplicationWindow {
     // The buffer (Design 4.7): what waits, asked afterwards and gathered; where it may go.
     property var bufferRows: timeScreen.buffer()
     property var bufferChoices: timeScreen.bufferChoices()
+    // Today over all projects, under the dial on Now (2026-12-13).
+    property var todayRibbon: timeScreen.todayRibbon()
     // Rows ticked to move at once (2026-12-13), by day, beginning and length.
     property var bufferTicked: ({})
     function bufferKey(row) { return row.day + "|" + (row.start || "") + "|" + row.minutes + "|" + row.note }
@@ -59,6 +61,7 @@ ApplicationWindow {
         unreadableRows = timeScreen.unreadable(project)
         overviewView = timeScreen.overview(project, period, "")
         bufferRows = timeScreen.buffer()
+        todayRibbon = timeScreen.todayRibbon()
         if (overviewPictures.visible) overviewPictures.refresh()
     }
     Connections {
@@ -217,7 +220,15 @@ ApplicationWindow {
                     lightText: root.nowView.lightText || ""
                 }
             }
-            Item { Layout.fillHeight: true }
+            Item { Layout.fillHeight: true; Layout.minimumHeight: 16 }  // the ribbon at the window's foot
+            DayRibbon {  // today at a glance: where the time went, by project (2026-12-13)
+                objectName: "nowRibbon"
+                Layout.fillWidth: true
+                theme: root.theme
+                ribbon: root.todayRibbon
+                choices: root.bufferChoices
+                onMoved: root.refresh()
+            }
         }
 
         ColumnLayout {  // Entries: one's own rows of the active project, newest first

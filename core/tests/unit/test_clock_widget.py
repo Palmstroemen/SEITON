@@ -311,3 +311,13 @@ def test_the_view_says_how_sure_the_clock_is(tmp_path, ledger):
     assert view["light"] == "red" and "Puffer" in view["lightText"]
     clock.stop(t0 + timedelta(minutes=17))
     assert cw.render(clock, ledger, t0 + timedelta(minutes=17), language="de")["light"] == "grey"
+
+
+def test_the_view_says_where_the_running_stretch_goes(tmp_path, ledger):
+    clock = _clock(tmp_path, ledger)
+    t0 = datetime(2026, 12, 13, 9, 0)
+    clock.set_project(Path("/p/Küche"), "anna", t0)
+    view = cw.render(clock, ledger, t0 + timedelta(minutes=5), language="de")
+    assert view["booked"] == {"project": "/p/Küche", "since": t0.timestamp()}
+    clock.stop(t0 + timedelta(minutes=6))
+    assert "booked" not in cw.render(clock, ledger, t0 + timedelta(minutes=6), language="de")

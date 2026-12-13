@@ -410,3 +410,14 @@ def test_several_buffer_rows_move_at_once(started, tmp_path):
     assert backend.moveManyFromBuffer(rows[:2], str(leisure)) == 2
     started["app"].processEvents()
     assert [r["start"] for r in window.property("bufferRows")] == ["15:00"]
+
+
+def test_now_shows_today_as_a_ribbon_under_the_dial(started):
+    from core import time_log as tl
+    tl.add(started["project"], "Oliver", tl.Stretch(day=date(2026, 11, 17), start=time(9, 0),
+                                                    duration=timedelta(minutes=45), kind="auto"), language="de")
+    started["engine"]._backend.changed.emit()
+    started["app"].processEvents()
+    [ribbon] = _named(started, "nowRibbon")
+    assert [(s["name"], s["minutes"]) for s in ribbon.property("ribbon")["stretches"]] == [("Küche", 45)]
+    assert not started["messages"], "\n".join(started["messages"])

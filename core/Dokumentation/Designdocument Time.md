@@ -380,7 +380,11 @@ the Headline, the launcher - brings the one open to the front. Its own icon, a s
   for three seconds (else every 5 s - it lagged up to six seconds behind the click). Today's time
   in the middle as `h:mm h`. Top down (2026-11-19): the person counted, with the system's picture
   (AccountsService, else `~/.face`; without one the first letter); Stop and Start evenly; the
-  dial.
+  dial. Under the dial (2026-12-13) **today as a ribbon**, as the overview's day with its
+  legend, but over all one's projects: one's own rows in the projects worked on lately (the
+  clock's ledger), the active one, the buffer and Freizeit; the piece under way, not written
+  yet, outlined (the clock's view says where it is booked, `booked`). A red buffer stretch is
+  moved right there. One `DayRibbon.qml` serves both.
 - **Entries**: one's own rows of the active project, newest first; edit, delete, **Add**.
   Choosing another project: not built yet.
 - **Overview**: the active project with its children (section 3), by period (today, this week,
