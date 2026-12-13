@@ -511,6 +511,9 @@ Built 16 November 2026 (step 4). The clock does not write the projects directly:
    bwrap does not pass signals on. The clock is the sandbox's first process (`--as-pid-1`),
    bwrap tells the launcher its pid (`--info-fd`), and the launcher sends it SIGTERM when it is
    ended itself (logout): the clock then closes its running stretch at its last activity.
+   bwrap writes that word in pieces and then closes the fd: the launcher reads it to its end
+   (2026-12-13: read once, it got only the beginning, knew no pid and swallowed SIGTERM - the
+   clock went on counting). Without the word it finds the clock as bwrap's child in `/proc`.
 
 A new project appears in the perspective by itself; no rule and no mount has to change. This is
 "what is a data silo today becomes a perspective with rights" made real: the clock sees the

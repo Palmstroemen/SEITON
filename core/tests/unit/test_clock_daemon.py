@@ -471,3 +471,32 @@ def test_the_trace_source_keeps_the_prompts_time(tmp_path):
     cs.write_trace(place, Path("/p/Küche"), "anna", at=1000.0, now=1010.0)
     trace = cs.HeadlineTrace(place, now=lambda: 1020.0)
     assert trace() == (Path("/p/Küche"), "anna") and trace.at == 1000.0
+
+
+# --- passing SIGTERM on (2026-12-13: a restart where the clock never heard it) ------------------
+
+def test_bwraps_word_is_read_to_its_end():
+    """bwrap writes its info in pieces; read once, the launcher could get "{" alone, know no
+    child, and swallow SIGTERM - the clock went on counting."""
+    import os
+    read_end, write_end = os.pipe()
+    os.write(write_end, b'{\n    "child-pid": 4242,\n')
+    os.write(write_end, b'    "pid-namespace": 1\n}\n')
+    os.close(write_end)
+    assert launcher.read_info(read_end) == {"child-pid": 4242, "pid-namespace": 1}
+
+
+def test_a_broken_word_is_no_info():
+    import os
+    read_end, write_end = os.pipe()
+    os.write(write_end, b'{\n    "child-')
+    os.close(write_end)
+    assert launcher.read_info(read_end) == {}
+
+
+def test_without_bwraps_word_the_clock_is_found_as_bwraps_child(tmp_path):
+    proc = tmp_path / "proc"
+    (proc / "77" / "task" / "77").mkdir(parents=True)
+    (proc / "77" / "task" / "77" / "children").write_text("4243 ")
+    assert launcher.sandbox_child(77, proc=proc) == 4243
+    assert launcher.sandbox_child(78, proc=proc) is None

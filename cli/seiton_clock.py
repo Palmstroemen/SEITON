@@ -148,6 +148,34 @@ def _wait_mounted(mount: Path, drive: subprocess.Popen, seconds: float = 10.0) -
     return False
 
 
+def read_info(fd: int) -> dict:
+    """bwrap's word on its info fd (the child's pid), read to its end: bwrap writes it in pieces
+    and then closes it. Read once, the launcher could get only "{" (2026-12-13)."""
+    chunks = []
+    try:
+        while True:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    finally:
+        os.close(fd)
+    try:
+        info = json.loads(b"".join(chunks).decode() or "{}")
+    except ValueError:
+        return {}
+    return info if isinstance(info, dict) else {}
+
+
+def sandbox_child(bwrap_pid: int, proc: Path = Path("/proc")) -> Optional[int]:
+    """The clock inside the sandbox as bwrap's child (--as-pid-1), when bwrap's word is missing."""
+    try:
+        children = (Path(proc) / str(bwrap_pid) / "task" / str(bwrap_pid) / "children").read_text().split()
+    except OSError:
+        return None
+    return int(children[0]) if children and children[0].isdigit() else None
+
+
 def _run_sandboxed(projects_root: Path, *, python: str, settings: Settings, mount: Path) -> int:
     """Start the clock in its sandbox; SIGTERM, SIGINT and SIGHUP are passed on to it, so it
     closes its running stretch before it ends (bwrap itself would just kill it)."""
@@ -155,15 +183,15 @@ def _run_sandboxed(projects_root: Path, *, python: str, settings: Settings, moun
     clock = subprocess.Popen(sandboxed(projects_root, python=python, settings=settings, mount=mount,
                                        info_fd=write_end), pass_fds=(write_end,))
     os.close(write_end)
-    try:
-        info = json.loads(os.read(read_end, 4096).decode() or "{}")
-    except ValueError:
-        info = {}
-    finally:
-        os.close(read_end)
-    child = info.get("child-pid")
+    child = read_info(read_end).get("child-pid")
+    if not isinstance(child, int):
+        child = sandbox_child(clock.pid)
+        print(f"{PROGRAM}: bwrap did not say the clock's pid; found {child} as its child", file=sys.stderr)
 
     def pass_on(signum, _frame):
+        nonlocal child
+        if not child:  # a last try: SIGTERM must reach the clock, else it counts on
+            child = sandbox_child(clock.pid)
         if child:
             try:
                 os.kill(child, signal.SIGTERM)
