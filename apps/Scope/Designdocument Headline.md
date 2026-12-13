@@ -218,9 +218,12 @@ registration names it (`icon`); a click opens the time screen. (Before, the Head
    pixels, the Headline turns them into Qt's logical ones). The installer writes the launcher
    `seiton-headline`, a menu entry "SEITON Panel" (`--panel`, to pin to any taskbar), on Cinnamon
    the applet, and with `--headline` the Headline at login; uninstalling takes all of it.
-   Since 2026-12-13 the installer also puts the applet into Cinnamon's panel, always right after
-   the start menu (`enabled-applets`, those after it moved on by one); one already there stays
-   where the person put it. Uninstalling takes it out again.
+   Since 2026-12-13 the applet goes into Cinnamon's panel when the Headline is to live there,
+   always right after the start menu (`enabled-applets`, those after it moved on by one; one
+   already there stays where the person put it): the installer puts it in when its place is the
+   taskbar or both, and switching the place in its settings puts it in or takes it out at once
+   (`core/cinnamon_panel.py`). Uninstalling takes it out. Places: the top edge, the taskbar, or
+   **both** - the line at the top and the button in the taskbar.
 4a. **The line, state 2026-11-18:** built are the CWD button with the cascade, the standard
    folders with », the widgets (the question with its answers; hiding itself, the line comes
    out while a widget asks - review 2026-11-18, H8). The buttons

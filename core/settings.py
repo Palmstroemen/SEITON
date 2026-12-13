@@ -57,7 +57,7 @@ SETTINGS: Dict[str, Tuple[type, Any, Any]] = {
     # The Headline at the top edge (apps/Scope/Designdocument Headline.md, 1): always there, keeping
     # its room, or hiding itself until the pointer touches the edge.
     # Where it lives: a line at the top edge, or a panel from the taskbar (as the start menu).
-    "Headline/place": (str, "top", {"top", "taskbar"}),
+    "Headline/place": (str, "top", {"top", "taskbar", "both"}),  # both: the line and the button (2026-12-13)
     "Headline/dock": (str, "hide", {"keep", "hide"}),  # hide: slides in at the top (2026-11-18)
     # How many projects worked on last the panel offers (2026-12-13; 0: none).
     "Headline/recentCount": (str, "4", {"0", "3", "4", "5", "6", "7", "8", "9", "10"}),

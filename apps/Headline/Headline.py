@@ -39,6 +39,9 @@ from PySide6.QtGui import QCursor, QGuiApplication  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuick import QQuickWindow  # noqa: E402
 
+import logging  # noqa: E402
+
+from core import cinnamon_panel  # noqa: E402
 from core.brand import getenv  # noqa: E402
 from core.clock_sources import active_file, idle_file, trace_file, write_active  # noqa: E402
 from core.color_schemes import load_scheme  # noqa: E402
@@ -57,6 +60,8 @@ def _rect(value) -> tuple:
     return (int(value["x"]), int(value["y"]), int(value["width"]), int(value["height"]))
 
 
+logger = logging.getLogger(__name__)
+
 class HeadlineBackend(QObject):
     changed = Signal()
     dockChanged = Signal()
@@ -74,6 +79,8 @@ class HeadlineBackend(QObject):
         # How the tools start Scope and the time screen (tests put a recorder here).
         self._start = lambda command: subprocess.Popen(command, cwd=str(REPO_ROOT),
                                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # The button in Cinnamon's panel follows the place (tests put a recorder here).
+        self._follow_place = cinnamon_panel.follow_place
         self._dock = (self._read_dock(), self.placeMode())
         self._look = self._read_look()
         self._widgets = widgets.shown(here=self._model.active_project())
@@ -141,7 +148,7 @@ class HeadlineBackend(QObject):
 
     @Slot(result=str)
     def placeMode(self) -> str:
-        """Where the Headline lives: "top" (the line) or "taskbar" (only the panel)."""
+        """Where the Headline lives: "top" (the line), "taskbar" (only the panel) or "both"."""
         return str(Settings().get("Headline/place"))
 
     @Slot(result=str)
@@ -227,9 +234,15 @@ class HeadlineBackend(QObject):
 
     @Slot(str, "QVariant", result=bool)
     def setSetting(self, key: str, value) -> bool:
-        """Set one of its own settings; it takes effect at once (the line, the dock, the look)."""
+        """Set one of its own settings; it takes effect at once (the line, the dock, the look,
+        and the button in Cinnamon's panel: in for the taskbar and both, out for the top edge)."""
         if key not in self.OWN_SETTINGS or not Settings().set(key, value):
             return False
+        if key == "Headline/place":
+            try:
+                self._follow_place(str(value))
+            except Exception:  # the setting stands; the panel may be put right by hand
+                logger.exception("headline.place: Cinnamon's panel not changed")
         self.checkDock()
         self.checkTheme()
         return True

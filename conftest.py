@@ -43,6 +43,8 @@ def no_real_desktop_changes(monkeypatch, tmp_path_factory):
     config home of their own.
     """
     monkeypatch.setenv(env_name("DESK_BACKEND"), "none")
+    # Nor Cinnamon's panel: the Headline's button stays where it is (core/cinnamon_panel.py).
+    monkeypatch.setenv(env_name("PANEL_BUTTON"), "none")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("config")))
     # Nor the user's cache (Scope's thumbnails): a cache of their own.
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path_factory.mktemp("cache")))

@@ -1096,3 +1096,32 @@ def test_how_many_projects_worked_on_last_is_set_in_its_settings(a_clock, starte
     panel = _open_panel(started, None)
     assert _all(started, "panelRecent", panel) == []
     assert Settings().get("Headline/recentCount") == "0"
+
+
+# --- where it lives: the top edge, the taskbar or both (2026-12-13) ------------------------------
+
+def test_switching_the_place_puts_the_button_into_cinnamons_panel_or_takes_it_out(started):
+    backend = started["engine"]._backend
+    asked = []
+    backend._follow_place = asked.append
+    assert backend.setSetting("Headline/place", "taskbar")
+    assert backend.setSetting("Headline/place", "both")
+    assert backend.setSetting("Headline/place", "top")
+    assert asked == ["taskbar", "both", "top"]
+    assert not backend.setSetting("Headline/place", "left")
+
+
+def test_with_both_the_line_stays_and_the_panel_comes_too(started):
+    backend = started["engine"]._backend
+    backend._follow_place = lambda place: None
+    assert backend.setSetting("Headline/place", "both")
+    _settle(started["app"])
+    assert _find(started, "headlineLine").isVisible()
+    assert _open_panel(started, None).isVisible()
+
+
+def test_the_numbers_are_nearly_square(started):
+    panel = _settings_window(started)
+    four = _all(started, "settingsRecent_4", panel)[0]
+    none = _all(started, "settingsRecent_0", panel)[0]
+    assert four.property("width") <= 32 and none.property("width") > four.property("width")

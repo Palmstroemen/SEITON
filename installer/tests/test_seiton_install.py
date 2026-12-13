@@ -590,6 +590,8 @@ def test_without_a_start_menu_it_goes_first():
 
 
 def test_installing_on_cinnamon_puts_the_button_into_the_panel(places, _no_real_desktop):
+    from core.settings import Settings
+    assert Settings().set("Headline/place", "taskbar")  # it is to live there
     _install_on_cinnamon(places)
     applets = _no_real_desktop["org.cinnamon enabled-applets"]
     assert "'panel1:left:1:seiton-headline@seiton:92'" in applets and "'panel1:left:2:separator@cinnamon.org:78'" in applets
@@ -598,8 +600,16 @@ def test_installing_on_cinnamon_puts_the_button_into_the_panel(places, _no_real_
     assert _no_real_desktop["org.cinnamon enabled-applets"].count("seiton-headline@seiton") == 1
 
 
+def test_at_the_top_edge_alone_no_button_goes_into_the_panel(places, _no_real_desktop):
+    _install_on_cinnamon(places)  # Headline/place: top, as it starts
+    assert "seiton-headline" not in _no_real_desktop["org.cinnamon enabled-applets"]
+
+
 def test_uninstall_takes_the_button_out_of_the_panel(places, _no_real_desktop):
+    from core.settings import Settings
+    assert Settings().set("Headline/place", "both")
     _install_on_cinnamon(places)
+    assert "seiton-headline" in _no_real_desktop["org.cinnamon enabled-applets"]
     inst.uninstall(places, run=Runner(), which={"cinnamon": "/usr/bin/cinnamon"}.get)
     applets = _no_real_desktop["org.cinnamon enabled-applets"]
     assert "seiton-headline" not in applets and "'panel1:left:1:separator@cinnamon.org:78'" in applets

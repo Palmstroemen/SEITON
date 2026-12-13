@@ -30,22 +30,22 @@
 <context>
     <name>Panel</name>
     <message>
-        <location filename="../Panel.qml" line="184"/>
+        <location filename="../Panel.qml" line="186"/>
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
     <message>
-        <location filename="../Panel.qml" line="305"/>
+        <location filename="../Panel.qml" line="307"/>
         <source>Recently worked on</source>
         <translation>Zuletzt bearbeitet</translation>
     </message>
     <message>
-        <location filename="../Panel.qml" line="328"/>
+        <location filename="../Panel.qml" line="330"/>
         <source>Folders</source>
         <translation>Ordner</translation>
     </message>
     <message>
-        <location filename="../Panel.qml" line="395"/>
+        <location filename="../Panel.qml" line="397"/>
         <source>Perspectives</source>
         <translation>Perspektiven</translation>
     </message>
@@ -53,77 +53,82 @@
 <context>
     <name>SettingsPage</name>
     <message>
-        <location filename="../SettingsPage.qml" line="78"/>
+        <location filename="../SettingsPage.qml" line="80"/>
         <source>Where</source>
         <translation>Wo</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="82"/>
+        <location filename="../SettingsPage.qml" line="85"/>
         <source>Top edge</source>
         <translation>Oberer Rand</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="82"/>
+        <location filename="../SettingsPage.qml" line="85"/>
         <source>From the taskbar</source>
         <translation>Aus der Taskleiste</translation>
     </message>
     <message>
         <location filename="../SettingsPage.qml" line="86"/>
+        <source>Both</source>
+        <translation>Beide</translation>
+    </message>
+    <message>
+        <location filename="../SettingsPage.qml" line="90"/>
         <source>At the top edge</source>
         <translation>Am oberen Rand</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="92"/>
+        <location filename="../SettingsPage.qml" line="96"/>
         <source>Always there</source>
         <translation>Immer da</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="92"/>
+        <location filename="../SettingsPage.qml" line="96"/>
         <source>Hides itself</source>
         <translation>Versteckt sich</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="99"/>
+        <location filename="../SettingsPage.qml" line="103"/>
         <source>Windows stop below the line.</source>
         <translation>Fenster halten unter der Zeile an.</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="100"/>
+        <location filename="../SettingsPage.qml" line="104"/>
         <source>The line comes when the pointer touches the top edge.</source>
         <translation>Die Zeile erscheint, wenn der Zeiger den oberen Rand berührt.</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="105"/>
+        <location filename="../SettingsPage.qml" line="109"/>
         <source>Recently worked on, in the panel</source>
         <translation>Zuletzt bearbeitet, im Panel</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="109"/>
+        <location filename="../SettingsPage.qml" line="114"/>
         <source>None</source>
         <translation>Keine</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="114"/>
+        <location filename="../SettingsPage.qml" line="119"/>
         <source>Look</source>
         <translation>Aussehen</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="118"/>
+        <location filename="../SettingsPage.qml" line="123"/>
         <source>Light</source>
         <translation>Hell</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="118"/>
+        <location filename="../SettingsPage.qml" line="123"/>
         <source>Dark</source>
         <translation>Dunkel</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="128"/>
+        <location filename="../SettingsPage.qml" line="133"/>
         <source>More settings in Scope</source>
         <translation>Weitere Einstellungen in Scope</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="139"/>
+        <location filename="../SettingsPage.qml" line="144"/>
         <source>Done</source>
         <translation>Fertig</translation>
     </message>

@@ -41,6 +41,7 @@ Item {
         property string prefix: ""   // objectName prefix: <prefix>_<value>
         property var options: []     // [{ value, label }]
         property string current: ""
+        property int buttonWidth: 0  // > 0: short labels in buttons nearly square (the numbers)
         signal chosen(string value)
         spacing: 3
         Repeater {
@@ -51,6 +52,7 @@ Item {
                 label: modelData.label
                 style: "text"
                 compactHeight: 28
+                width: choices.buttonWidth > 0 && modelData.label.length <= 2 ? choices.buttonWidth : implicitWidth
                 fillColor: on ? (page.theme.smallButtonActiveBg || "#2c3a55") : (page.theme.pill || "#2c3040")
                 strokeColor: on ? (page.theme.smallButtonActiveBorder || "#4a5675") : (page.theme.pillBorder || "#3a3f52")
                 textColor: page.theme.text || "#e6e6e6"
@@ -79,13 +81,15 @@ Item {
         Choices {
             // A line at the top edge, or a panel from the taskbar (as the start menu).
             prefix: "settingsPlace"
-            options: [{ value: "top", label: qsTr("Top edge") }, { value: "taskbar", label: qsTr("From the taskbar") }]
+            // Both: the line at the top and the button in the taskbar (2026-12-13).
+            options: [{ value: "top", label: qsTr("Top edge") }, { value: "taskbar", label: qsTr("From the taskbar") },
+                      { value: "both", label: qsTr("Both") }]
             current: page.place
             onChosen: function(value) { page.keep("Headline/place", value) }
         }
-        Heading { text: qsTr("At the top edge"); visible: page.place === "top" }
+        Heading { text: qsTr("At the top edge"); visible: page.place !== "taskbar" }
         Choices {
-            visible: page.place === "top"
+            visible: page.place !== "taskbar"
             // As a taskbar can: always there, keeping its room, or hiding itself until the
             // pointer touches the edge.
             prefix: "settingsDock"
@@ -94,7 +98,7 @@ Item {
             onChosen: function(value) { page.keep("Headline/dock", value) }
         }
         Text {
-            visible: page.place === "top"
+            visible: page.place !== "taskbar"
             width: parent.width
             text: page.dock === "keep" ? qsTr("Windows stop below the line.")
                                                  : qsTr("The line comes when the pointer touches the top edge.")
@@ -106,6 +110,7 @@ Item {
         Choices {
             // How many projects worked on last the panel offers above its folders (2026-12-13).
             prefix: "settingsRecent"
+            buttonWidth: 30
             options: [{ value: "0", label: qsTr("None") }].concat([3, 4, 5, 6, 7, 8, 9, 10].map(function(n) {
                 return { value: String(n), label: String(n) } }))
             current: page.recentCount

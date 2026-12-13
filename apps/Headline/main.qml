@@ -61,7 +61,7 @@ Window {
     height: shown ? lineHeight : edgeHeight
     // From the taskbar (Setup) there is no line, only the panel.
     property string placeMode: headline.placeMode()
-    visible: placeMode === "top"
+    visible: placeMode !== "taskbar"  // top, or both (2026-12-13)
     color: dockMode === "hide" ? "transparent" : (theme.bg || "#0f1014")
     title: "Headline"
 
