@@ -35,6 +35,12 @@ def role_may(role: Role, projects_root: Union[str, Path], acls: Acls) -> Callabl
     return may
 
 
+def role_departments(role: Role) -> set:
+    """The departments of the role's drive: the first folder of each of its paths. The drive lies
+    over the whole home (every root, 2026-12-13), which has no templates to name them."""
+    return {path.strip("/").split("/")[0] for path, _rights in role.rules if path.strip("/")}
+
+
 def drive_path(folder: Path, projects_root: Union[str, Path], project: Path, person: str) -> Path:
     """A project's time file through the drive at folder (the role's /0_Admin/Zeitaufwand):
     /Projekte/<the project's way>/<person>.md - where the clock writes and reads it."""
@@ -75,7 +81,8 @@ def mount(program: str, projects_root: str, mount_point: str, acls: Optional[Acl
     Path(mount_point).mkdir(parents=True, exist_ok=True)
     logger.info("role_drive.mount program=%s root=%s at=%s", program, projects_root, mount_point)
     mount_perspective_drive(projects_root=projects_root, mount_point=mount_point,
-                            may=role_may(role, projects_root, acls), foreground=True, fallback=False)
+                            may=role_may(role, projects_root, acls), foreground=True, fallback=False,
+                            departments=role_departments(role))
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

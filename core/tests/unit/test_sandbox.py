@@ -166,3 +166,28 @@ def test_the_drive_checks_each_project_by_its_own_acls(tmp_path, monkeypatch):
     assert may(firma / "0_Admin" / "Zeitaufwand" / "Anna.md", "write")
     assert may(kunde / "0_Admin" / "Zeitaufwand" / "Anna.md", "write")
     assert not may(verein / "0_Admin" / "Zeitaufwand" / "Anna.md", "write")  # not listed there
+
+
+def test_the_role_names_the_departments_of_its_drive():
+    """Its drive lies over the whole home, which has no templates of its own (2026-12-13)."""
+    assert rd.role_departments(CLOCK) == {"0_Admin"}
+
+
+def test_over_the_home_the_clock_reaches_every_root(tmp_path):
+    home = tmp_path
+    folder = sb.INSIDE / "0_Admin" / "Zeitaufwand"
+    write = rd.drive_writer(folder, home, language="de", add=lambda *a, **k: a)
+    assert write(home / "Dokumente", "Anna", "s")[0] == folder / "Projekte" / "Dokumente" / "Anna.md"
+    assert write(home / "Development" / "Tesserakt", "Anna", "s")[0] == \
+        folder / "Projekte" / "Development" / "Tesserakt" / "Anna.md"
+    with pytest.raises(ValueError):  # the home itself is no project
+        write(home, "Anna", "s")
+
+
+def test_over_the_home_the_role_still_fences(tmp_path):
+    home = tmp_path
+    tesserakt = _project(home / "Development" / "Tesserakt")
+    may = rd.role_may(CLOCK, home, lambda action, path: True)
+    assert may(tesserakt / "0_Admin" / "Zeitaufwand" / "Anna.md", "write")
+    assert not may(tesserakt / "src" / "main.py", "read")
+    assert not may(home / ".ssh" / "id_rsa", "read")  # in no project

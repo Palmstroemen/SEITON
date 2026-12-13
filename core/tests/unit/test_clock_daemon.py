@@ -270,11 +270,14 @@ def test_what_the_recent_list_shows_reaches_the_clock(tmp_path, monkeypatch):
 
 # --- started at login or from the time screen (step 2a, part 4) --------------------------------
 
-def test_without_a_root_it_takes_the_first_below_the_home(tmp_path):
+def test_without_a_root_it_takes_the_home_with_all_its_roots(tmp_path):
     from core.brand import META_DIR
     (tmp_path / "Dokumente" / META_DIR).mkdir(parents=True)
     (tmp_path / "Dokumente" / META_DIR / "Project.md").write_text("x")
-    assert launcher.default_root(tmp_path) == tmp_path / "Dokumente"
+    (tmp_path / "BigNumbers" / META_DIR).mkdir(parents=True)  # sorts first (2026-12-13)
+    (tmp_path / "BigNumbers" / META_DIR / "Project.md").write_text("x")
+    # the home itself: every root below it, not the first one only
+    assert launcher.default_root(tmp_path) == tmp_path
     assert launcher.default_root(tmp_path / "Dokumente") is None  # nothing below a root itself
 
 
@@ -409,3 +412,12 @@ def test_in_the_sandbox_the_trace_file_is_read_where_the_active_project_is(tmp_p
                                  mount=launcher.drive_place(str(tmp_path / "run")), place=place)
     program = command[command.index("--") + 1:]
     assert program[program.index("--trace-file") + 1] == str(sb.INSIDE / "run" / cs.trace_file().name)
+
+
+def test_over_the_home_a_project_of_any_root_counts(tmp_path):
+    clock = ck.Clock(writer=lambda *a: None, store=tmp_path / "c.json")
+    svc = daemon.ClockService(clock, active=tmp_path / "a.json", idle=lambda: timedelta(0),
+                              inhibited=lambda: False, projects_root=Path("/home/anna"))
+    assert svc._inside(Path("/home/anna/Development/Tesserakt")) == Path("/home/anna/Development/Tesserakt")
+    assert svc._inside(Path("/home/anna/BigNumbers")) == Path("/home/anna/BigNumbers")
+    assert svc._inside(Path("/media/stick/Projekt")) is None

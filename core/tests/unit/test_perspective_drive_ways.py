@@ -168,3 +168,59 @@ def test_a_parent_without_the_department_still_shows_the_way(world):
     way = "/5_Recht/Projekte/Firma/7_Arbeit/Kunde Huber/7_Arbeit/Küche"
     assert drive.listdir(way) == ["Vertrag.pdf"]
     assert drive.target_for_create(way + "/x.pdf") == world["kitchen"] / "5_Recht" / "x.pdf"
+
+
+# --- a drive over the whole home: the projects of every root (the clock, 2026-12-13) -----------
+
+@pytest.fixture
+def home(tmp_path):
+    home = tmp_path / "home"
+    _project(home / "Dokumente")
+    _project(home / "Dokumente" / "SEITON")
+    _project(home / "Dokumente" / "Bücher" / "FarmersFable")
+    _project(home / "Development" / "Tesserakt")
+    (home / "Development" / "aaa" / "tief" / "tiefer").mkdir(parents=True)
+    _project(home / "BigNumbers")
+    return home
+
+
+def _home_drive(home):
+    return PerspectiveDrive(home, fallback=False, departments={"0_Admin"})
+
+
+def test_a_drive_over_the_home_shows_the_departments_it_is_given(home):
+    """The home is no project and has no templates: the role names the departments."""
+    drive = _home_drive(home)
+    assert drive.listdir("/") == ["0_Admin"]
+    assert drive.node("/1_Info") is None
+
+
+def test_a_drive_over_the_home_reaches_the_roots_themselves(home):
+    """A root that is a project itself (~/Dokumente, ~/Development/Tesserakt) has a way now."""
+    drive = _home_drive(home)
+    for way, project in [("Dokumente", ("Dokumente",)), ("BigNumbers", ("BigNumbers",)),
+                         ("Development/Tesserakt", ("Development", "Tesserakt")),
+                         ("Dokumente/SEITON", ("Dokumente", "SEITON")),
+                         ("Dokumente/Bücher/FarmersFable", ("Dokumente", "Bücher", "FarmersFable"))]:
+        node = drive.node(f"{TIME}/{way}")
+        assert node.missing and node.project == project, way
+    target = drive.target_for_create(f"{TIME}/Development/Tesserakt/Anna.md")
+    assert target == home / "Development" / "Tesserakt" / "0_Admin" / "Zeitaufwand" / "Anna.md"
+
+
+def test_a_way_to_a_project_does_not_search_the_folders_on_it(home, monkeypatch):
+    """Over the home a plain folder on the way (~/Development) may be huge: the way itself says
+    that it leads to a project, nothing is searched."""
+    from core import perspective_drive as pd
+
+    monkeypatch.setattr(pd, "holds_project", lambda folder: pytest.fail(f"searched {folder}"))
+    drive = _home_drive(home)
+    assert drive.node(f"{TIME}/Development/Tesserakt").project == ("Development", "Tesserakt")
+    assert drive.node(f"{TIME}/Dokumente/Bücher/FarmersFable").project == ("Dokumente", "Bücher", "FarmersFable")
+
+
+def test_a_way_that_leads_nowhere_is_still_nothing(home):
+    drive = _home_drive(home)
+    assert drive.node(f"{TIME}/Development/aaa/tief") is None
+    assert drive.node(f"{TIME}/Dokumente/Bücher/nichts") is None
+    assert drive.listdir(f"{TIME}/Development") == ["Tesserakt"]  # the shelf still searches

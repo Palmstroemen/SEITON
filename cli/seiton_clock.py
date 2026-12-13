@@ -188,11 +188,12 @@ def run(projects_root: Path, *, sandbox: bool = True) -> int:
 
 
 def default_root(home: Optional[Path] = None) -> Optional[Path]:
-    """Started without a root (at login, from the time screen): the first root below the home
-    folder, as the Headline does (Designdocument Perspective Resolver MVP.md, A11)."""
+    """Started without a root (at login, from the time screen): the home folder itself, so the
+    projects of every root below it count (~/Dokumente, ~/Development/..., 2026-12-13); None when
+    there is no project below it (Designdocument Perspective Resolver MVP.md, A11)."""
     from core.scope_api import roots_below  # late: heavy
-    below = roots_below(Path(home) if home is not None else Path.home())
-    return below[0] if below else None
+    home = Path(home) if home is not None else Path.home()
+    return home if roots_below(home) else None
 
 
 def hold_lock(folder: Path):
@@ -213,7 +214,7 @@ def hold_lock(folder: Path):
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Start the clock of the time tracking with its role.")
     parser.add_argument("--projects-root", type=Path, default=None,
-                        help="the folder holding the projects; else the first root below the home folder")
+                        help="the folder holding the projects; else the home folder with every root below it")
     parser.add_argument("--no-sandbox", action="store_true", help="run without bubblewrap and role drive")
     args = parser.parse_args(argv)
     lock = hold_lock(cw.folder())

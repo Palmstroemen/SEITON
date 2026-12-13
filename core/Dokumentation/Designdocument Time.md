@@ -253,9 +253,10 @@ Built (2026-12-13):
   next) go to its project. Adding the past (4.9) counts the minutes before a prompt; both are
   estimates of the same thing and meet where the person works steadily in one project.
 - **A prompt in no project**: no trace, the active project counts (until the buffer, 4.7).
-- **A project outside the clock's root** (it cannot write there, e.g. `~/Development` while
-  the root is `~/Dokumente`): those minutes are not counted live; `seiton time backfill`
-  adds them later from the transcripts, because no clock row covers them.
+- **A project outside the clock's root** (it cannot write there): those minutes are not counted
+  live; `seiton time backfill` adds them later from the transcripts, because no clock row
+  covers them. Since the clock serves the whole home (7.2, point 5), this is only a project
+  outside the home, e.g. on a disk under `/media`.
 
 ### 4.7 The buffer
 
@@ -431,11 +432,24 @@ Built 16 November 2026 (step 4). The clock does not write the projects directly:
    - `widget`: the widget's folder (`$XDG_RUNTIME_DIR/seiton-clock`: `view.json`, the commands
      the Headline drops), read and write;
    - and the session bus.
-5. **One root.** The clock serves the projects root it was started with (`--projects-root`,
-   else the first root below the home). An active project in another root (A11: `~/Dokumente`
-   and `~/Projekte`) counts as no project: the clock does not show time it could not write.
-   Serving several roots - a drive per root, or one drive over all - is a step of its own
-   (review 2026-11-18, Z5).
+5. **Every root: one drive over the home** (2026-12-13, review 2026-11-18, Z5). Started
+   without `--projects-root` the clock serves the home folder itself, so the projects of every
+   root below it count: `~/Dokumente`, `~/BigNumbers`, `~/Development/Tesserakt`, and the roots
+   themselves, which a drive over a root could not reach (its ways start below it). Before,
+   it took the first root below the home - and when `~/BigNumbers` became a project, that
+   was suddenly it, and the time in `~/Dokumente` was not counted.
+   - **Not a drive per root**: nine drives would be nine FUSE processes and nine binds; the
+     one drive over the home needs neither more code in the sandbox nor in the clock.
+   - **The departments come from the role**, not from templates: the home has none. The drive
+     shows only the role's first folders (`0_Admin`), a missing department folder empty.
+   - **The fence stays**: the role allows only `0_Admin/Zeitaufwand/{Self}.md` inside a
+     project, the person's ACLs are asked after it; a path in no project (`~/.ssh`) is never
+     reached.
+   - **No search on the way**: a plain folder on a way (`~/Development`) is not searched for
+     projects when the way itself goes on to one - over the home such a search may take
+     minutes. Only listing a shelf still searches.
+   An active project outside the home counts as no project: the clock does not show time it
+   could not write.
 6. **Written in place.** Through the drive the person may write their own file
    (`/0_Admin/Zeitaufwand/{Self}.md`), nothing beside it, so the clock writes the file itself
    anew instead of a helper file swapped in (review 2026-11-18, Z6).

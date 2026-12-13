@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, Iterable, List, Optional, Tuple, Union
 
 from core.perspective_session import bear_folder, children, departments, holds_project, is_project, template_dirs
 from core.brand import META_DIR
@@ -45,8 +45,12 @@ class DriveNode:
 
 class PerspectiveDrive:
     def __init__(self, projects_root: Union[str, Path],
-                 may: Optional[Callable[[Path, str], bool]] = None, fallback: bool = True) -> None:
+                 may: Optional[Callable[[Path, str], bool]] = None, fallback: bool = True,
+                 departments: Optional[Iterable[str]] = None) -> None:
         self.projects_root = Path(projects_root).expanduser().resolve()
+        # The departments shown, else those of the root's templates. A drive over the whole home
+        # (the clock's, 2026-12-13) has no templates there: its role names them.
+        self._departments = frozenset(departments) if departments is not None else None
         # may(real_path, action) with action "read" or "write": the caller's ACL check.
         self._may = may or (lambda path, action: True)
         # Without fallback (the drive of a program with a role) a missing department folder is
@@ -63,7 +67,7 @@ class PerspectiveDrive:
             return None
         if not parts:
             return DriveNode(is_dir=True, real=None)
-        if parts[0] not in departments(self.projects_root):
+        if parts[0] not in self.departments():
             return None
         if PROJECTS not in parts:
             return DriveNode(is_dir=True, real=None, lens=parts)
@@ -75,7 +79,7 @@ class PerspectiveDrive:
             folder = self.projects_root.joinpath(*place)
             if is_project(folder):
                 return self._in_project(lens, place, way[index + 1:])
-            if not holds_project(folder):
+            if not _leads_to_project(folder, way[index + 1:]):
                 return None
         return DriveNode(is_dir=True, real=None, lens=lens)  # the shelf (or the way along it)
 
@@ -92,7 +96,7 @@ class PerspectiveDrive:
             return names
         parts = _parts(path) or ()
         if not parts:
-            return sorted(departments(self.projects_root), key=str.lower)
+            return sorted(self.departments(), key=str.lower)
         if PROJECTS not in parts:
             sub = {p.name for t in template_dirs(self.projects_root)
                    for p in children(t.joinpath(*parts)) if p.is_dir()}
@@ -100,6 +104,11 @@ class PerspectiveDrive:
         way = parts[parts.index(PROJECTS) + 1:]
         folder = self.projects_root.joinpath(*way)
         return [p.name for p in children(folder) if p.is_dir() and (is_project(p) or holds_project(p))]
+
+    def departments(self) -> frozenset:
+        if self._departments is not None:
+            return self._departments
+        return frozenset(departments(self.projects_root))
 
     # --- writing ---------------------------------------------------------------------
 
@@ -149,7 +158,7 @@ class PerspectiveDrive:
                         break
                     if is_project(candidate):
                         return self._in_project(lens, place + rest[:depth], rest[depth:])
-                    if not (candidate.is_dir() and holds_project(candidate)):
+                    if not (candidate.is_dir() and _leads_to_project(candidate, rest[depth:])):
                         break
                 else:
                     return DriveNode(is_dir=True, real=None, lens=lens)  # a way, all along
@@ -178,6 +187,19 @@ class PerspectiveDrive:
 
     def _department_folder(self, node: DriveNode) -> Path:
         return self.projects_root.joinpath(*node.project, *node.lens)
+
+
+def _leads_to_project(folder: Path, further: Parts) -> bool:
+    """Whether a plain folder on a way leads to a project: when the way goes on to one, the way
+    says so, else it is searched. Over the home (~/Development) the search may be long."""
+    candidate = folder
+    for name in further:
+        if name.startswith("."):
+            break
+        candidate = candidate / name
+        if is_project(candidate):
+            return True
+    return holds_project(folder)
 
 
 def _ways(project_dir: Path) -> List[str]:

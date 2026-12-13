@@ -212,10 +212,12 @@ def mount_perspective_drive(
     may: Optional[Callable[[Path, str], bool]] = None,
     foreground: bool = True,
     fallback: bool = True,
+    departments=None,
 ):
     """Mount the turned tree of projects_root at mount_point (blocks while foreground)."""
     if FUSE is None:
         raise RuntimeError("fusepy is not installed")
     logger.info("perspective_fuse.mount projects_root=%s mount_point=%s", projects_root, mount_point)
-    fs = PerspectiveDriveFuse(PerspectiveDrive(projects_root, may=may, fallback=fallback))
+    fs = PerspectiveDriveFuse(PerspectiveDrive(projects_root, may=may, fallback=fallback,
+                                                departments=departments))
     return FUSE(fs, str(mount_point), foreground=foreground, allow_other=False, nothreads=False)
