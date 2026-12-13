@@ -56,7 +56,29 @@ def clock_arguments(settings: Settings) -> List[str]:
         args.append("--no-resume")
     if not settings.get("Time/deadMan"):
         args.append("--no-dead-man")
+    args += ["--hold", str(float(settings.get("Time/activeHoldMinutes")))]
     return args
+
+
+def buffer_arguments(projects_root: Path, home: Optional[Path] = None) -> List[str]:
+    """The buffer (4.7): Puffer and Freizeit made projects here, outside the sandbox (the clock
+    may only write time files); none when they cannot be made or lie outside the clock's root."""
+    from core import time_buffer as tb  # late: heavy
+
+    found = tb.places(Path(home) if home is not None else Path.home())
+    if found is None:
+        return []
+    buffer, leisure = found
+    root = Path(projects_root)
+    if root not in buffer.parents:
+        return []
+    try:
+        if not (tb.ensure(buffer) and tb.ensure(leisure)):
+            return []
+    except OSError as error:
+        print(f"{PROGRAM}: no buffer ({error})", file=sys.stderr)
+        return []
+    return ["--buffer", str(buffer)]
 
 
 def lock_arguments() -> List[str]:
@@ -110,7 +132,7 @@ def sandboxed(projects_root: Path, *, python: str, settings: Settings, mount: Pa
                "--active", str(sb.INSIDE / "run" / active.name), "--widget", str(sb.INSIDE / "widget"),
                "--idle-file", str(sb.INSIDE / "run" / idle_file().name),
                "--trace-file", str(sb.INSIDE / "run" / trace_file().name),
-               *clock_arguments(settings), *lock_arguments()]
+               *clock_arguments(settings), *lock_arguments(), *buffer_arguments(projects_root)]
     return sb.command(program, place=place, binds=binds, env={"PYTHONPATH": str(REPO), **session_environment()},
                       info_fd=info_fd)
 
@@ -162,7 +184,7 @@ def run(projects_root: Path, *, sandbox: bool = True) -> int:
     if not sandbox:
         return subprocess.call([python, str(REPO / "daemon" / "clock_daemon.py"),
                                 "--projects-root", str(projects_root), *clock_arguments(settings),
-                                *lock_arguments()])
+                                *lock_arguments(), *buffer_arguments(projects_root)])
     if shutil.which("bwrap") is None:
         print("bwrap is missing: install bubblewrap, or start with --no-sandbox", file=sys.stderr)
         return 1

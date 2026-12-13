@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from core import clock_widget as cw
+from core import time_buffer as tb
 from core import time_log as tl
 from core.clock import default_store, rounding_from_settings
 from core.clock_sources import active_file, read_active
@@ -98,7 +99,8 @@ def system_face(home: Optional[Path] = None, login: Optional[str] = None,
 class TimeModel:
     def __init__(self, *, active: Optional[Path] = None, widget: Optional[Path] = None,
                  today: Callable[[], date] = date.today, language: str = "de",
-                 ledger: Optional[Path] = None, face: Optional[Callable[[], Optional[Path]]] = None) -> None:
+                 ledger: Optional[Path] = None, face: Optional[Callable[[], Optional[Path]]] = None,
+                 home: Optional[Path] = None) -> None:
         self._active = Path(active) if active is not None else active_file()
         # The clock's ledger: the projects worked on last, to choose from (Z7).
         self._ledger = Path(ledger) if ledger is not None else default_store().with_name("ledger.json")
@@ -106,6 +108,7 @@ class TimeModel:
         self._today = today
         self._language = language
         self._face = face if face is not None else system_face
+        self._home = Path(home) if home is not None else Path.home()  # where the buffer is found (4.7)
 
     def today(self) -> date:
         return self._today()
@@ -259,3 +262,49 @@ class TimeModel:
             "unreadable": sum(len(tl.read(path).problems) for path in tl.time_files(folder)
                               if allowed_at(path, "read")),
         }
+
+    # --- the buffer (Designdocument Time.md, 4.7) ------------------------------------------------
+
+    def _buffer(self):
+        """(Puffer, Freizeit) when the buffer is there, else None."""
+        found = tb.places(self._home)
+        if found is None or not is_project(found[0]):
+            return None
+        return found
+
+    def buffer(self) -> List[Dict[str, Any]]:
+        """What waits in the buffer, oldest first: asked afterwards and gathered, not at the moment."""
+        found = self._buffer()
+        if found is None:
+            return []
+        buffer = found[0]
+        path = tl.time_file(buffer, self._person(buffer))
+        if not allowed_at(path, "read"):
+            return []
+        return [dict(row_of(stretch), wasActive=tb.was_active(stretch))
+                for stretch in tb.waiting(buffer, self._person(buffer))]
+
+    def buffer_choices(self) -> List[Dict[str, str]]:
+        """Where buffered time may go: Freizeit first, then the projects to choose from."""
+        found = self._buffer()
+        if found is None:
+            return []
+        buffer, leisure = found
+        choices = [{"name": leisure.name, "path": str(leisure)}] if is_project(leisure) else []
+        return choices + [c for c in self.projects() if Path(c["path"]) not in (buffer, leisure)]
+
+    def move_from_buffer(self, row: Dict[str, Any], target: str) -> bool:
+        found = self._buffer()
+        stretch = stretch_of(row)
+        if found is None or stretch is None or not target:
+            return False
+        buffer = found[0]
+        person = self._person(buffer)
+        destination = Path(target)
+        if not is_project(destination):
+            return False
+        to_person = self._person(destination)
+        if not (allowed_at(tl.time_file(buffer, person), "write")
+                and allowed_at(tl.time_file(destination, to_person), "write")):
+            return False
+        return tb.move(buffer, person, stretch, destination, language=self._language, to_person=to_person)

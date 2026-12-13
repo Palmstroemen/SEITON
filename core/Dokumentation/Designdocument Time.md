@@ -220,7 +220,7 @@ Who decides, the first that answers:
      prompts count (`origin.kind` human), not tool results, not messages between sessions,
      not side sessions. The clock reads only time and folder, never the text.
    - Later perhaps: an editor's recent files, the terminal's folder, git commits.
-3. **The Headline's active project**, when no trace is fresh.
+3. **The Headline's active project**, when no trace is fresh - while it holds (4.7).
 4. **The buffer** (4.7), when even that is unsure.
 
 **From folder to project**: the nearest folder above with `.seiton/Project.md`. A folder that is
@@ -270,6 +270,35 @@ on first use). Typical: a browser with a video after work in a project, reading 
   day went, and it is never on an invoice.
 - Moving a stretch from the buffer turns its rows `korrigiert`.
 - The dead man's button (4.3) stays for videos; its "No" ends the stretch as before.
+
+**When the active project is unsure** (decided 2026-12-13). The Headline always has an active
+project, so "no project" alone would leave the buffer empty, and a video after work would go on
+counting there. So the active project **holds only a while after the last sign of work in it**:
+15 minutes to begin with (`Time/activeHoldMinutes`, 0: it holds forever). Signs are:
+
+- choosing it in the Headline (a switch of the active project);
+- a trace in it (4.6), as long as it is fresh, and the moment it goes stale;
+- Start by hand: a stretch counted by hand never goes to the buffer (rule 1).
+
+A trace in another project is no sign for the active one: after an hour in Claude in SEITON
+with Gesundheit active, the minutes after the trace go to the buffer, not to Gesundheit. Coming
+back from a pause longer than the hold, the time goes to the buffer until a sign. The cost:
+long work without a trace (LibreOffice, Scope) lands in the buffer too and is moved afterwards.
+
+Built (2026-12-13):
+
+- **Clock** (`core/clock.py`): `ClockSettings.hold` and `.buffer`; the last sign is kept, and
+  each step the running stretch follows where the minutes go (`_follow`). It goes into the
+  buffer at the end of the hold, not at the step that sees it; from a trace it goes when the
+  trace goes stale. A buffered row has the note `aktiv: <project>`, offered first when moving.
+- **Launcher** (`cli/seiton_clock.py`): makes `Puffer` and `Freizeit` projects outside the
+  sandbox, in `~/Dokumente` when it is a root, else in the first root (`core/time_buffer.py`),
+  and gives the clock `--buffer` and `--hold`.
+- **Time screen**: a tab *Buffer (n)* lists what waits, oldest first; each row with a choice
+  (the project that was active first, then Freizeit and the projects worked on last) and
+  *Move*: written into the project as `korrigiert`, note `aus dem Puffer`, then taken out of
+  the buffer. The hold is set on the settings tab.
+- Not yet: the red dial (4.8) and the widget saying so; moving several rows at once.
 
 ### 4.8 How sure the clock is
 

@@ -41,6 +41,8 @@ Writer = Callable[[Path, str, tl.Stretch], Any]
 SAVE_EVERY = timedelta(minutes=1)
 INPUT_WOBBLE = timedelta(seconds=1)
 TRACE_NOTE = "Claude-Spur"  # the note of a row booked by a trace, not by the active project
+# The note of a row in the buffer (4.7): the project that was active, offered first when moving.
+BUFFER_NOTE = "aktiv: {project}"
 Trace = Optional[Tuple[Optional[Path], str]]  # (project, person); project None: one it cannot write
 
 
@@ -51,12 +53,18 @@ class ClockSettings:
     dead_man: bool = True
     answer: timedelta = timedelta(minutes=2)  # how long the question waits for "Yes"
     shortest: timedelta = timedelta(minutes=1)  # a shorter stretch is a glance, not time
+    # How long the active project holds after the last sign of work in it (choosing it, a trace
+    # in it, 4.7); after that the minutes go to the buffer. None: it holds forever.
+    hold: Optional[timedelta] = None
+    buffer: Optional[Path] = None  # the buffer project (4.7); None: no buffer
 
     @classmethod
     def from_settings(cls, settings) -> "ClockSettings":
+        hold = float(settings.get("Time/activeHoldMinutes"))
         return cls(pause=timedelta(minutes=float(settings.get("Time/pauseMinutes"))),
                    auto_resume=bool(settings.get("Time/autoResume")),
-                   dead_man=bool(settings.get("Time/deadMan")))
+                   dead_man=bool(settings.get("Time/deadMan")),
+                   hold=timedelta(minutes=hold) if hold > 0 else None)
 
 
 def rounding_from_settings(settings) -> tl.Rounding:
@@ -122,6 +130,7 @@ class Clock:
         self._last_tick: Optional[datetime] = None  # a long gap since: the computer slept
         self._told_later: set = set()  # stretches already reported as waiting
         self._trace: Trace = None  # a fresh trace (4.6), None without
+        self._sign: Optional[datetime] = None  # the last sign of work in the active project (4.7)
 
     # --- what one does ---------------------------------------------------------------------
 
@@ -131,6 +140,7 @@ class Clock:
             self._close(now)
         self.project = Path(project) if project is not None else None
         self.person = person
+        self._sign = now  # choosing a project is a sign of work in it
         if self.project is None:
             if self.state != "stopped":
                 self.state = "stands"
@@ -143,16 +153,35 @@ class Clock:
         A running stretch closes and goes on in the other project; no input, no state change."""
         if trace == self._trace:
             return
+        if self._in_active(self._trace):
+            self._sign = now  # it ends just now: the work in the active project went on until now
         self._trace = (Path(trace[0]) if trace[0] is not None else None, trace[1]) if trace else None
+        if self._in_active(self._trace):
+            self._sign = now
+        self._follow(now)
+
+    def _in_active(self, trace: Trace) -> bool:
+        return trace is not None and self.project is not None and trace[0] == self.project
+
+    def _follow(self, now: datetime) -> None:
+        """The running stretch goes on where the minutes go now (a trace, the active project, the
+        buffer): it closes and goes on there; no input, no state change. Into the buffer it
+        switches when the active project stopped holding, not at the step that sees it."""
         running = self._running
         if running is None or self.state not in ("runs", "asks"):
             return
-        project, person, note = self._target()
+        project, person, note = self._target(now, running.kind)
         if (project, person, note) == (running.project, running.person, running.note):
             return
+        at = now
+        if (project is not None and project == self.settings.buffer and self._sign is not None
+                and running.project == self.project and running.note == ""):
+            # From the active project: it stopped holding at the end of the hold, not now. From
+            # a trace the minutes were sure until it went stale just now.
+            at = min(now, max(running.begin, self._sign + self.settings.hold))
         asked = self._asked
-        self._close(now)
-        self._running = _Running(begin=now, activity=running.activity, kind=running.kind,
+        self._close(at)
+        self._running = _Running(begin=at, activity=running.activity, kind=running.kind,
                                  project=project, person=person, note=note)
         self._asked = asked
         self._save(force=True)
@@ -160,6 +189,7 @@ class Clock:
     def start(self, now: datetime) -> None:
         if self.project is None or self.state in ("runs", "asks"):
             return
+        self._sign = now
         self._begin(now, "manual")
         self._save(force=True)
 
@@ -191,6 +221,9 @@ class Clock:
         state_before = self.state
         last_input = now - idle
         self.wake(now)
+        if self._in_active(self._trace):
+            self._sign = now  # a fresh trace in the active project: work goes on there
+        self._follow(now)
         if self.state in ("runs", "asks") and self._running is not None:
             running = self._running
             if last_input > running.activity:
@@ -265,13 +298,23 @@ class Clock:
             asked = self._asked if self.state == "asks" else None
             self._pause(asked or self._running.activity)
 
-    def _target(self) -> Tuple[Optional[Path], str, str]:
+    def _target(self, now: datetime, kind: str) -> Tuple[Optional[Path], str, str]:
+        """Where a minute goes (4.6, 4.7): a fresh trace; the active project while it holds, or
+        always when counted by hand; else the buffer."""
         if self._trace is not None:
             return self._trace[0], self._trace[1], TRACE_NOTE
+        if kind != "manual" and self._unsure(now):
+            return self.settings.buffer, self.person, BUFFER_NOTE.format(project=self.project.name)
         return self.project, self.person, ""
 
+    def _unsure(self, now: datetime) -> bool:
+        """The active project stopped holding: no sign of work in it for longer than the hold."""
+        hold, buffer = self.settings.hold, self.settings.buffer
+        return (hold is not None and buffer is not None and self.project is not None
+                and self.project != buffer and self._sign is not None and now - self._sign > hold)
+
     def _begin(self, now: datetime, kind: str) -> None:
-        project, person, note = self._target()
+        project, person, note = self._target(now, kind)
         self._running = _Running(begin=now, activity=now, kind=kind, project=project, person=person, note=note)
         self._asked = None
         self.state = "runs"

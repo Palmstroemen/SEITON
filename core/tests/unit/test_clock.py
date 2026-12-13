@@ -264,13 +264,15 @@ def test_the_settings_come_from_setup(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     from core.settings import Settings
     settings = Settings()
-    assert ck.ClockSettings.from_settings(settings) == ck.ClockSettings()
+    assert ck.ClockSettings.from_settings(settings) == ck.ClockSettings(hold=minutes(15))  # 4.7
     settings.set("Time/pauseMinutes", 10)
     settings.set("Time/deadMan", False)
     settings.set("Time/roundStep", "15")
     assert ck.ClockSettings.from_settings(settings).pause == minutes(10)
     assert ck.ClockSettings.from_settings(settings).dead_man is False
     assert ck.rounding_from_settings(settings) == tl.Rounding(step=15)
+    settings.set("Time/activeHoldMinutes", 0)
+    assert ck.ClockSettings.from_settings(settings).hold is None  # 0: it holds forever
 
 
 def test_the_writer_writes_the_persons_file(tmp_path):
@@ -501,3 +503,94 @@ def test_a_running_trace_stretch_survives_a_crash(writer, tmp_path):
     second.recover(at(30))
     assert [(p, s.duration, s.note) for p, _person, s in writer.written][-1] == (
         CLAUDE, timedelta(minutes=2), ck.TRACE_NOTE)
+
+
+# --- the buffer: the active project holds only a while after a sign of work (4.7) -------------
+
+BUFFER = Path("/p/Puffer")
+
+
+@pytest.fixture
+def held(writer, tmp_path):
+    return ck.Clock(writer=writer, store=tmp_path / "clock.json",
+                    settings=ck.ClockSettings(hold=minutes(15), buffer=BUFFER))
+
+
+def _rows(writer):
+    return [(p, s.start, s.duration, s.kind, s.note) for p, _person, s in writer.written]
+
+
+def _ticks(clock, start, end):
+    for m in range(start, end + 1):
+        clock.tick(at(m), idle(0))
+
+
+def test_without_a_sign_of_work_the_minutes_go_to_the_buffer(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))  # choosing it is a sign
+    _ticks(held, 1, 25)
+    held.stop(at(25))
+    assert _rows(writer) == [
+        (KITCHEN, time(9, 0), minutes(15), "auto", ""),
+        (BUFFER, time(9, 15), minutes(10), "auto", ck.BUFFER_NOTE.format(project="Küche"))]
+    assert held.project == KITCHEN  # the Headline stays as it is
+
+
+def test_a_trace_in_the_active_project_is_a_sign(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.attribute((KITCHEN, "anna"), at(10))
+    _ticks(held, 11, 20)
+    held.attribute(None, at(20))
+    _ticks(held, 21, 40)
+    held.stop(at(40))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), minutes(10)), (KITCHEN, time(9, 10), minutes(10)),
+        (KITCHEN, time(9, 20), minutes(15)), (BUFFER, time(9, 35), minutes(5))]
+
+
+def test_a_trace_elsewhere_is_no_sign_for_the_active_project(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.attribute((CLAUDE, "anna"), at(5))
+    _ticks(held, 6, 30)
+    held.attribute(None, at(30))
+    _ticks(held, 31, 33)
+    held.stop(at(33))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), minutes(5)), (CLAUDE, time(9, 5), minutes(25)), (BUFFER, time(9, 30), minutes(3))]
+
+
+def test_choosing_a_project_ends_the_buffer(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    _ticks(held, 1, 20)
+    held.set_project(HUBER, "anna", at(20))
+    _ticks(held, 21, 30)
+    held.stop(at(30))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), minutes(15)), (BUFFER, time(9, 15), minutes(5)), (HUBER, time(9, 20), minutes(10))]
+
+
+def test_started_by_hand_it_is_never_buffered(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.stop(at(0.5))
+    held.start(at(1))
+    _ticks(held, 2, 40)
+    held.stop(at(40))
+    assert [(p, s.kind, s.duration) for p, _person, s in writer.written] == [(KITCHEN, "manual", minutes(39))]
+
+
+def test_after_a_long_pause_the_time_goes_to_the_buffer_until_a_sign(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    _ticks(held, 1, 5)
+    held.tick(at(12), idle(7))  # paused at 9:05
+    assert held.state == "paused"
+    held.tick(at(60), idle(0))  # back after lunch: no sign of what for
+    _ticks(held, 61, 70)
+    held.stop(at(70))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), minutes(5)), (BUFFER, time(10, 0), minutes(10))]
+
+
+def test_without_a_hold_the_active_project_holds_forever(clock, writer):
+    clock.set_project(KITCHEN, "anna", at(0))
+    _ticks(clock, 1, 60)
+    clock.stop(at(60))
+    assert [(p, s.duration) for p, _person, s in writer.written] == [(KITCHEN, minutes(60))]

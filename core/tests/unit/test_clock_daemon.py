@@ -421,3 +421,29 @@ def test_over_the_home_a_project_of_any_root_counts(tmp_path):
     assert svc._inside(Path("/home/anna/Development/Tesserakt")) == Path("/home/anna/Development/Tesserakt")
     assert svc._inside(Path("/home/anna/BigNumbers")) == Path("/home/anna/BigNumbers")
     assert svc._inside(Path("/media/stick/Projekt")) is None
+
+
+# --- the buffer (4.7) -------------------------------------------------------------------------
+
+def test_the_hold_reaches_the_clock(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    from core.settings import Settings
+    args = launcher.clock_arguments(Settings())
+    assert args[args.index("--hold") + 1] == "15.0"
+
+
+def test_the_launcher_makes_the_buffer_and_tells_the_clock(tmp_path):
+    from core.brand import META_DIR
+    from core.perspective_session import is_project
+    (tmp_path / "Dokumente" / META_DIR).mkdir(parents=True)
+    (tmp_path / "Dokumente" / META_DIR / "Project.md").write_text("x")
+    assert launcher.buffer_arguments(tmp_path, home=tmp_path) == ["--buffer", str(tmp_path / "Dokumente" / "Puffer")]
+    assert is_project(tmp_path / "Dokumente" / "Puffer") and is_project(tmp_path / "Dokumente" / "Freizeit")
+    assert launcher.buffer_arguments(tmp_path / "anderswo", home=tmp_path) == []  # outside the clock's root
+
+
+def test_the_clock_takes_buffer_and_hold():
+    settings = daemon.clock_settings(daemon.make_parser().parse_args(["--buffer", "/p/Puffer", "--hold", "15"]))
+    assert settings.buffer == Path("/p/Puffer") and settings.hold == timedelta(minutes=15)
+    assert daemon.clock_settings(daemon.make_parser().parse_args(["--hold", "15"])).hold is None  # no buffer
+    assert daemon.clock_settings(daemon.make_parser().parse_args(["--buffer", "/p/P", "--hold", "0"])).hold is None

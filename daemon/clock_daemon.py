@@ -142,7 +142,15 @@ def idle_time(lock_after_minutes: float, told: Path) -> IdleTime:
     return IdleTime(lock_after=timedelta(minutes=lock_after_minutes), headline=HeadlineIdle(told))
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def clock_settings(args: argparse.Namespace) -> ClockSettings:
+    hold = args.hold if args.hold is not None else 0.0
+    return ClockSettings(pause=timedelta(minutes=args.pause), auto_resume=not args.no_resume,
+                         dead_man=not args.no_dead_man,
+                         hold=timedelta(minutes=hold) if hold > 0 and args.buffer is not None else None,
+                         buffer=args.buffer)
+
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="The clock of the time tracking.")
     parser.add_argument("--drive", type=Path, help="the role's /0_Admin/Zeitaufwand (in the sandbox)")
     parser.add_argument("--projects-root", type=Path, help="the projects root the drive shows")
@@ -161,6 +169,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="where the Headline tells in which project the person wrote last")
     parser.add_argument("--lock-after", type=float, default=KDE_LOCK_AFTER.total_seconds() / 60,
                         help="KDE: minutes from the last input to the screen lock (0: locked by hand)")
+    parser.add_argument("--buffer", type=Path, default=None,
+                        help="the buffer project (4.7): where the minutes go when the active project stops holding")
+    parser.add_argument("--hold", type=float, default=None,
+                        help="minutes the active project holds after the last sign of work in it (0: forever)")
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = make_parser()
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -171,8 +188,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     else:
         writer = file_writer(language=args.language)
         spent = cw.spent_from(cw.tl.time_file)
-    settings = ClockSettings(pause=timedelta(minutes=args.pause), auto_resume=not args.no_resume,
-                             dead_man=not args.no_dead_man)
+    settings = clock_settings(args)
     store = args.store or default_store()
     ledger = cw.Ledger(store.with_name("ledger.json"))
     clock = Clock(writer=cw.counting(writer, ledger), store=store, settings=settings)

@@ -311,3 +311,46 @@ def test_the_picture_from_the_system(tmp_path):
     assert system_face(home=home, login="oliver", accounts=accounts) == home / ".face"
     (accounts / "oliver").write_bytes(b"x")  # the system's account settings come first
     assert system_face(home=home, login="oliver", accounts=accounts) == accounts / "oliver"
+
+
+# --- the buffer, asked afterwards and gathered (Designdocument Time.md, 4.7) --------------------
+
+@pytest.fixture
+def buffered(world, tmp_path):
+    from apps.Time.model import TimeModel
+    from core import time_buffer as tb
+    buffer, leisure = tb.places(tmp_path)  # in the root Projekte
+    assert tb.ensure(buffer) and tb.ensure(leisure)
+    tl.add(buffer, "Oliver", tl.Stretch(day=TODAY, start=time(14, 0), duration=timedelta(minutes=40),
+                                        kind="auto", note="aktiv: Küche"), language="de")
+    model = TimeModel(active=world["active"], widget=world["widget"], today=lambda: TODAY, home=tmp_path)
+    return model, buffer, leisure
+
+
+def test_the_buffer_lists_what_waits(buffered):
+    model, _buffer, _leisure = buffered
+    [row] = model.buffer()
+    assert (row["day"], row["start"], row["minutes"], row["wasActive"]) == (TODAY.isoformat(), "14:00", 40, "Küche")
+
+
+def test_buffered_time_may_go_to_the_projects_and_to_freizeit(buffered, world):
+    model, buffer, leisure = buffered
+    choices = model.buffer_choices()
+    paths = [c["path"] for c in choices]
+    assert paths[0] == str(leisure)  # Freizeit first: it is always there
+    assert str(world["kueche"]) in paths and str(buffer) not in paths
+
+
+def test_moving_out_of_the_buffer_corrects_it_there(buffered, world):
+    model, _buffer, _leisure = buffered
+    [row] = model.buffer()
+    assert model.move_from_buffer(row, str(world["kueche"]))
+    assert model.buffer() == []
+    moved = tl.read(tl.time_file(world["kueche"], "Oliver")).stretches[-1]
+    assert (moved.start, moved.duration, moved.kind) == (time(14, 0), timedelta(minutes=40), "corrected")
+
+
+def test_without_a_buffer_there_is_nothing_to_ask(world, tmp_path):
+    from apps.Time.model import TimeModel
+    model = TimeModel(active=world["active"], widget=world["widget"], today=lambda: TODAY, home=tmp_path / "leer")
+    assert model.buffer() == [] and not model.move_from_buffer({"day": TODAY.isoformat(), "minutes": 5}, str(world["kueche"]))

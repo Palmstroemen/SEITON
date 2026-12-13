@@ -35,6 +35,9 @@ SETTINGS: Dict[str, Tuple[type, Any, Any]] = {
     "Time/roundPer": (str, "stretch", {"stretch", "day"}),
     # Beside the projects worked on last (the Headline's panel): the time in all, this week, today.
     "Time/recentShows": (str, "total", {"total", "week", "today"}),
+    # How long the active project holds after the last sign of work in it, then the minutes go
+    # to the buffer (Designdocument Time.md, 4.7; decided 2026-12-13: 15 minutes); 0: forever.
+    "Time/activeHoldMinutes": (float, 15.0, (0.0, 240.0)),
     # Scope's two rows (the projects, the SEITON folders); views of their own are to come.
     "Scope/projectsRow": (bool, False, None),  # off by default: suggestions show only on the left
     "Scope/templatesRow": (bool, True, None),

@@ -35,7 +35,7 @@ def started(tmp_path, monkeypatch):
     previous = qInstallMessageHandler(handler)
     app = QGuiApplication.instance() or QGuiApplication([])
     engine = load_time_screen(TimeModel(active=active, widget=tmp_path / "run" / "seiton-clock",
-                                        today=lambda: date(2026, 11, 17)), app)
+                                        today=lambda: date(2026, 11, 17), home=tmp_path), app)
     window = engine.rootObjects()[0]
     app.processEvents()
     yield {"engine": engine, "window": window, "app": app, "messages": messages, "project": project}
@@ -328,3 +328,24 @@ def test_in_german_it_is_zeiterfassung():
     ts = Path(__file__).resolve().parents[1] / "i18n" / "time_de.ts"
     found = {m.findtext("source"): m.findtext("translation") for m in ET.parse(ts).iter("message")}
     assert found["Time tracking"] == "Zeiterfassung"
+
+
+def test_the_buffer_tab_moves_what_waits(started, tmp_path):
+    """Design 4.7: asked afterwards and gathered; the project that was active comes first."""
+    from core import time_buffer as tb
+    from core import time_log as tl
+    buffer, leisure = tb.places(tmp_path)
+    assert tb.ensure(buffer) and tb.ensure(leisure)
+    tl.add(buffer, "Oliver", tl.Stretch(day=date(2026, 11, 17), start=None, duration=timedelta(minutes=25),
+                                        kind="auto", note="aktiv: Küche"), language="de")
+    backend = started["engine"]._backend
+    window = started["window"]
+    window.setProperty("bufferChoices", backend.bufferChoices())
+    backend.changed.emit()
+    started["app"].processEvents()
+    assert _named(started, "tabBuffer")[0].property("text").endswith("(1)")
+    [row] = window.property("bufferRows")
+    assert backend.moveFromBuffer(row, str(started["project"]))
+    started["app"].processEvents()
+    assert window.property("bufferRows") == []
+    assert tl.read(tl.time_file(started["project"], "Oliver")).stretches[-1].kind == "corrected"

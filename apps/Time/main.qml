@@ -21,6 +21,9 @@ ApplicationWindow {
     property int unreadableRows: timeScreen.unreadable(project)
     property string period: "month"
     property var overviewView: timeScreen.overview(project, period, "")
+    // The buffer (Design 4.7): what waits, asked afterwards and gathered; where it may go.
+    property var bufferRows: timeScreen.buffer()
+    property var bufferChoices: timeScreen.bufferChoices()
     readonly property int baseFont: 13
     color: theme.bg || "#0f1014"
     palette.window: theme.bg || "#0f1014"
@@ -46,6 +49,7 @@ ApplicationWindow {
         rows = timeScreen.entries(project)
         unreadableRows = timeScreen.unreadable(project)
         overviewView = timeScreen.overview(project, period, "")
+        bufferRows = timeScreen.buffer()
     }
     Connections {
         target: timeScreen
@@ -70,6 +74,10 @@ ApplicationWindow {
             TabButton { objectName: "tabNow"; text: qsTr("Now") }
             TabButton { objectName: "tabEntries"; text: qsTr("Entries") }
             TabButton { objectName: "tabOverview"; text: qsTr("Overview") }
+            TabButton {
+                objectName: "tabBuffer"
+                text: root.bufferRows.length > 0 ? qsTr("Buffer (%1)").arg(root.bufferRows.length) : qsTr("Buffer")
+            }
             TabButton { objectName: "tabSettings"; text: qsTr("Settings") }
         }
         RowLayout {  // which project Entries and Overview are about
@@ -329,6 +337,66 @@ ApplicationWindow {
             Item { Layout.fillHeight: true }
         }
 
+        ColumnLayout {  // the buffer: where did this time belong? (Design 4.7)
+            spacing: 8
+            Muted {
+                Layout.fillWidth: true
+                text: qsTr("Time with input but no sign of work in the active project waits here. Where did it belong?")
+            }
+            Muted {
+                objectName: "bufferEmpty"
+                visible: root.bufferRows.length === 0
+                text: qsTr("Nothing waits.")
+            }
+            ListView {
+                objectName: "bufferList"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 4
+                model: root.bufferRows
+                delegate: RowLayout {
+                    id: waiting
+                    objectName: "bufferRow"
+                    width: ListView.view.width
+                    spacing: 8
+                    readonly property var row: modelData
+                    Row {
+                        spacing: 12
+                        Layout.preferredWidth: 150
+                        Label2 { text: waiting.row.day }
+                        Label2 { text: waiting.row.start || "–" }
+                    }
+                    Label2 {
+                        text: Math.floor(waiting.row.minutes / 60) + ":" + ("0" + waiting.row.minutes % 60).slice(-2)
+                        font.bold: true
+                        horizontalAlignment: Text.AlignRight
+                        Layout.preferredWidth: 45
+                    }
+                    ComboBox {
+                        id: target
+                        objectName: "bufferTarget"
+                        Layout.fillWidth: true
+                        textRole: "name"
+                        valueRole: "path"
+                        model: root.bufferChoices
+                        // The project that was active comes first to hand; else Freizeit.
+                        Component.onCompleted: {
+                            for (var i = 0; i < root.bufferChoices.length; i++)
+                                if (root.bufferChoices[i].name === waiting.row.wasActive) { currentIndex = i; return }
+                        }
+                        popup.onAboutToShow: root.bufferChoices = timeScreen.bufferChoices()
+                    }
+                    Button {
+                        objectName: "bufferMove"
+                        text: qsTr("Move")
+                        enabled: target.currentIndex >= 0
+                        onClicked: timeScreen.moveFromBuffer(waiting.row, target.currentValue)
+                    }
+                }
+            }
+        }
+
         ColumnLayout {  // the time tracking's settings
             spacing: 8
             RowLayout {
@@ -338,6 +406,15 @@ ApplicationWindow {
                     from: 1; to: 60
                     value: Number(timeScreen.setting("Time/pauseMinutes"))
                     onValueModified: timeScreen.setSetting("Time/pauseMinutes", value)
+                }
+            }
+            RowLayout {  // Design 4.7: then the minutes go to the buffer
+                Label2 { text: qsTr("The active project holds after the last sign of work (minutes, 0: always)") }
+                SpinBox {
+                    objectName: "activeHoldMinutes"
+                    from: 0; to: 240
+                    value: Number(timeScreen.setting("Time/activeHoldMinutes"))
+                    onValueModified: timeScreen.setSetting("Time/activeHoldMinutes", value)
                 }
             }
             CheckBox {

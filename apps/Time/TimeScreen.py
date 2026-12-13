@@ -117,6 +117,18 @@ class TimeBackend(QObject):
     def overview(self, project: str, period: str, person: str) -> dict:
         return self._model.overview(project or None, period=period, person=person or None)
 
+    @Slot(result="QVariantList")
+    def buffer(self) -> list:
+        return self._model.buffer()
+
+    @Slot(result="QVariantList")
+    def bufferChoices(self) -> list:
+        return self._model.buffer_choices()
+
+    @Slot("QVariantMap", str, result=bool)
+    def moveFromBuffer(self, row, target: str) -> bool:
+        return self._done(self._model.move_from_buffer(dict(row), target))
+
     @Slot(str, result=int)
     def parseMinutes(self, text: str) -> int:
         return parse_minutes(text)
