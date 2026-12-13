@@ -252,6 +252,10 @@ Built (2026-12-13):
 - **Live the hold looks forward**: the minutes after a prompt (reading the answer, writing the
   next) go to its project. Adding the past (4.9) counts the minutes before a prompt; both are
   estimates of the same thing and meet where the person works steadily in one project.
+- **No active project** (the Headline at the projects root, 2026-12-13): a fresh trace counts
+  all the same - rule 2 comes before rule 3. The clock waits for the next input, as after a
+  pause, and books to the trace; when the trace goes stale it stands again. Before, it stood
+  and the trace was kept but never counted. Stopped by hand stays stopped.
 - **A prompt in no project**: no trace, the active project counts (until the buffer, 4.7).
 - **A project outside the clock's root** (it cannot write there): those minutes are not counted
   live; `seiton time backfill` adds them later from the transcripts, because no clock row

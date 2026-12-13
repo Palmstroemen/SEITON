@@ -144,11 +144,12 @@ class Clock:
         self.project = Path(project) if project is not None else None
         self.person = person
         self._sign = now  # choosing a project is a sign of work in it
-        if self.project is None:
-            if self.state != "stopped":
-                self.state = "stands"
-        elif self.state != "stopped":
-            self._begin(now, "auto")
+        if self.state == "stopped":
+            pass  # stopped by hand stays stopped, with or without a project
+        elif not self._countable():
+            self.state = "stands"
+        else:
+            self._begin(now, "auto")  # without a project too, while a fresh trace counts (rule 2)
         self._save(force=True)
 
     def attribute(self, trace: Trace, now: datetime, at: Optional[datetime] = None) -> None:
@@ -163,7 +164,25 @@ class Clock:
         self._trace = (Path(trace[0]) if trace[0] is not None else None, trace[1]) if trace else None
         if self._in_active(self._trace):
             self._sign = now
+        if not self._countable():
+            # No active project, and the trace went: nothing to count on (rule 2 before rule 3).
+            if self._running is not None:
+                self._close(now)
+            if self.state != "stopped":
+                self.state = "stands"
+            self._save(force=True)
+            return
+        if self.state == "stands":
+            # A trace without an active project: counting begins at the next input, as after a pause.
+            self.state, self._paused_at = "paused", now
+            self._save(force=True)
+            return
         self._follow(now)
+
+    def _countable(self) -> bool:
+        """Whether there is somewhere to count: the active project, or a fresh trace into a
+        project it can write (4.6: rule 2 comes before rule 3, also without an active project)."""
+        return self.project is not None or (self._trace is not None and self._trace[0] is not None)
 
     def _in_active(self, trace: Trace) -> bool:
         return trace is not None and self.project is not None and trace[0] == self.project
@@ -256,7 +275,7 @@ class Clock:
                     self.state, self._asked = "asks", now
                 else:
                     self._pause(running.activity)
-        elif self.state == "paused" and self.project is not None and self.settings.auto_resume:
+        elif self.state == "paused" and self._countable() and self.settings.auto_resume:
             # Only an input clearly after the pause resumes: the estimate of the last input
             # wobbles by the time it takes to ask the idle time (review 2026-11-18, Z12).
             if self._paused_at is not None and last_input - self._paused_at > INPUT_WOBBLE:

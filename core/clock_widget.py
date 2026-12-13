@@ -169,6 +169,8 @@ def render(clock, ledger: Ledger, now: datetime, *, language: str,
     if booked is not None:  # the piece under way, for the time screen's day ribbon
         view["booked"] = {"project": str(booked[0]), "since": booked[1].timestamp()}
     project = clock.project
+    if project is None and booked is not None:
+        project = booked[0]  # no active project, but a trace counts: named where it books (4.6)
     if project is None:
         view.update(text=words["none"], state="calm")
     else:

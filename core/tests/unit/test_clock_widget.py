@@ -333,3 +333,13 @@ def test_here_is_a_command_of_the_clock(tmp_path, ledger):
     clock.here = lambda now: seen.append(now)
     cw.obey(clock, "here", t0)
     assert seen == [t0]
+
+
+def test_without_an_active_project_the_view_names_where_a_trace_books(tmp_path, ledger):
+    clock = _clock(tmp_path, ledger)
+    t0 = datetime(2026, 12, 13, 9, 0)
+    clock.set_project(None, "", t0)
+    clock.attribute((Path("/p/SEITON"), "anna"), t0)
+    clock.tick(t0 + timedelta(minutes=1), timedelta(0))
+    view = cw.render(clock, ledger, t0 + timedelta(minutes=3), language="de")
+    assert view["text"].startswith("SEITON · ") and view["state"] == "active"

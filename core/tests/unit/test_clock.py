@@ -691,3 +691,48 @@ def test_here_does_not_start_a_stopped_clock(held):
     held.stop(at(1))
     held.here(at(2))
     assert held.state == "stopped"
+
+
+# --- a fresh trace counts without an active project too (2026-12-13) ---------------------------
+
+def test_without_an_active_project_a_fresh_trace_counts(clock, writer):
+    """Rule 2 comes before rule 3: the Headline at the projects root has no active project, but
+    the person writes in Claude in SEITON - those minutes count there."""
+    clock.set_project(None, "", at(0))
+    assert clock.state == "stands"
+    clock.attribute((CLAUDE, "anna"), at(1))
+    clock.tick(at(2), idle(0))  # an input
+    assert clock.state == "runs"
+    clock.tick(at(5), idle(0))
+    clock.attribute(None, at(6))  # stale: nothing to count on any more
+    assert clock.state == "stands"
+    assert [(p, s.start, s.duration, s.note) for p, _person, s in writer.written] == [
+        (CLAUDE, time(9, 2), minutes(4), ck.TRACE_NOTE)]
+
+
+def test_leaving_the_project_while_a_trace_counts_goes_on_counting(clock, writer):
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.attribute((CLAUDE, "anna"), at(2))
+    clock.tick(at(3), idle(0))
+    clock.set_project(None, "", at(5))  # the Headline went to the projects root
+    assert clock.state == "runs"
+    clock.tick(at(8), idle(0))
+    clock.stop(at(8))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), minutes(2)), (CLAUDE, time(9, 2), minutes(3)), (CLAUDE, time(9, 5), minutes(3))]
+
+
+def test_a_trace_into_no_writable_project_does_not_start_a_clock_without_project(clock, writer):
+    clock.set_project(None, "", at(0))
+    clock.attribute((None, ""), at(1))
+    clock.tick(at(2), idle(0))
+    assert clock.state == "stands" and writer.written == []
+
+
+def test_stopped_by_hand_stays_stopped_when_the_project_goes(clock):
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.stop(at(1))
+    clock.set_project(None, "", at(2))
+    clock.attribute((CLAUDE, "anna"), at(3))
+    clock.tick(at(4), idle(0))
+    assert clock.state == "stopped"
