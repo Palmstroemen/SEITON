@@ -207,8 +207,10 @@ registration names it (`icon`); a click opens the time screen. (Before, the Head
    a click runs `seiton-headline --panel --anchor x,y,w,h` with where the button is (device
    pixels, the Headline turns them into Qt's logical ones). The installer writes the launcher
    `seiton-headline`, a menu entry "SEITON Panel" (`--panel`, to pin to any taskbar), on Cinnamon
-   the applet (the user adds it: right click on the panel, Applets), and with `--headline` the
-   Headline at login; uninstalling takes all of it.
+   the applet, and with `--headline` the Headline at login; uninstalling takes all of it.
+   Since 2026-12-13 the installer also puts the applet into Cinnamon's panel, always right after
+   the start menu (`enabled-applets`, those after it moved on by one); one already there stays
+   where the person put it. Uninstalling takes it out again.
 4a. **The line, state 2026-11-18:** built are the CWD button with the cascade, the standard
    folders with », the widgets (the question with its answers; hiding itself, the line comes
    out while a widget asks - review 2026-11-18, H8). The buttons

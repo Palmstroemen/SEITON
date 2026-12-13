@@ -550,3 +550,56 @@ def test_uninstall_takes_reveal_js_too(places):
     (places.own / "reveal.js" / "6.0.2" / "dist").mkdir(parents=True)
     inst.uninstall(places, run=Runner())
     assert not (places.own / "reveal.js").exists()
+
+
+# --- the applet in Cinnamon's panel, right after the start menu (2026-12-13) ---------------------
+
+@pytest.fixture(autouse=True)
+def _no_real_desktop(monkeypatch):
+    """No test may change the desktop it runs on: gsettings is a dict here."""
+    store = {"org.cinnamon enabled-applets": "['panel1:left:0:menu@cinnamon.org:77', "
+                                               "'panel1:left:1:separator@cinnamon.org:78', "
+                                               "'panel1:left:2:grouped-window-list@cinnamon.org:79', "
+                                               "'panel1:right:0:systray@cinnamon.org:80']",
+             "org.cinnamon next-applet-id": "92"}
+    monkeypatch.setattr(inst, "_gsettings_get", lambda schema, key: store.get(f"{schema} {key}"))
+    monkeypatch.setattr(inst, "_gsettings_set", lambda schema, key, value: store.__setitem__(f"{schema} {key}", value) or True)
+    return store
+
+
+MENU = "panel1:left:0:menu@cinnamon.org:77"
+
+
+def test_the_applet_goes_right_after_the_start_menu():
+    applets = [MENU, "panel1:left:1:separator@cinnamon.org:78", "panel1:left:2:grouped-window-list@cinnamon.org:79",
+               "panel1:right:0:systray@cinnamon.org:80"]
+    placed, next_id = inst.with_applet(applets, "seiton-headline@seiton", 92)
+    assert placed == [MENU, "panel1:left:1:seiton-headline@seiton:92", "panel1:left:2:separator@cinnamon.org:78",
+                      "panel1:left:3:grouped-window-list@cinnamon.org:79", "panel1:right:0:systray@cinnamon.org:80"]
+    assert next_id == 93
+
+
+def test_an_applet_already_there_stays_where_it_is():
+    applets = [MENU, "panel1:right:4:seiton-headline@seiton:60"]
+    assert inst.with_applet(applets, "seiton-headline@seiton", 92) is None
+
+
+def test_without_a_start_menu_it_goes_first():
+    placed, _next = inst.with_applet(["panel1:left:0:grouped-window-list@cinnamon.org:79"], "seiton-headline@seiton", 5)
+    assert placed == ["panel1:left:0:seiton-headline@seiton:5", "panel1:left:1:grouped-window-list@cinnamon.org:79"]
+
+
+def test_installing_on_cinnamon_puts_the_button_into_the_panel(places, _no_real_desktop):
+    _install_on_cinnamon(places)
+    applets = _no_real_desktop["org.cinnamon enabled-applets"]
+    assert "'panel1:left:1:seiton-headline@seiton:92'" in applets and "'panel1:left:2:separator@cinnamon.org:78'" in applets
+    assert _no_real_desktop["org.cinnamon next-applet-id"] == "93"
+    _install_on_cinnamon(places)  # again: once only
+    assert _no_real_desktop["org.cinnamon enabled-applets"].count("seiton-headline@seiton") == 1
+
+
+def test_uninstall_takes_the_button_out_of_the_panel(places, _no_real_desktop):
+    _install_on_cinnamon(places)
+    inst.uninstall(places, run=Runner(), which={"cinnamon": "/usr/bin/cinnamon"}.get)
+    applets = _no_real_desktop["org.cinnamon enabled-applets"]
+    assert "seiton-headline" not in applets and "'panel1:left:1:separator@cinnamon.org:78'" in applets

@@ -41,7 +41,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Mapping, Optional
+from typing import Callable, List, Mapping, Optional, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
@@ -395,8 +395,8 @@ def headline_entry(places: Places, written: Written) -> None:
 
 
 def cinnamon_applet(places: Places, written: Written, which: Which) -> None:
-    """On Cinnamon the applet: a button in the panel that opens the Headline's panel above it.
-    The user adds it to the panel (right click on the panel, Applets)."""
+    """On Cinnamon the applet: a button in the panel that opens the Headline's panel above it;
+    panel_button puts it into the panel."""
     if not which("cinnamon"):
         return
     source = places.repo / "apps" / "Headline" / "cinnamon" / HEADLINE_APPLET
@@ -405,6 +405,115 @@ def cinnamon_applet(places: Places, written: Written, which: Which) -> None:
     written.text(target / "applet.js", script.replace("__LAUNCHER__", str(places.bin / HEADLINE)))
     written.copy(source / "metadata.json", target / "metadata.json")
     written.copy(places.repo / "assets" / "brand" / file_name("icon-small.svg"), target / "icon.svg")
+
+
+# --- the button in Cinnamon's panel, right after the start menu (2026-12-13) ------------------
+
+PANEL_SCHEMA = "org.cinnamon"
+START_MENU = "menu@cinnamon.org"
+
+
+def _gsettings_get(schema: str, key: str) -> Optional[str]:
+    try:
+        done = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def _gsettings_set(schema: str, key: str, value: str) -> bool:
+    try:
+        return subprocess.run(["gsettings", "set", schema, key, value], capture_output=True,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _applet_list(text: Optional[str]) -> Optional[List[str]]:
+    """Cinnamon's enabled-applets as a list ("@as []" when empty); None when unreadable."""
+    import ast
+    if text is None:
+        return None
+    text = text.strip()
+    if text.startswith("@as "):
+        text = text[4:]
+    try:
+        value = ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        return None
+    return [str(v) for v in value] if isinstance(value, list) else None
+
+
+def with_applet(applets: List[str], uuid: str, next_id: int) -> Optional[Tuple[List[str], int]]:
+    """The applets with uuid right after the start menu (its panel and side; first on the first
+    panel's left without one), those after it moved on by one; None when it is there already
+    (it stays where the person put it)."""
+    if any(entry.split(":")[3:4] == [uuid] for entry in applets):
+        return None
+    panel, side, position = "panel1", "left", 0
+    for entry in applets:
+        parts = entry.split(":")
+        if len(parts) >= 4 and parts[3] == START_MENU and parts[2].isdigit():
+            panel, side, position = parts[0], parts[1], int(parts[2]) + 1
+            break
+    placed = []
+    for entry in applets:
+        parts = entry.split(":")
+        if len(parts) >= 4 and parts[0] == panel and parts[1] == side and parts[2].isdigit() \
+                and int(parts[2]) >= position:
+            parts[2] = str(int(parts[2]) + 1)
+            entry = ":".join(parts)
+        placed.append(entry)
+    new = f"{panel}:{side}:{position}:{uuid}:{next_id}"
+    index = next((i for i, e in enumerate(placed) if e.split(":")[:2] == [panel, side]
+                  and e.split(":")[2].isdigit() and int(e.split(":")[2]) > position), len(placed))
+    placed.insert(index, new)
+    return placed, next_id + 1
+
+
+def without_applet(applets: List[str], uuid: str) -> Optional[List[str]]:
+    """The applets without uuid, those after it on its panel and side moved back; None when absent."""
+    found = next((e.split(":") for e in applets if e.split(":")[3:4] == [uuid]), None)
+    if found is None:
+        return None
+    panel, side, position = found[0], found[1], int(found[2]) if found[2].isdigit() else -1
+    kept = []
+    for entry in applets:
+        parts = entry.split(":")
+        if parts[3:4] == [uuid]:
+            continue
+        if parts[0] == panel and parts[1] == side and parts[2].isdigit() and int(parts[2]) > position >= 0:
+            parts[2] = str(int(parts[2]) - 1)
+        kept.append(":".join(parts))
+    return kept
+
+
+def panel_button(which: Which) -> None:
+    """On Cinnamon SEITON's button goes into the panel, right after the start menu (2026-12-13:
+    always there, not left to the person to find)."""
+    if not which("cinnamon"):
+        return
+    applets = _applet_list(_gsettings_get(PANEL_SCHEMA, "enabled-applets"))
+    next_text = (_gsettings_get(PANEL_SCHEMA, "next-applet-id") or "").split()[-1:]
+    if applets is None or not next_text or not next_text[0].isdigit():
+        print("The SEITON button for Cinnamon's panel: right click on the panel, Applets, SEITON.")
+        return
+    placed = with_applet(applets, HEADLINE_APPLET, int(next_text[0]))
+    if placed is None:
+        return
+    applets, next_id = placed
+    if _gsettings_set(PANEL_SCHEMA, "next-applet-id", str(next_id)) \
+            and _gsettings_set(PANEL_SCHEMA, "enabled-applets", repr(applets)):
+        print("SEITON's button is in Cinnamon's panel, right after the start menu.")
+
+
+def panel_button_away(which: Which) -> None:
+    if not which("cinnamon"):
+        return
+    applets = _applet_list(_gsettings_get(PANEL_SCHEMA, "enabled-applets"))
+    kept = without_applet(applets, HEADLINE_APPLET) if applets is not None else None
+    if kept is not None:
+        _gsettings_set(PANEL_SCHEMA, "enabled-applets", repr(kept))
 
 
 def clock_widget(places: Places, written: Written) -> None:
@@ -500,6 +609,7 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
     menu_entry(places, written, run)
     headline_entry(places, written)
     cinnamon_applet(places, written, which)
+    panel_button(which)
     clock_widget(places, written)
     templates(places)
     if options.suntree:
@@ -514,8 +624,6 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
         clock_at_login(places, written)
     _write_manifest(places, written)
     print(f"\n{NAME} is installed. Start it from the menu or with: {places.bin / APP_ID}")
-    if which("cinnamon"):
-        print("The SEITON button for Cinnamon's panel: right click on the panel, Applets, SEITON.")
     if str(places.bin) not in os.environ.get("PATH", "").split(os.pathsep):
         print(f"(Add {places.bin} to PATH to start it by name: seiton, seiton help.)")
 
@@ -531,7 +639,8 @@ def wanted_at_login(flag: bool, question: str, entry: Path, ask: Ask) -> bool:
     return ask(question)
 
 
-def uninstall(places: Places, run: Run = run_command) -> None:
+def uninstall(places: Places, run: Run = run_command, which: Which = shutil.which) -> None:
+    panel_button_away(which)
     for line in _read_manifest(places):
         path = Path(line)
         if path.is_file() or path.is_symlink():
