@@ -594,3 +594,52 @@ def test_without_a_hold_the_active_project_holds_forever(clock, writer):
     _ticks(clock, 1, 60)
     clock.stop(at(60))
     assert [(p, s.duration) for p, _person, s in writer.written] == [(KITCHEN, minutes(60))]
+
+
+# --- how sure the clock is: the traffic light (4.8) -------------------------------------------
+
+def test_standing_is_grey(held):
+    assert held.certainty(at(0)) == "grey"
+    held.set_project(KITCHEN, "anna", at(0))
+    held.stop(at(1))
+    assert held.certainty(at(2)) == "grey"
+
+
+def test_the_active_project_turns_orange_then_red(held):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.tick(at(5), idle(0))
+    assert held.certainty(at(5)) == "green"
+    held.tick(at(8), idle(0))  # past half the hold
+    assert held.certainty(at(8)) == "orange"
+    held.tick(at(16), idle(0))  # in the buffer
+    assert held.certainty(at(16)) == "red"
+
+
+def test_a_fresh_trace_is_green_and_grows_orange_with_its_age(held):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.attribute((CLAUDE, "anna"), at(1), at=at(1))
+    held.tick(at(2), idle(0))
+    assert held.certainty(at(2)) == "green"
+    held.attribute((CLAUDE, "anna"), at(4), at=at(1))  # the same prompt, three minutes old
+    held.tick(at(4), idle(0))
+    assert held.certainty(at(4)) == "orange"
+    held.attribute((CLAUDE, "anna"), at(5), at=at(4.5))  # a new prompt there
+    assert held.certainty(at(5)) == "green"
+
+
+def test_a_video_holding_the_session_awake_is_orange(held):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.tick(at(2), idle(2), inhibited=True)
+    assert held.certainty(at(2)) == "orange"
+
+
+def test_a_trace_the_clock_cannot_write_is_red(held):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.attribute((None, ""), at(1), at=at(1))
+    assert held.certainty(at(1)) == "red"
+
+
+def test_without_a_hold_the_active_project_stays_green(clock):
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.tick(at(60), idle(0))
+    assert clock.certainty(at(60)) == "green"

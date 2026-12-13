@@ -354,3 +354,13 @@ def test_without_a_buffer_there_is_nothing_to_ask(world, tmp_path):
     from apps.Time.model import TimeModel
     model = TimeModel(active=world["active"], widget=world["widget"], today=lambda: TODAY, home=tmp_path / "leer")
     assert model.buffer() == [] and not model.move_from_buffer({"day": TODAY.isoformat(), "minutes": 5}, str(world["kueche"]))
+
+
+def test_now_says_how_sure_the_clock_is(model, world):
+    world["widget"].mkdir(parents=True)
+    (world["widget"] / "view.json").write_text(json.dumps(
+        {"text": "Küche · 1:30", "state": "active", "items": [], "light": "red", "lightText": "geht in den Puffer"}))
+    now = model.now()
+    assert now["light"] == "red" and now["lightText"] == "geht in den Puffer"
+    (world["widget"] / "view.json").write_text(json.dumps({"text": "Küche", "state": "active", "items": []}))
+    assert model.now()["light"] == "grey"  # a clock of before says nothing: no colour

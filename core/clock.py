@@ -57,6 +57,7 @@ class ClockSettings:
     # in it, 4.7); after that the minutes go to the buffer. None: it holds forever.
     hold: Optional[timedelta] = None
     buffer: Optional[Path] = None  # the buffer project (4.7); None: no buffer
+    trace_hold: timedelta = timedelta(minutes=5)  # how long a trace is fresh (4.6; for the light, 4.8)
 
     @classmethod
     def from_settings(cls, settings) -> "ClockSettings":
@@ -131,6 +132,8 @@ class Clock:
         self._told_later: set = set()  # stretches already reported as waiting
         self._trace: Trace = None  # a fresh trace (4.6), None without
         self._sign: Optional[datetime] = None  # the last sign of work in the active project (4.7)
+        self._trace_at: Optional[datetime] = None  # when the trace's prompt was written (4.8)
+        self._inhibited = False  # a video holds the session awake (4.8)
 
     # --- what one does ---------------------------------------------------------------------
 
@@ -148,9 +151,11 @@ class Clock:
             self._begin(now, "auto")
         self._save(force=True)
 
-    def attribute(self, trace: Trace, now: datetime) -> None:
+    def attribute(self, trace: Trace, now: datetime, at: Optional[datetime] = None) -> None:
         """A fresh trace (project, person) or none (None): from now on the minutes go there.
-        A running stretch closes and goes on in the other project; no input, no state change."""
+        A running stretch closes and goes on in the other project; no input, no state change.
+        at: when its prompt was written (the light grows orange with its age, 4.8)."""
+        self._trace_at = at if trace is not None else None
         if trace == self._trace:
             return
         if self._in_active(self._trace):
@@ -220,6 +225,7 @@ class Clock:
         self._retry()
         state_before = self.state
         last_input = now - idle
+        self._inhibited = inhibited
         self.wake(now)
         if self._in_active(self._trace):
             self._sign = now  # a fresh trace in the active project: work goes on there
@@ -250,6 +256,29 @@ class Clock:
         if self._running is not None:
             self._pause(self._running.activity)
         self._save(force=True)
+
+    # --- how sure it is (4.8) ---------------------------------------------------------------------
+
+    def certainty(self, now: datetime) -> str:
+        """The traffic light: green all clear, orange getting unsure (a trace or the active project
+        past half its hold, a video holding the session awake), red no idea (the buffer, or a
+        project it cannot write), grey when it stands."""
+        running = self._running
+        if running is None or self.state not in ("runs", "asks"):
+            return "grey"
+        buffer = self.settings.buffer
+        if running.project is None or (buffer is not None and running.project == buffer):
+            return "red"
+        if self.state == "asks" or self._inhibited:
+            return "orange"
+        if self._trace is not None:
+            if self._trace_at is not None and now - self._trace_at > self.settings.trace_hold / 2:
+                return "orange"
+            return "green"
+        if running.kind != "manual" and self.settings.hold is not None and buffer is not None \
+                and self._sign is not None and now - self._sign > self.settings.hold / 2:
+            return "orange"
+        return "green"
 
     # --- what the top bar shows --------------------------------------------------------------
 

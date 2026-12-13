@@ -97,7 +97,9 @@ class ClockService:
         trace = self.trace()
         if trace is not None and self._inside(trace[0]) is None:
             trace = (None, "")
-        self.clock.attribute(trace, now)
+        stamp = getattr(self.trace, "at", None) if trace is not None else None
+        at = datetime.fromtimestamp(stamp, tz=now.tzinfo) if isinstance(stamp, (int, float)) else None
+        self.clock.attribute(trace, now, at=at)
         project = trace[0] if trace is not None else None
         if project is not None and project != self._traced and self.widget is not None:
             self.widget.ledger.seen(project, now, trace[1])

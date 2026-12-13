@@ -447,3 +447,27 @@ def test_the_clock_takes_buffer_and_hold():
     assert settings.buffer == Path("/p/Puffer") and settings.hold == timedelta(minutes=15)
     assert daemon.clock_settings(daemon.make_parser().parse_args(["--hold", "15"])).hold is None  # no buffer
     assert daemon.clock_settings(daemon.make_parser().parse_args(["--buffer", "/p/P", "--hold", "0"])).hold is None
+
+
+def test_the_prompts_time_reaches_the_clock(tmp_path):
+    """The trace's age turns the light orange (4.8): the service hands the prompt's time on."""
+    clock = ck.Clock(writer=lambda *a: None, store=tmp_path / "c.json")
+    seen = []
+    clock.attribute = lambda trace, now, at=None: seen.append((trace, at))
+
+    class Trace:
+        at = datetime(2026, 12, 13, 9, 0).timestamp()
+
+        def __call__(self):
+            return (Path("/p/Küche"), "anna")
+    svc = daemon.ClockService(clock, active=tmp_path / "a.json", idle=lambda: timedelta(0),
+                              inhibited=lambda: False, trace=Trace(), now=lambda: datetime(2026, 12, 13, 9, 2))
+    svc._attribute(datetime(2026, 12, 13, 9, 2))
+    assert seen == [((Path("/p/Küche"), "anna"), datetime(2026, 12, 13, 9, 0))]
+
+
+def test_the_trace_source_keeps_the_prompts_time(tmp_path):
+    place = tmp_path / "trace.json"
+    cs.write_trace(place, Path("/p/Küche"), "anna", at=1000.0, now=1010.0)
+    trace = cs.HeadlineTrace(place, now=lambda: 1020.0)
+    assert trace() == (Path("/p/Küche"), "anna") and trace.at == 1000.0

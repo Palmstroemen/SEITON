@@ -144,6 +144,9 @@ class TimeModel:
         return {"project": str(project) if project else "", "projectName": project.name if project else "",
                 "clockRuns": view is not None, "text": (view or {}).get("text", ""),
                 "state": (view or {}).get("state", "calm"), "clock": str((view or {}).get("clock") or ""),
+                # How sure the clock is where the time goes (4.8): the dial's colour, and why.
+                "light": str((view or {}).get("light") or "grey"),
+                "lightText": str((view or {}).get("lightText") or ""),
                 # The dial (2026-11-18): today's time as the view says it, and while it counts
                 # where it would be naught - the screen counts on to the second from there.
                 "todaySeconds": _seconds_of((view or {}).get("short")),

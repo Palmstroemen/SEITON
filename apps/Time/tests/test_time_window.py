@@ -349,3 +349,17 @@ def test_the_buffer_tab_moves_what_waits(started, tmp_path):
     started["app"].processEvents()
     assert window.property("bufferRows") == []
     assert tl.read(tl.time_file(started["project"], "Oliver")).stretches[-1].kind == "corrected"
+
+
+def test_the_dial_takes_the_colour_of_the_light(started):
+    """Design 4.8: green, orange, red while it counts; grey when it stands."""
+    [dial] = _named(started, "nowDial")
+    dial.setProperty("running", True)
+    for light, colour in (("green", "#b2e3bb"), ("orange", "#ebd19c"), ("red", "#e2402b")):  # the logo's
+        dial.setProperty("light", light)
+        assert dial.property("wedgeColor").name() == colour
+    dial.setProperty("lightText", "geht in den Puffer")
+    started["app"].processEvents()
+    assert _named(started, "dialLight")[0].property("visible")
+    dial.setProperty("running", False)
+    assert dial.property("wedgeColor").name() not in ("#b2e3bb", "#ebd19c", "#e2402b")

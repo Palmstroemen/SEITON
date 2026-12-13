@@ -325,8 +325,10 @@ class HeadlineTrace:
         self.place = Path(place)
         self.now = now
         self.hold = hold
+        self.at: Optional[float] = None  # when the fresh trace's prompt was written (4.8)
 
     def __call__(self) -> Optional[Tuple[Path, str]]:
+        self.at = None
         try:
             data = json.loads(self.place.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -340,6 +342,7 @@ class HeadlineTrace:
         now = self.now()
         if now - written > self.STALE or now - at > self.hold:
             return None
+        self.at = float(at)
         return Path(project), person if isinstance(person, str) else ""
 
 

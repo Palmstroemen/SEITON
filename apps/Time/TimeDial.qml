@@ -13,6 +13,12 @@ Item {
     property string label: ""       // under the time ("heute")
     property bool stopped: false    // stopped by hand: said under it, in red
     property string stoppedText: ""
+    // How sure the clock is where the time goes (Designdocument Time.md, 4.8): green all clear,
+    // orange getting unsure, red into the buffer; grey when it stands. Said under the time too.
+    property string light: "green"
+    property string lightText: ""
+    // The quiet colours of the SEITON logo (assets/brand/seiton-icon.svg; 2026-12-13).
+    readonly property var lightColors: ({ green: "#b2e3bb", orange: "#ebd19c", red: "#e2402b" })
     property bool running: since > 0  // the screen may say so at once, on a click
     property real now: Date.now() / 1000
     readonly property real seconds: running && since > 0 ? Math.max(0, now - since) : todaySeconds
@@ -30,7 +36,8 @@ Item {
         now = phaseStart
     }
     Component.onCompleted: if (running) _goOn()
-    readonly property color wedgeColor: running ? "#3fae5f" : (theme.setupMuted || "#9aa0ad")
+    readonly property color wedgeColor: running && lightColors[light] ? lightColors[light] : (theme.setupMuted || "#9aa0ad")
+    onWedgeColorChanged: face.requestPaint()
 
     implicitWidth: 200
     implicitHeight: 200
@@ -108,6 +115,19 @@ Item {
             text: dial.label
             color: dial.theme.setupMuted || "#9aa0ad"
             font.pixelSize: 12
+            style: Text.Outline  // readable on the light wedge too
+            styleColor: dial.theme.panel || "#1b1d24"
+        }
+        Text {
+            objectName: "dialLight"
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: dial.running && !dial.stopped && dial.lightText !== "" && dial.light !== "green"
+            text: dial.lightText
+            color: dial.wedgeColor
+            font.pixelSize: 13
+            font.bold: true
+            style: Text.Outline  // on its own colour's wedge
+            styleColor: dial.theme.panel || "#1b1d24"
         }
         Text {
             objectName: "dialStopped"

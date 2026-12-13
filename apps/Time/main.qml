@@ -202,6 +202,9 @@ ApplicationWindow {
                     // Stopped by hand, said in the dial: else one forgets it (Z8).
                     stopped: root.nowView.clock === "stopped"
                     stoppedText: qsTr("stopped")
+                    // A click on Start says green at once, until the clock's view says otherwise.
+                    light: root.wish === "start" && !(root.nowView.since > 0) ? "green" : (root.nowView.light || "grey")
+                    lightText: root.nowView.lightText || ""
                 }
             }
             Item { Layout.fillHeight: true }

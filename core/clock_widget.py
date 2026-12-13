@@ -32,12 +32,14 @@ _WORDS = {
            "name": "Zeit", "stopped": "gestoppt", "spent": "{project}: heute {time} h",
            "spentHere": "heute {time} h",
            "stoppedTip": "Von Hand gestoppt: es wird nicht gezählt, bis du Start drückst.",
-           "pausedTip": "Pause: die nächste Eingabe zählt weiter."},
+           "pausedTip": "Pause: die nächste Eingabe zählt weiter.",
+           "orange": "wird unsicher", "red": "geht in den Puffer"},
     "en": {"none": "No project", "ask": "Still working on {project}?", "yes": "Yes", "no": "No",
            "name": "Time", "stopped": "stopped", "spent": "{project}: {time} h today",
            "spentHere": "{time} h today",
            "stoppedTip": "Stopped by hand: nothing is counted until you press Start.",
-           "pausedTip": "Pause: the next input counts on."},
+           "pausedTip": "Pause: the next input counts on.",
+           "orange": "getting unsure", "red": "goes to the buffer"},
 }
 
 
@@ -160,6 +162,9 @@ def render(clock, ledger: Ledger, now: datetime, *, language: str,
     # A stopwatch in the Headline's CWD tab (2026-11-18): it beats while it counts, warns when
     # stopped by hand; the time is in the tooltip, said as a duration (not a time of day).
     view: Dict[str, Any] = {"clock": clock.state, "icon": "stopwatch"}  # clock: for the time screen
+    # How sure it is where the time goes (Designdocument Time.md, 4.8): the time screen's dial.
+    light = clock.certainty(now) if hasattr(clock, "certainty") else "grey"
+    view.update(light=light, lightText=words.get(light, ""))
     project = clock.project
     if project is None:
         view.update(text=words["none"], state="calm")

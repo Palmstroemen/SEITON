@@ -311,6 +311,14 @@ The clock knows how sure its booking is, and says it, in the dial (5) and the wi
 | red | no idea | input, but neither a trace nor an active project: the minute goes to the buffer |
 | grey | stands | pause, stopped by hand |
 
+Built (2026-12-13): `Clock.certainty()` gives the colour; orange also when the active project
+is past half its hold (4.7), red also for a trace into a project the clock cannot write. The
+Headline hands on when the trace's prompt was written (`HeadlineTrace.at`), so the trace's age
+is known while it stays the same. The widget's view carries `light` and `lightText` ("wird
+unsicher", "geht in den Puffer"); the time screen colours its dial with them. The colours are
+the quiet ones of the SEITON logo (`assets/brand/seiton-icon.svg`): green `#b2e3bb`, sand
+`#ebd19c`, red `#e2402b`. The widget in the Headline does not show the light yet.
+
 ### 4.9 Adding the past from traces (planned)
 
 The transcripts go back further than the clock (Claude since 18 October 2026, the clock only
@@ -374,9 +382,10 @@ the Headline, the launcher - brings the one open to the front. Its own icon, a s
 - **Overview**: the active project with its children (section 3), by period (today, this week,
   this month, all); sums per project and per person. Not built yet: choosing another project,
   filtering by person and kind, an own range, export as CSV for an invoice.
-- **The dial in traffic-light colours** (planned, 2026-12-13): the wedge takes the colour of 4.8,
-  green, orange or red, instead of always green; grey when it stands. One sees at a glance
-  whether the clock knows where the time goes.
+- **The dial in traffic-light colours** (built 2026-12-13): the wedge takes the colour of 4.8,
+  green, orange or red in the logo's quiet colours, instead of always green; grey when it
+  stands. Unless green, the reason stands under the time. One sees at a glance whether the
+  clock knows where the time goes.
 - **Pictures in the overview** (planned, 2026-12-13):
   - *A year as squares*, as GitHub shows contributions: one square per day, the darker the more
     hours; a click on a day opens it. Per project or for all.

@@ -296,3 +296,18 @@ def test_the_short_tooltip_leaves_the_project_out(tmp_path, ledger):
 def test_its_registration_names_the_stopwatch():
     # So the Headline shows it greyed while no clock runs (2026-11-18): the way to the time screen.
     assert cw.registration(Path("/run/user/1/seiton-clock"), ["seiton-time"])["icon"] == "stopwatch"
+
+
+def test_the_view_says_how_sure_the_clock_is(tmp_path, ledger):
+    """The traffic light (Designdocument Time.md, 4.8): the time screen colours its dial."""
+    clock = ck.Clock(writer=cw.counting(lambda p, person, s: None, ledger), store=tmp_path / "c.json",
+                     settings=ck.ClockSettings(hold=timedelta(minutes=15), buffer=Path("/p/Puffer")))
+    t0 = datetime(2026, 12, 13, 9, 0)
+    clock.set_project(Path("/p/Küche"), "anna", t0)
+    view = cw.render(clock, ledger, t0, language="de")
+    assert view["light"] == "green" and view["lightText"] == ""
+    clock.tick(t0 + timedelta(minutes=16), timedelta(0))
+    view = cw.render(clock, ledger, t0 + timedelta(minutes=16), language="de")
+    assert view["light"] == "red" and "Puffer" in view["lightText"]
+    clock.stop(t0 + timedelta(minutes=17))
+    assert cw.render(clock, ledger, t0 + timedelta(minutes=17), language="de")["light"] == "grey"
