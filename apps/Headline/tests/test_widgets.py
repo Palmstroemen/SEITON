@@ -236,3 +236,11 @@ def test_with_a_view_it_shows_the_view(clock):
     _register_icon(clock)
     _view(clock, text="Küche · 2:15", state="active", icon="stopwatch")
     assert widgets.shown()[0]["state"] == "active"
+
+
+def test_a_widget_may_say_how_sure_it_is(clock):
+    """The clock's traffic light (Designdocument Time.md, 4.8) reaches its icon."""
+    _view(clock, text="Küche · 0:15", state="active", icon="stopwatch", light="orange")
+    assert widgets.shown()[0]["light"] == "orange"
+    _view(clock, text="Küche · 0:15", state="active", icon="stopwatch", light="purple")
+    assert widgets.shown()[0]["light"] == ""

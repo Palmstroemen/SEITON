@@ -317,7 +317,9 @@ Headline hands on when the trace's prompt was written (`HeadlineTrace.at`), so t
 is known while it stays the same. The widget's view carries `light` and `lightText` ("wird
 unsicher", "geht in den Puffer"); the time screen colours its dial with them. The colours are
 the quiet ones of the SEITON logo (`assets/brand/seiton-icon.svg`): green `#b2e3bb`, sand
-`#ebd19c`, red `#e2402b`. The widget in the Headline does not show the light yet.
+`#ebd19c`, red `#e2402b`. The stopwatch in the Headline's title line takes the same colours
+while it counts (`light` in the widget's view, `apps/Headline/widgets.py`); stopped by hand it
+stays red and struck through, calm it stays pale. Unless green, its tooltip says why.
 
 ### 4.9 Adding the past from traces (planned)
 

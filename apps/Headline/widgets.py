@@ -43,6 +43,7 @@ MAX_TEXT = 80
 MAX_ITEMS = 10
 DEFAULT_STALE = 60
 ICONS = ("stopwatch",)  # drawn by the Headline itself (WidgetIcon.qml)
+LIGHTS = ("green", "orange", "red", "grey")  # how sure a widget is (the clock: Designdocument Time.md, 4.8)
 
 
 def widgets_dir() -> Path:
@@ -145,14 +146,15 @@ def view_of(widget: Dict[str, Any], now: Optional[float] = None) -> Optional[Dic
             "short": _text(data.get("short")) or "",
             "shortTooltip": _text(data.get("shortTooltip"), 200) or "",
             "icon": data.get("icon") if data.get("icon") in ICONS else "",
-            "warn": data.get("warn") is True}
+            "warn": data.get("warn") is True,
+            "light": data.get("light") if data.get("light") in LIGHTS else ""}
 
 
 def _off(widget: Dict[str, Any]) -> Dict[str, Any]:
     """A widget with an icon whose view is missing or stale: its icon, greyed (state off)."""
     return {"text": widget["name"], "state": "off", "tooltip": "", "question": None, "items": [],
             "counter": None, "project": "", "short": "", "shortTooltip": "", "icon": widget["icon"],
-            "warn": False}
+            "warn": False, "light": ""}
 
 
 def _in_project(view: Dict[str, Any], here: Optional[str]) -> Dict[str, Any]:

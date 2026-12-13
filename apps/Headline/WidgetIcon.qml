@@ -15,6 +15,11 @@ Item {
     property string tip: ""
     property color color: "#e6e6e6"
     readonly property color warnColor: "#e5484d"
+    // How sure the clock is where the time goes (Designdocument Time.md, 4.8), while it counts:
+    // the quiet colours of the SEITON logo, as the time screen's dial (2026-12-13).
+    property string light: ""
+    readonly property var lightColors: ({ green: "#b2e3bb", orange: "#ebd19c", red: "#e2402b" })
+    readonly property color ink: warn ? warnColor : (beating && lightColors[light] ? lightColors[light] : color)
     signal opened(string widgetId)
     // Its tooltip, shown by the line in a window of its own (TipWindow.qml).
     signal tipWanted(var anchor, string text)
@@ -31,7 +36,7 @@ Item {
     Canvas {
         id: face
         anchors.fill: parent
-        property color ink: icon.warn ? icon.warnColor : icon.color
+        property color ink: icon.ink
         onInkChanged: requestPaint()
         onPaint: {
             var g = getContext("2d")

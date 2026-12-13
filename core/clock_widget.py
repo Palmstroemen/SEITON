@@ -180,7 +180,8 @@ def render(clock, ledger: Ledger, now: datetime, *, language: str,
         # without counting (review 2026-11-18, Z8).
         said = words["spent"].format(project=Path(project).name, time=_hours(today))
         here = words["spentHere"].format(time=_hours(today))  # in the project: named beside it
-        note = {"stopped": words["stoppedTip"], "paused": words["pausedTip"]}.get(clock.state)
+        note = {"stopped": words["stoppedTip"], "paused": words["pausedTip"]}.get(clock.state) \
+            or view["lightText"]  # unsure, or into the buffer: said in the tooltip too (4.8)
         view["tooltip"] = f"{said}\n{note}" if note else said
         view["shortTooltip"] = f"{here}\n{note}" if note else here
         if clock.state == "stopped":

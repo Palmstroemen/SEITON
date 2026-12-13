@@ -306,6 +306,7 @@ Window {
                         widgetId: modelData.id
                         beating: modelData.state === "active"
                         warn: !!modelData.warn
+                        light: modelData.light || ""
                         off: modelData.state === "off"
                         tip: off ? qsTr("%1 is not running - a click opens it").arg(modelData.name)
                                  : (modelData.tooltip || modelData.text)

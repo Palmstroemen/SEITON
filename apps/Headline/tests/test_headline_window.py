@@ -927,3 +927,23 @@ def test_a_row_without_folders_below_has_a_line_at_its_right(world, started):
     rows = {o.property("label"): o for o in _all(started, "dropRow", cascade)}
     assert len(_visible_items(rows["02_Leer"], "leafMark")) == 1
     assert _visible_items(rows["01_Info"], "leafMark") == []
+
+
+def test_the_stopwatch_takes_the_clocks_light(a_clock, started):
+    """Design Time 4.8 (2026-12-13): the logo's quiet colours while it counts; else as before."""
+    for light, colour in (("green", "#b2e3bb"), ("orange", "#ebd19c"), ("red", "#e2402b")):
+        _stopwatch_view(a_clock, light=light)
+        started["engine"]._backend.checkWidgets()
+        _settle(started["app"])
+        [icon] = _all(started, "widgetIcon")
+        assert icon.property("light") == light and icon.property("ink").name() == colour
+    _stopwatch_view(a_clock, state="calm", light="grey")
+    started["engine"]._backend.checkWidgets()
+    _settle(started["app"])
+    [icon] = _all(started, "widgetIcon")
+    assert icon.property("ink").name() not in ("#b2e3bb", "#ebd19c", "#e2402b")
+    _stopwatch_view(a_clock, state="calm", light="grey", warn=True)
+    started["engine"]._backend.checkWidgets()
+    _settle(started["app"])
+    [icon] = _all(started, "widgetIcon")
+    assert icon.property("ink").name() == "#e5484d"  # stopped by hand stays as it was
