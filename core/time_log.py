@@ -271,10 +271,13 @@ def render(person: str, stretches: Iterable[Stretch], language: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def add(project: Union[str, Path], person: str, stretch: Stretch, *, language: str) -> Path:
+def add(project: Union[str, Path], person: str, stretch: Stretch, *, language: str,
+        join: bool = True) -> Path:
     """Add a stretch at the end of the person's table; a new file is begun in `language`, an
-    existing one keeps its language, its column order and everything written around the table."""
-    return add_to_file(time_file(project, person), person, stretch, language=language)
+    existing one keeps its language, its column order and everything written around the table.
+    join: right after the last row it becomes one row with it (the clock); without, a row of
+    its own (minutes given anew: the gap between may belong to another project)."""
+    return add_to_file(time_file(project, person), person, stretch, language=language, join=join)
 
 
 def _last_row(lines: Sequence[str], index: int, end: int, columns: Sequence[str]) -> Optional[Stretch]:
@@ -287,7 +290,8 @@ def _last_row(lines: Sequence[str], index: int, end: int, columns: Sequence[str]
         return None
 
 
-def add_to_file(path: Path, person: str, stretch: Stretch, *, language: str, atomic: bool = True) -> Path:
+def add_to_file(path: Path, person: str, stretch: Stretch, *, language: str, atomic: bool = True,
+                join: bool = True) -> Path:
     """add() into a given file (the clock in its sandbox reaches the projects through its drive).
     atomic: written beside it and swapped in; without, the file itself is written anew - on the
     drive the person may write their own file ({Self}.md), not a helper file beside it."""
@@ -306,7 +310,7 @@ def add_to_file(path: Path, person: str, stretch: Stretch, *, language: str, ato
     else:
         index, columns, file_language, end = table
         last = _last_row(lines, index, end, columns)
-        joined = join_gaps([last, stretch]) if last is not None else []
+        joined = join_gaps([last, stretch]) if join and last is not None else []
         if len(joined) == 1:
             # Right after the last row (a glance elsewhere, stop and start): one row, not two (Z4).
             lines[end - 1] = _format_row(columns, file_language, joined[0])
@@ -326,6 +330,13 @@ def add_to_file(path: Path, person: str, stretch: Stretch, *, language: str, ato
 def _rewrite(path: Path, old: Stretch, new: Optional[Stretch]) -> bool:
     """Replace (new) or take away (None) the first row equal to old; everything else in the file
     stays. Written anew and swapped in. False when there is no such row."""
+    return replace_rows(path, old, [] if new is None else [new])
+
+
+def replace_rows(path: Union[str, Path], old: Stretch, news: Sequence[Stretch]) -> bool:
+    """Put the rows `news` where the first row equal to old stands (none: it is taken away);
+    everything else in the file stays. Written anew and swapped in. False when there is no
+    such row."""
     path = Path(path)
     try:
         text = path.read_text(encoding="utf-8")
@@ -345,12 +356,10 @@ def _rewrite(path: Path, old: Stretch, new: Optional[Stretch]) -> bool:
             continue
         if stretch != old:
             continue
-        if new is None:
-            del lines[at]
-        else:
+        for new in news:
             if new.kind not in KINDS:
                 raise ValueError(f"kind {new.kind!r}")
-            lines[at] = _format_row(columns, language, new)
+        lines[at:at + 1] = [_format_row(columns, language, new) for new in news]
         temporary = path.with_name(f".{path.name}.writing")
         temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
         os.replace(temporary, path)

@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -24,6 +24,7 @@ from core import time_log
 from core.project import ProjectFinder
 
 NOTE = "aus Claude-Protokollen, geschätzt"
+REGIVEN_NOTE = "nach Claude-Spuren, vorher {project}"
 HOLD = timedelta(minutes=5)
 CLAUDE_ROOT = Path.home() / ".claude" / "projects"
 _MINUTE = timedelta(minutes=1)
@@ -254,4 +255,97 @@ def write(plan: Plan, *, language: str) -> List[Path]:
         path = time_log.add(row.project, row.person, row.stretch, language=language)
         if path not in written:
             written.append(path)
+    return written
+
+
+# --- giving the clock's minutes anew --------------------------------------------------------
+
+@dataclass(frozen=True)
+class Regiven:
+    """A clock row of the source project and what takes its place: (project, stretch) in order;
+    the parts still in the source keep their kind, the others are `corrected`."""
+    source: Path
+    person: str
+    old: time_log.Stretch
+    parts: List[Tuple[Path, time_log.Stretch]]
+    persons: Dict[Path, str] = field(default_factory=dict)  # whose file in each other project
+
+
+def regive(prompts: Sequence[Prompt], source: Path, *, person_of: Callable[[Path], str],
+           hold: timedelta = HOLD, moved: Mapping[Path, Path] = {},
+           since: Optional[date] = None, until: Optional[date] = None,
+           kinds: Tuple[str, ...] = ("auto",)) -> List[Regiven]:
+    """The clock counted into `source` (the active project) while the traces say the person
+    worked elsewhere: each counted minute goes to the project of the trace piece around its
+    middle (the same pieces as in adding the past), a minute without one stays (4.6, rule 3).
+    Only the clock's own rows (`kinds`); a row started by hand stays as it is. Rows where
+    nothing moves are not listed, so giving anew a second time finds nothing."""
+    source = Path(source)
+    person = person_of(source)
+    try:
+        path = time_log.time_file(source, person)
+    except ValueError:
+        return []
+    if not path.is_file():
+        return []
+    by_folder: Dict[Path, Optional[Path]] = {}
+    spans = []
+    for start, length, folder in pieces(prompts, hold=hold):
+        if folder not in by_folder:
+            by_folder[folder] = project_for(folder, moved=moved)
+        if by_folder[folder] is not None:
+            spans.append((start, start + length, by_folder[folder]))
+    result: List[Regiven] = []
+    for old in time_log.read(path).stretches:
+        if old.start is None or old.kind not in kinds:
+            continue
+        if (since and old.day < since) or (until and old.day > until):
+            continue
+        begin = datetime.combine(old.day, old.start)
+        begin = begin.replace(tzinfo=timezone(old.offset)) if old.offset is not None else begin.astimezone()
+        minutes = int(old.duration.total_seconds() // 60)
+        owners = []
+        for minute in range(minutes):
+            middle = begin + timedelta(minutes=minute, seconds=30)
+            owner = next((project for s_start, s_end, project in spans if s_start <= middle < s_end), source)
+            owners.append(owner)
+        if all(owner == source for owner in owners):
+            continue
+        parts: List[Tuple[Path, time_log.Stretch]] = []
+        first = 0
+        for minute in range(1, minutes + 1):
+            if minute < minutes and owners[minute] == owners[first]:
+                continue
+            owner = owners[first]
+            at = (datetime.combine(old.day, old.start) + timedelta(minutes=first)).time()
+            if owner == source:
+                stretch = replace(old, start=at, duration=timedelta(minutes=minute - first))
+            else:
+                stretch = replace(old, start=at, duration=timedelta(minutes=minute - first),
+                                  kind="corrected", note=REGIVEN_NOTE.format(project=source.name))
+            parts.append((owner, stretch))
+            first = minute
+        persons = {project: person_of(project) for project, _s in parts if project != source}
+        result.append(Regiven(source, person, old, parts, persons))
+    return result
+
+
+def write_regiven(plan: Sequence[Regiven], *, language: str) -> List[Path]:
+    """Put each row's parts in place: those of the source where the row stood, the others at
+    the end of the person's file in their project. The files written."""
+    written: List[Path] = []
+    for item in plan:
+        path = time_log.time_file(item.source, item.person)
+        kept = [stretch for project, stretch in item.parts if project == item.source]
+        if not time_log.replace_rows(path, item.old, kept):
+            continue  # the row changed meanwhile: leave it
+        if path not in written:
+            written.append(path)
+        for project, stretch in item.parts:
+            if project == item.source:
+                continue
+            other = time_log.add(project, item.persons[project], stretch, language=language,
+                                 join=False)  # the minute between may be the source's
+            if other not in written:
+                written.append(other)
     return written

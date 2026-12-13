@@ -218,3 +218,87 @@ def test_what_is_written_into_a_child_counts_in_its_parent(tmp_path):
     time_traces.write(time_traces.plan(prompts, hold=H, person_of=lambda p: "oliver"), language="de")
     assert not time_log.time_file(outer, "oliver").exists()
     assert time_log.total(time_log.collect(outer)) == timedelta(minutes=11)
+
+
+# --- giving the clock's minutes anew (4.6) --------------------------------------------------
+
+def _clock(project, day, start, minutes, kind="auto"):
+    stretch = time_log.Stretch(day=day, start=start, duration=timedelta(minutes=minutes), kind=kind)
+    time_log.add(project, "oliver", stretch, language="de")
+    return stretch
+
+
+def test_the_clocks_minutes_go_to_the_project_of_their_trace(tmp_path):
+    preset, a = _project(tmp_path / "preset"), _project(tmp_path / "a")
+    old = _clock(preset, date(2026, 11, 18), time(10, 0), 30)
+    # Prompts in a at 10:10 and 10:13: the pieces before them are 10:05-10:10 and 10:10-10:13.
+    prompts = [_p("2026-11-18T09:00:00", preset), _p("2026-11-18T10:10:00", a),
+               _p("2026-11-18T10:13:00", a)]
+    plan = time_traces.regive(prompts, preset, hold=H, person_of=lambda p: "oliver")
+    assert len(plan) == 1 and plan[0].old == old
+    parts = [(project.name, s.start, s.duration, s.kind) for project, s in plan[0].parts]
+    assert parts == [("preset", time(10, 0), timedelta(minutes=5), "auto"),
+                     ("a", time(10, 5), timedelta(minutes=8), "corrected"),
+                     ("preset", time(10, 13), timedelta(minutes=17), "auto")]
+    assert plan[0].parts[1][1].note == time_traces.REGIVEN_NOTE.format(project="preset")
+
+
+def test_stretches_without_traces_and_by_hand_stay(tmp_path):
+    preset, a = _project(tmp_path / "preset"), _project(tmp_path / "a")
+    _clock(preset, date(2026, 11, 18), time(8, 0), 30)  # no prompt then
+    _clock(preset, date(2026, 11, 18), time(10, 0), 30, kind="manual")  # started by hand
+    prompts = [_p("2026-11-18T10:00:00", a), _p("2026-11-18T10:04:00", a)]
+    assert time_traces.regive(prompts, preset, hold=H, person_of=lambda p: "oliver") == []
+
+
+def test_since_and_until_bound_the_stretches(tmp_path):
+    preset, a = _project(tmp_path / "preset"), _project(tmp_path / "a")
+    _clock(preset, date(2026, 11, 18), time(10, 0), 10)
+    prompts = [_p("2026-11-18T10:00:00", a), _p("2026-11-18T10:04:00", a)]
+    assert time_traces.regive(prompts, preset, hold=H, person_of=lambda p: "oliver",
+                              since=date(2026, 11, 19)) == []
+
+
+def test_giving_anew_writes_both_files_and_a_second_time_finds_nothing(tmp_path):
+    preset, a = _project(tmp_path / "preset"), _project(tmp_path / "a")
+    _clock(preset, date(2026, 11, 18), time(9, 0), 10)
+    _clock(preset, date(2026, 11, 18), time(10, 0), 30)
+    prompts = [_p("2026-11-18T10:10:00", a), _p("2026-11-18T10:13:00", a)]
+    person = lambda p: "oliver"  # noqa: E731
+    plan = time_traces.regive(prompts, preset, hold=H, person_of=person)
+    time_traces.write_regiven(plan, language="de")
+    kept = time_log.read(time_log.time_file(preset, "oliver")).stretches
+    assert [(s.start, s.duration) for s in kept] == [  # in place, in order
+        (time(9, 0), timedelta(minutes=10)), (time(10, 0), timedelta(minutes=10)),
+        (time(10, 13), timedelta(minutes=17))]
+    moved = time_log.read(time_log.time_file(a, "oliver")).stretches
+    assert [(s.start, s.duration, s.kind) for s in moved] == [(time(10, 10), timedelta(minutes=3), "corrected")]
+    total = sum((s.duration for s in kept + moved), timedelta(0))
+    assert total == timedelta(minutes=40)  # nothing lost, nothing twice
+    assert time_traces.regive(prompts, preset, hold=H, person_of=person) == []
+    # Adding the past later does not count these minutes again.
+    assert time_traces.plan(prompts, hold=H, person_of=person).rows == []
+
+
+def test_a_row_is_replaced_by_several_in_place(tmp_path):
+    a = _project(tmp_path / "a")
+    first = _clock(a, date(2026, 11, 18), time(9, 0), 10)
+    second = _clock(a, date(2026, 11, 18), time(10, 0), 10)
+    path = time_log.time_file(a, "oliver")
+    news = [time_log.Stretch(day=first.day, start=time(9, 0), duration=timedelta(minutes=4), kind="auto"),
+            time_log.Stretch(day=first.day, start=time(9, 6), duration=timedelta(minutes=4), kind="auto")]
+    assert time_log.replace_rows(path, first, news)
+    assert time_log.read(path).stretches == news + [second]
+    assert not time_log.replace_rows(path, first, news)  # no such row any more
+
+
+def test_parts_with_a_minute_between_are_not_joined_over_it(tmp_path):
+    # a, the preset for one minute, a again: joining the two parts in a would count that minute twice.
+    preset, a, b = _project(tmp_path / "preset"), _project(tmp_path / "a"), _project(tmp_path / "b")
+    _clock(preset, date(2026, 11, 18), time(10, 0), 20)
+    prompts = [_p("2026-11-18T09:00:00", b), _p("2026-11-18T10:05:00", a),
+               _p("2026-11-18T10:06:00", preset), _p("2026-11-18T10:09:00", a)]
+    person = lambda p: "oliver"  # noqa: E731
+    time_traces.write_regiven(time_traces.regive(prompts, preset, hold=H, person_of=person), language="de")
+    held = [s for p in (preset, a) for s in time_log.read(time_log.time_file(p, "oliver")).stretches]
+    assert sum((s.duration for s in held), timedelta(0)) == timedelta(minutes=20)

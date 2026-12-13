@@ -7,6 +7,9 @@ seiton time - time tracking from the command line.
     seiton time backfill --since 2026-11-01 --hold 4
     seiton time backfill --moved ~/Dokumente/MyOS=~/Dokumente/SEITON
     seiton time backfill --write          the same, and the rows are written
+    seiton time reassign ~/Dokumente/DesertGreener --since 2026-11-17 --until 2026-11-19
+                                          the clock's minutes there, given to the projects
+                                          the transcripts show (--write to write)
 
 backfill adds the past roughly (Designdocument Time.md, 4.9): the time between two of one's own
 prompts goes to the project of the second, at most the hold time (5 minutes); one row per day and
@@ -67,6 +70,20 @@ def parse_args(args=None) -> argparse.Namespace:
                       help="language of a time file begun anew (default de)")
     back.add_argument("--claude", type=Path, metavar="FOLDER", help=argparse.SUPPRESS)
     back.add_argument("--ledger", type=Path, metavar="FILE", help=argparse.SUPPRESS)
+    give = sub.add_parser("reassign", help="give the clock's minutes in a project to the projects "
+                                           "the Claude transcripts show")
+    give.add_argument("project", type=Path, help="the project the clock counted into")
+    give.add_argument("--hold", type=int, default=5, metavar="MIN",
+                      help="a trace holds this many minutes before a prompt (default 5)")
+    give.add_argument("--since", type=date.fromisoformat, metavar="DATE")
+    give.add_argument("--until", type=date.fromisoformat, metavar="DATE")
+    give.add_argument("--moved", action="append", metavar="OLD=NEW",
+                      help="a folder that moved or was renamed; repeatable")
+    give.add_argument("--write", action="store_true", help="write (without: only list)")
+    give.add_argument("--language", default="de", choices=("de", "en"),
+                      help="language of a time file begun anew (default de)")
+    give.add_argument("--person", help=argparse.SUPPRESS)
+    give.add_argument("--claude", type=Path, metavar="FOLDER", help=argparse.SUPPRESS)
     return parser.parse_args(args)
 
 
@@ -124,10 +141,57 @@ def backfill(args) -> int:
     return 0
 
 
+def reassign(args) -> int:
+    from core import time_traces
+    from core.identity import person_for
+
+    if args.hold < 1:
+        print("Error: --hold must be at least 1 minute", file=sys.stderr)
+        return 2
+    try:
+        moved = _moved(args.moved)
+    except argparse.ArgumentTypeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    source = args.project.expanduser().resolve()
+    person_of = (lambda project: args.person) if args.person else person_for
+    prompts = time_traces.claude_prompts(args.claude or time_traces.CLAUDE_ROOT)
+    plan = time_traces.regive(prompts, source, person_of=person_of,
+                              hold=timedelta(minutes=args.hold), moved=moved,
+                              since=args.since, until=args.until)
+    note = "" if args.write else " Nothing is written."
+    print(f"The clock's rows in {source}, given by the traces (at most {args.hold} min before "
+          f"each prompt).{note}")
+    if not plan:
+        print("\nNothing to give anew.")
+        return 0
+    totals = defaultdict(timedelta)
+    for item in plan:
+        old = item.old
+        print(f"\n{old.day}  {old.start:%H:%M}  {_hm(old.duration):>5}")
+        for project, stretch in item.parts:
+            mark = "  stays" if project == source else ""
+            print(f"    {stretch.start:%H:%M}  {_hm(stretch.duration):>5}  {project}{mark}")
+            if project != source:
+                totals[project] += stretch.duration
+    print("\nGiven to:")
+    for project, total in sorted(totals.items(), key=lambda item: -item[1]):
+        print(f"  {_hm(total):>6}  {project}")
+    print(f"  {_hm(sum(totals.values(), timedelta(0))):>6}  all, from {source}")
+    if args.write:
+        written = time_traces.write_regiven(plan, language=args.language)
+        print(f"\nWritten: {len(written)} file{'s' if len(written) != 1 else ''}:")
+        for path in written:
+            print(f"  {path}")
+    return 0
+
+
 def main(argv=None) -> None:
     args = parse_args(argv)
     if args.command == "backfill":
         sys.exit(backfill(args))
+    if args.command == "reassign":
+        sys.exit(reassign(args))
 
 
 if __name__ == "__main__":

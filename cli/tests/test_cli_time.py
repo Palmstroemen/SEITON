@@ -66,3 +66,29 @@ def test_write_writes_and_a_second_run_finds_nothing_more(tmp_path):
     again = _run(["--write"], tmp_path)
     assert again.returncode == 0, again.stderr
     assert "Nothing to add." in again.stdout and "Days added from the transcripts before" in again.stdout
+
+
+def test_reassign_lists_then_writes(tmp_path):
+    preset, work = _project(tmp_path / "Preset"), _project(tmp_path / "Work")
+    files = preset / "0_Admin" / "Zeitaufwand"
+    files.mkdir(parents=True)
+    person = "tester"
+    (files / f"{person}.md").write_text(
+        f"# Zeitaufwand {person}\n\n| Datum | Von | Dauer | Art | Notiz |\n|---|---|---|---|---|\n"
+        "| 2026-11-18 | 10:00 | 0:30 | auto |  |\n", encoding="utf-8")
+    folder = tmp_path / "claude" / "-x"
+    folder.mkdir(parents=True)
+    (folder / "s.jsonl").write_text("\n".join([
+        _prompt("a", "2026-11-18T10:10:00", work), _prompt("b", "2026-11-18T10:13:00", work),
+    ]) + "\n", encoding="utf-8")
+    base = [sys.executable, str(SCRIPT), "time", "reassign", str(preset), "--person", person,
+            "--claude", str(tmp_path / "claude")]
+    listed = subprocess.run(base, capture_output=True, text=True, cwd=tmp_path)
+    assert listed.returncode == 0, listed.stderr
+    assert "0:03" in listed.stdout and str(work) in listed.stdout
+    assert not (work / "0_Admin").exists()
+    written = subprocess.run(base + ["--write"], capture_output=True, text=True, cwd=tmp_path)
+    assert written.returncode == 0, written.stderr
+    assert "korrigiert" in (work / "0_Admin" / "Zeitaufwand" / f"{person}.md").read_text("utf-8")
+    again = subprocess.run(base, capture_output=True, text=True, cwd=tmp_path)
+    assert "Nothing to give anew." in again.stdout

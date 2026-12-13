@@ -124,6 +124,7 @@ The time tracking (see "Designdocument Time.md").
 - `seiton-clock` starts the clock with its role: it mounts the drive of its role and runs the clock in bubblewrap. `--projects-root PATH`: the folder holding the projects (else the first root below the home folder). `--no-sandbox`: without bubblewrap and role drive (development). A second start does nothing while a clock runs. `./install.sh --clock` starts it at login.
 - `seiton-time` opens the time screen (`apps/Time/TimeScreen.py`).
 - `seiton time backfill` lists what the Claude transcripts would add for the past (`core/time_traces.py`): the time before each of one's own prompts, at most `--hold` minutes (5), into the project of the prompt's folder; one row per day and project, `nachgetragen`. Stretches the time files already hold with a From are left out. `--since`, `--until` DATE; `--moved OLD=NEW` for a folder that moved or was renamed (repeatable). Reads only time and folder of a prompt, never its text. It lists; `--write` adds the rows to the persons' time files, each into its nearest project (a parent collects its children), `--language de|en` for a file begun anew. Writing again adds nothing.
+- `seiton time reassign PROJECT` gives the clock's minutes in PROJECT (its `auto` rows) to the projects the Claude transcripts show; a minute without a trace stays. `--since`, `--until`, `--hold`, `--moved` as above; it lists, `--write` writes (the parts that stay in place, the others `korrigiert` in their project). A second run finds nothing.
 
 ---
 

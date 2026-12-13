@@ -281,7 +281,13 @@ The transcripts go back further than the clock (Claude since 18 October 2026, th
   `--write` writes the rows, each into the time file of its nearest project only; a parent
   shows them by collecting its children (`time_log.collect`), so `~/Dokumente` sums all the
   projects below it and nothing is written twice. Writing again adds nothing.
-  Not built yet: giving the clock's minutes anew.
+  Giving the clock's minutes anew: `seiton time reassign PROJECT` (`regive`). Each minute of
+  the clock's rows (`auto`) in the project goes to the project of the trace piece around its
+  middle, the same pieces as above; a minute without a trace stays (rule 3: the active
+  project). The parts that stay replace the row in place, the others are added in their
+  project as `korrigiert` with the note "nach Claude-Spuren, vorher PROJECT". Rows started
+  by hand (`manuell`) stay as they are: the person chose them. A second run finds nothing.
+  The clock's ledger (its sums per day, for the widget) is not changed.
 
 What the transcripts showed (13 December 2026, all projects): 2904 prompts on 50 days, on 41
 days in more than one project, 518 switches within an hour. Between two prompts median 3.7
