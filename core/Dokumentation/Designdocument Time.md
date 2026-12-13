@@ -278,7 +278,10 @@ The transcripts go back further than the clock (Claude since 18 October 2026, th
   read as well), days added from the transcripts before are not added again, and a folder that
   moved is followed with `--moved OLD=NEW`; one that is gone is listed under "in no project".
   The first prompt after a pause gets the hold time too (reading and writing it took time).
-  Not built yet: writing, and giving the clock's minutes anew.
+  `--write` writes the rows, each into the time file of its nearest project only; a parent
+  shows them by collecting its children (`time_log.collect`), so `~/Dokumente` sums all the
+  projects below it and nothing is written twice. Writing again adds nothing.
+  Not built yet: giving the clock's minutes anew.
 
 What the transcripts showed (13 December 2026, all projects): 2904 prompts on 50 days, on 41
 days in more than one project, 518 switches within an hour. Between two prompts median 3.7

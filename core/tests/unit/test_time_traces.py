@@ -180,3 +180,41 @@ def test_since_and_until(tmp_path):
 def test_the_hold_time_must_be_sensible():
     with pytest.raises(ValueError):
         time_traces.pieces([], hold=timedelta(0))
+
+
+# --- writing --------------------------------------------------------------------------------
+
+def _two_projects(tmp_path):
+    outer = _project(tmp_path / "Dokumente")
+    a, b = _project(outer / "a"), _project(outer / "b")
+    prompts = [_p("2026-11-18T10:00:00", a), _p("2026-11-18T10:04:00", a),
+               _p("2026-11-18T10:06:00", b), _p("2026-11-19T09:00:00", a)]
+    return outer, a, b, prompts
+
+
+def test_writing_puts_each_row_into_the_persons_file(tmp_path):
+    _outer, a, b, prompts = _two_projects(tmp_path)
+    plan = time_traces.plan(prompts, hold=H, person_of=lambda project: "oliver")
+    written = time_traces.write(plan, language="de")
+    assert sorted(written) == [time_log.time_file(a, "oliver"), time_log.time_file(b, "oliver")]
+    held = time_log.read(time_log.time_file(a, "oliver")).stretches
+    assert [(s.day, s.duration, s.kind, s.start, s.note) for s in held] == [
+        (date(2026, 11, 18), timedelta(minutes=4), "added", None, time_traces.NOTE),
+        (date(2026, 11, 19), timedelta(minutes=5), "added", None, time_traces.NOTE)]
+
+
+def test_writing_again_adds_nothing(tmp_path):
+    _outer, a, _b, prompts = _two_projects(tmp_path)
+    person = lambda project: "oliver"  # noqa: E731
+    time_traces.write(time_traces.plan(prompts, hold=H, person_of=person), language="de")
+    again = time_traces.plan(prompts, hold=H, person_of=person)
+    assert again.rows == [] and len(again.added_already) == 3
+    assert time_traces.write(again, language="de") == []
+
+
+def test_what_is_written_into_a_child_counts_in_its_parent(tmp_path):
+    # One row per project, the nearest; the parent shows it by collecting its children.
+    outer, _a, _b, prompts = _two_projects(tmp_path)
+    time_traces.write(time_traces.plan(prompts, hold=H, person_of=lambda p: "oliver"), language="de")
+    assert not time_log.time_file(outer, "oliver").exists()
+    assert time_log.total(time_log.collect(outer)) == timedelta(minutes=11)

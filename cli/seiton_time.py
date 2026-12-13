@@ -6,12 +6,14 @@ seiton time - time tracking from the command line.
     seiton time backfill                  what the Claude transcripts would add, as a list
     seiton time backfill --since 2026-11-01 --hold 4
     seiton time backfill --moved ~/Dokumente/MyOS=~/Dokumente/SEITON
+    seiton time backfill --write          the same, and the rows are written
 
 backfill adds the past roughly (Designdocument Time.md, 4.9): the time between two of one's own
 prompts goes to the project of the second, at most the hold time (5 minutes); one row per day and
 project, kind "nachgetragen", note "aus Claude-Protokollen, geschätzt". Stretches the time files
 already hold with a From (the clock's) are left out. Only the time and the folder of a prompt are
-read, never its text. It only lists: nothing is written yet.
+read, never its text. It lists; with --write it adds the rows to the persons' time files, each
+into its nearest project (a parent collects its children). Writing again adds nothing.
 """
 
 import argparse
@@ -52,13 +54,17 @@ def _ledger_projects(path: Path):
 def parse_args(args=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=f"{COMMAND} time", description="Time tracking.")
     sub = parser.add_subparsers(dest="command", required=True)
-    back = sub.add_parser("backfill", help="add the past from the Claude transcripts (lists only)")
+    back = sub.add_parser("backfill", help="add the past from the Claude transcripts")
     back.add_argument("--hold", type=int, default=5, metavar="MIN",
                       help="at most this many minutes before a prompt count (default 5)")
     back.add_argument("--since", type=date.fromisoformat, metavar="DATE")
     back.add_argument("--until", type=date.fromisoformat, metavar="DATE")
     back.add_argument("--moved", action="append", metavar="OLD=NEW",
                       help="a folder that moved or was renamed; repeatable")
+    back.add_argument("--write", action="store_true",
+                      help="write the rows into the time files (without: only list them)")
+    back.add_argument("--language", default="de", choices=("de", "en"),
+                      help="language of a time file begun anew (default de)")
     back.add_argument("--claude", type=Path, metavar="FOLDER", help=argparse.SUPPRESS)
     back.add_argument("--ledger", type=Path, metavar="FILE", help=argparse.SUPPRESS)
     return parser.parse_args(args)
@@ -83,7 +89,8 @@ def backfill(args) -> int:
                             moved=moved, also=_ledger_projects(ledger),
                             since=args.since, until=args.until)
 
-    print(f"From {len(prompts)} prompts, at most {args.hold} min before each. Nothing is written.")
+    note = "" if args.write else " Nothing is written."
+    print(f"From {len(prompts)} prompts, at most {args.hold} min before each.{note}")
     print()
     if plan.rows:
         width = max(len(str(r.project)) for r in plan.rows)
@@ -107,6 +114,13 @@ def backfill(args) -> int:
         print("\nIn no project (make them projects, or --moved OLD=NEW):")
         for folder, total in sorted(plan.without_project.items(), key=lambda item: -item[1]):
             print(f"  {_hm(total):>6}  {folder}")
+    if args.write and plan.rows:
+        written = time_traces.write(plan, language=args.language)
+        rows = len(plan.rows)
+        print(f"\nWritten: {rows} row{'s' if rows != 1 else ''} into {len(written)} "
+              f"file{'s' if len(written) != 1 else ''}:")
+        for path in written:
+            print(f"  {path}")
     return 0
 
 

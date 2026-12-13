@@ -49,3 +49,20 @@ def test_a_bad_moved_is_refused(tmp_path):
     (tmp_path / "claude").mkdir()
     result = _run(["--moved", "nothing"], tmp_path)
     assert result.returncode == 2 and "OLD=NEW" in result.stderr
+
+
+def test_write_writes_and_a_second_run_finds_nothing_more(tmp_path):
+    work = _project(tmp_path / "Work")
+    folder = tmp_path / "claude" / "-x"
+    folder.mkdir(parents=True)
+    (folder / "s.jsonl").write_text("\n".join([
+        _prompt("a", "2026-11-18T10:00:00", work), _prompt("b", "2026-11-18T10:04:00", work),
+    ]) + "\n", encoding="utf-8")
+    result = _run(["--write"], tmp_path)
+    assert result.returncode == 0, result.stderr
+    files = list((work / "0_Admin" / "Zeitaufwand").glob("*.md"))
+    assert len(files) == 1 and "aus Claude-Protokollen, geschätzt" in files[0].read_text("utf-8")
+    assert "Written: 1 row" in result.stdout and str(files[0]) in result.stdout
+    again = _run(["--write"], tmp_path)
+    assert again.returncode == 0, again.stderr
+    assert "Nothing to add." in again.stdout and "Days added from the transcripts before" in again.stdout

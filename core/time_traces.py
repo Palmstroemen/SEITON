@@ -240,3 +240,18 @@ def plan(prompts: Sequence[Prompt], *, person_of: Callable[[Path], str], hold: t
                                    kind="added", note=NOTE)
         result.rows.append(Row(project, persons[project], stretch))
     return result
+
+
+# --- writing --------------------------------------------------------------------------------
+
+def write(plan: Plan, *, language: str) -> List[Path]:
+    """Add the plan's rows to the persons' time files, oldest first; the files written.
+    Each row goes to its nearest project only: a parent shows it by collecting its children
+    (time_log.collect), so nothing is written twice. Writing again adds nothing, the days
+    already added are known by their note."""
+    written: List[Path] = []
+    for row in sorted(plan.rows, key=lambda r: (str(r.project), r.day)):
+        path = time_log.add(row.project, row.person, row.stretch, language=language)
+        if path not in written:
+            written.append(path)
+    return written
