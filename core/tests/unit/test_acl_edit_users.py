@@ -208,3 +208,15 @@ def test_a_new_person_needs_known_groups(tmp_path):
     with pytest.raises(ACLEditError):
         add_user(root, "Zoe", {"Gibtsnicht"}, editor="anna")
     assert _acls(root) == ACLS
+
+
+def test_the_creator_becomes_admin_where_the_template_lists_users_already(tmp_path):
+    """A template with "# Users" but without an Admin (~/Dokumente's, 2026-12-13): the Admin
+    section goes before the users - it failed there, and Puffer had nobody to change its rights."""
+    from core.acl_edit import make_creator_admin
+    acl = tmp_path / "ACLs.md"
+    acl.write_text("# Permissions\n\n## Folder\n- /{Folder}/: read, write\n\n# Users\n")
+    make_creator_admin(acl, "oliver")
+    text = acl.read_text()
+    assert text.index("## Admin") < text.index("# Users") < text.index("oliver: Admin")
+    assert text.count("# Users") == 1 and "## Folder" in text

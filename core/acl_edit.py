@@ -522,7 +522,8 @@ def make_creator_admin(acl_file: Path, creator: str) -> None:
         return
     edited = text.rstrip("\n") + "\n"
     if "admin" not in _section_keys(edited):
-        edited = _insert_before_users(edited, f"## Admin\n- /*: read, write, delete\n- /{META_DIR}/ACLs.md: read, write, change\n")
+        admin = f"## Admin\n- /*: read, write, delete\n- /{META_DIR}/ACLs.md: read, write, change\n"
+        edited = _insert_before_users(edited, admin.splitlines(keepends=True))  # lines, not text
     if people is None:
         edited = edited.rstrip("\n") + f"\n\n# Users\n{creator}: Admin\n"
     else:
