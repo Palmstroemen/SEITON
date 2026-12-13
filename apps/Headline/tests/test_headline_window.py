@@ -947,3 +947,13 @@ def test_the_stopwatch_takes_the_clocks_light(a_clock, started):
     _settle(started["app"])
     [icon] = _all(started, "widgetIcon")
     assert icon.property("ink").name() == "#e5484d"  # stopped by hand stays as it was
+
+
+def test_the_dead_mans_key_makes_the_stopwatch_flash(a_clock, started):
+    _stopwatch_view(a_clock)
+    started["engine"]._backend.checkWidgets()
+    _settle(started["app"])
+    started["engine"]._backend.hereSaid.emit()
+    _settle(started["app"])
+    [icon] = _all(started, "widgetIcon")
+    assert icon.property("flashes") == 1

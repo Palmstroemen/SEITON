@@ -25,7 +25,7 @@ KEEP_PROJECTS = 10  # the projects worked on last that the ledger remembers
 KEEP_DAYS = 31
 SHOWN_ITEMS = 10
 SHOWS = ("total", "week", "today")  # the time beside the projects worked on last (Time/recentShows)
-COMMANDS = ("start", "stop", "yes", "no")
+COMMANDS = ("start", "stop", "yes", "no", "here")  # here: the dead man's key (core/caps_lock.py)
 
 _WORDS = {
     "de": {"none": "Kein Projekt", "ask": "Arbeitest du noch an {project}?", "yes": "Ja", "no": "Nein",
@@ -248,6 +248,8 @@ def obey(clock, command: str, now: datetime) -> None:
         clock.stop(now)
     elif command in ("yes", "no"):
         clock.answer(command == "yes", now)
+    elif command == "here":
+        clock.here(now)
 
 
 def registration(place: Path, open_command: List[str], language: str = "de") -> Dict[str, Any]:

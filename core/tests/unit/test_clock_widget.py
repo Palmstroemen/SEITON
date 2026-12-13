@@ -321,3 +321,15 @@ def test_the_view_says_where_the_running_stretch_goes(tmp_path, ledger):
     assert view["booked"] == {"project": "/p/Küche", "since": t0.timestamp()}
     clock.stop(t0 + timedelta(minutes=6))
     assert "booked" not in cw.render(clock, ledger, t0 + timedelta(minutes=6), language="de")
+
+
+def test_here_is_a_command_of_the_clock(tmp_path, ledger):
+    clock = _clock(tmp_path, ledger)
+    t0 = datetime(2026, 12, 13, 9, 0)
+    (tmp_path / "w" / "commands").mkdir(parents=True)
+    (tmp_path / "w" / "commands" / "1-here").write_text("")
+    assert cw.take_commands(tmp_path / "w") == ["here"]
+    seen = []
+    clock.here = lambda now: seen.append(now)
+    cw.obey(clock, "here", t0)
+    assert seen == [t0]

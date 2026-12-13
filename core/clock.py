@@ -198,6 +198,18 @@ class Clock:
         self._begin(now, "manual")
         self._save(force=True)
 
+    def here(self, now: datetime) -> None:
+        """The dead man's key (Caps Lock twice, 2026-12-13): "I work here". A sign of work in the
+        active project - the hold begins anew, the minutes come back from the buffer - and a yes
+        to the question. It does not start a stopped clock."""
+        if self.project is None or self.state == "stopped":
+            return
+        self._sign = now
+        if self.state == "asks":
+            self.answer(True, now)
+        self._follow(now)
+        self._save(force=True)
+
     def stop(self, now: datetime) -> None:
         if self._running is not None:
             self._close(now)

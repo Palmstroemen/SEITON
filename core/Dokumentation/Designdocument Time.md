@@ -280,6 +280,16 @@ counting there. So the active project **holds only a while after the last sign o
 - a trace in it (4.6), as long as it is fresh, and the moment it goes stale;
 - Start by hand: a stretch counted by hand never goes to the buffer (rule 1).
 
+- **the dead man's key**: Caps Lock pressed twice (2026-12-13), "I work here". No program may
+  read another window's keys (under Wayland not at all), but the Caps Lock lamp is a file
+  everybody may read (`/sys/class/leds/<input>::capslock/brightness`): the Headline looks at it
+  every 40 ms (`apps/Headline/caps_watch.py`, `core/caps_lock.py`), and two turns within a
+  second are the double press - after it Caps Lock is as it was. It drops `here` for the clock
+  (`Clock.here`): the hold begins anew, minutes going to the buffer come back to the active
+  project, a question is answered yes; a stopped clock stays stopped. The stopwatch in the
+  Headline flashes. Not where no lamp can be read (a keyboard the kernel shows none for), nor
+  when Caps Lock is mapped to another key.
+
 A trace in another project is no sign for the active one: after an hour in Claude in SEITON
 with Gesundheit active, the minutes after the trace go to the buffer, not to Gesundheit. Coming
 back from a pause longer than the hold, the time goes to the buffer until a sign. The cost:

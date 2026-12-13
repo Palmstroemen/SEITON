@@ -18,6 +18,9 @@ Item {
     // How sure the clock is where the time goes (Designdocument Time.md, 4.8), while it counts:
     // the quiet colours of the SEITON logo, as the time screen's dial (2026-12-13).
     property string light: ""
+    // The dead man's key came through (Caps Lock twice): a flash, once each time it counts up.
+    property int flashes: 0
+    onFlashesChanged: if (flashes > 0) flash.restart()
     readonly property var lightColors: ({ green: "#b2e3bb", orange: "#ebd19c", red: "#e2402b" })
     readonly property color ink: warn ? warnColor : (beating && lightColors[light] ? lightColors[light] : color)
     signal opened(string widgetId)
@@ -68,6 +71,12 @@ Item {
             target: icon
             function onWarnChanged() { face.requestPaint() }
         }
+    }
+
+    SequentialAnimation {
+        id: flash
+        NumberAnimation { target: face; property: "scale"; to: 1.7; duration: 140; easing.type: Easing.OutQuad }
+        NumberAnimation { target: face; property: "scale"; to: 1.0; duration: 260; easing.type: Easing.InQuad }
     }
 
     // A heartbeat: two short beats, then rest.

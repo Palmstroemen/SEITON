@@ -46,7 +46,7 @@ from core.scope_api import ScopeApi, start_place  # noqa: E402  (start_place: sh
 from core.settings import Settings  # noqa: E402
 from daemon.lens_link import LensLink  # noqa: E402
 from apps.Headline.model import HeadlineModel  # noqa: E402
-from apps.Headline import idle_report, instance, last_place, popup_place, trace_report, widgets, x11_dock  # noqa: E402
+from apps.Headline import caps_watch, idle_report, instance, last_place, popup_place, trace_report, widgets, x11_dock  # noqa: E402
 from apps.Scope.Scope import ThemeIconProvider  # noqa: E402
 from apps.Scope.window_icon import seiton_icon  # noqa: E402
 
@@ -63,6 +63,7 @@ class HeadlineBackend(QObject):
     widgetsChanged = Signal()
     themeChanged = Signal()
     setupRequested = Signal()  # its own settings window (SettingsWindow.qml)
+    hereSaid = Signal()  # the dead man's key (Caps Lock twice): the stopwatch flashes
     # "Open the panel": at an anchor {x, y, width, height} (the applet's button), or None: at
     # the pointer (the launcher, the shortcut). From a later start (apps/Headline/instance.py).
     panelRequested = Signal("QVariant")
@@ -372,12 +373,19 @@ def main(argv: Optional[list] = None) -> int:
     # Where the person writes just now (Claude): the clock books the minutes there, the active
     # project stays (Designdocument Time.md, 4.6).
     trace = trace_report.TraceReport.start(trace_file())
+    # The dead man's key: Caps Lock twice is "I work here" for the clock (2026-12-13).
+    from core import clock_widget
+    caps = caps_watch.CapsWatch.start(clock_widget.folder())
+    if caps is not None:
+        caps.pressed.connect(backend.hereSaid.emit)
     if request is not None:
         QTimer.singleShot(0, lambda: backend.panelRequested.emit(to_logical(request["panel"], ratio)))
     from core.quit_on_signal import quit_on_sigterm
     quit_on_sigterm(app)  # kill/logout: link.close() below still unmounts the lens drive (O2)
     code = app.exec()
     trace.stop()
+    if caps is not None:
+        caps.stop()
     if idle is not None:
         idle.stop()
     server.close()

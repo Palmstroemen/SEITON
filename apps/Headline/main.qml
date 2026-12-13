@@ -14,6 +14,7 @@ Window {
     property var widgets: headline.widgets()
     // Widgets with an icon sit in the CWD's tab (WidgetIcon.qml), the others at the right.
     readonly property var iconWidgets: (widgets || []).filter(function(w) { return !!w.icon })
+    property int hereCount: 0  // Caps Lock twice: the stopwatch flashes once each time
     // A widget's counter counts on to the second (apps/Headline/widgets.py, counter).
     property real nowSeconds: Date.now() / 1000
     Timer {
@@ -108,6 +109,7 @@ Window {
     Connections {
         target: headline
         function onChanged() { line.refresh() }
+        function onHereSaid() { line.hereCount += 1 }
         function onThemeChanged() {
             line.theme = headline.colorScheme()
             line.embryoOpacity = headline.embryoOpacity()
@@ -307,6 +309,7 @@ Window {
                         beating: modelData.state === "active"
                         warn: !!modelData.warn
                         light: modelData.light || ""
+                        flashes: line.hereCount
                         off: modelData.state === "off"
                         tip: off ? qsTr("%1 is not running - a click opens it").arg(modelData.name)
                                  : (modelData.tooltip || modelData.text)

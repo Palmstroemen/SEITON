@@ -653,3 +653,41 @@ def test_the_running_stretch_says_where_it_is_booked(held):
     assert held.booked() == (CLAUDE, at(3))
     held.stop(at(5))
     assert held.booked() is None
+
+
+# --- the dead man's key: Caps Lock twice, "I work here" (2026-12-13) ----------------------------
+
+def test_here_is_a_sign_of_work_in_the_active_project(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    _ticks(held, 1, 12)
+    assert held.certainty(at(12)) == "orange"
+    held.here(at(12))
+    assert held.certainty(at(12)) == "green"
+    _ticks(held, 13, 26)  # the hold begins anew at 9:12: no buffer before 9:27
+    held.stop(at(26))
+    assert [p for p, _person, _s in writer.written] == [KITCHEN]
+
+
+def test_here_brings_the_minutes_back_from_the_buffer(held, writer):
+    held.set_project(KITCHEN, "anna", at(0))
+    _ticks(held, 1, 20)
+    held.here(at(20))
+    _ticks(held, 21, 25)
+    held.stop(at(25))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), minutes(15)), (BUFFER, time(9, 15), minutes(5)), (KITCHEN, time(9, 20), minutes(5))]
+
+
+def test_here_answers_the_question_yes(held):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.tick(at(6), idle(6), inhibited=True)
+    assert held.state == "asks"
+    held.here(at(7))
+    assert held.state == "runs"
+
+
+def test_here_does_not_start_a_stopped_clock(held):
+    held.set_project(KITCHEN, "anna", at(0))
+    held.stop(at(1))
+    held.here(at(2))
+    assert held.state == "stopped"
