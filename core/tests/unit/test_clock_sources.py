@@ -242,3 +242,34 @@ def test_no_or_a_broken_file_is_no_project(tmp_path, text):
 def test_the_file_lies_in_the_runtime_folder(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     assert cs.active_file() == tmp_path / "seiton" / "active-project.json"
+
+
+# --- the trace of work (4.6): the Headline tells the clock where the person last wrote ---------
+
+def test_a_fresh_trace_is_read(tmp_path):
+    place = tmp_path / "trace.json"
+    cs.write_trace(place, Path("/p/SEITON"), "oliver", at=1000.0, now=1010.0)
+    trace = cs.HeadlineTrace(place, now=lambda: 1150.0)
+    assert trace() == (Path("/p/SEITON"), "oliver")
+
+
+def test_a_trace_older_than_the_hold_time_is_none(tmp_path):
+    place = tmp_path / "trace.json"
+    cs.write_trace(place, Path("/p/SEITON"), "oliver", at=1000.0, now=1300.0)
+    assert cs.HeadlineTrace(place, now=lambda: 1000.0 + 5 * 60 + 1)() is None
+
+
+def test_a_headline_gone_is_not_believed(tmp_path):
+    place = tmp_path / "trace.json"
+    cs.write_trace(place, Path("/p/SEITON"), "oliver", at=1000.0, now=1000.0)
+    assert cs.HeadlineTrace(place, now=lambda: 1000.0 + cs.HeadlineTrace.STALE + 1)() is None
+
+
+def test_a_prompt_in_no_project_is_no_trace_and_broken_files_are_none(tmp_path):
+    place = tmp_path / "trace.json"
+    cs.write_trace(place, None, "", at=1000.0, now=1000.0)
+    assert cs.HeadlineTrace(place, now=lambda: 1010.0)() is None
+    place.write_text('{"project": 3, "at": "x"}', encoding="utf-8")
+    assert cs.HeadlineTrace(place, now=lambda: 1010.0)() is None
+    assert cs.HeadlineTrace(tmp_path / "none.json")() is None
+    assert cs.trace_file().name == "trace.json" and cs.trace_file().parent == cs.active_file().parent

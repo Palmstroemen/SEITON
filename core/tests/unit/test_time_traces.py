@@ -3,7 +3,9 @@ Claude transcripts give time and folder; the time between two prompts goes to th
 second, at most the hold time; what the time files already hold is not counted again."""
 
 import json
+import os
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -302,3 +304,46 @@ def test_parts_with_a_minute_between_are_not_joined_over_it(tmp_path):
     time_traces.write_regiven(time_traces.regive(prompts, preset, hold=H, person_of=person), language="de")
     held = [s for p in (preset, a) for s in time_log.read(time_log.time_file(p, "oliver")).stretches]
     assert sum((s.duration for s in held), timedelta(0)) == timedelta(minutes=20)
+
+
+# --- watching live (4.6): only what is new at the end of the transcripts ---------------------
+
+def _append(path, *lines, touched="2026-12-13T10:00:00"):
+    with path.open("a", encoding="utf-8") as handle:
+        for line in lines:
+            handle.write(line + "\n")
+    stamp = _at(touched).timestamp()  # as if written then, whatever the real time
+    os.utime(path, (stamp, stamp))
+
+
+def test_the_watch_finds_the_newest_prompt_and_reads_only_what_came(tmp_path):
+    folder = tmp_path / "claude" / "-p"
+    folder.mkdir(parents=True)
+    session = folder / "s.jsonl"
+    _append(session, _line(uuid="a", at="2026-12-13T10:00:00", cwd="/w/a"))
+    watch = time_traces.ClaudeWatch(tmp_path / "claude")
+    now = _at("2026-12-13T10:01:00")
+    assert watch.poll(now) == Prompt(_at("2026-12-13T10:00:00"), Path("/w/a"))
+    _append(session, _line(uuid="b", kind="assistant", at="2026-12-13T10:02:00", cwd="/w/a"))
+    other = tmp_path / "claude" / "-q"
+    other.mkdir()
+    _append(other / "t.jsonl", _line(uuid="c", at="2026-12-13T10:03:00", cwd="/w/b"))
+    assert watch.poll(_at("2026-12-13T10:03:10")).folder == Path("/w/b")
+    assert watch.poll(_at("2026-12-13T10:03:20")).folder == Path("/w/b")  # nothing new
+
+
+def test_the_watch_skips_old_transcripts_and_waits_for_a_whole_line(tmp_path):
+    folder = tmp_path / "claude" / "-p"
+    folder.mkdir(parents=True)
+    old = folder / "old.jsonl"
+    _append(old, _line(uuid="a", at="2026-12-01T10:00:00", cwd="/w/a"))
+    os.utime(old, (0, 0))  # untouched for long: not read at all
+    watch = time_traces.ClaudeWatch(tmp_path / "claude")
+    assert watch.poll(_at("2026-12-13T10:00:00")) is None
+    line = _line(uuid="b", at="2026-12-13T10:00:00", cwd="/w/b")
+    with old.open("a", encoding="utf-8") as handle:
+        handle.write(line[:20])  # being written just now
+    assert watch.poll(_at("2026-12-13T10:00:05")) is None
+    with old.open("a", encoding="utf-8") as handle:
+        handle.write(line[20:] + "\n")
+    assert watch.poll(_at("2026-12-13T10:00:10")).folder == Path("/w/b")

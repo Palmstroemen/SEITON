@@ -12,6 +12,10 @@
 #   paused   the pause limit passed; the next input resumes (or a click, without auto resume)
 #   stopped  stopped by hand; only start() counts again
 #
+# Where the minutes go (4.6): to the active project, unless a fresh trace says the person writes
+# in another one just now (attribute(), told by the Headline from the Claude transcripts). A
+# trace switches only the booking, never the active project, and it is no input.
+#
 # The running stretch lives in a small file on the computer (store), written at most once a
 # minute, so a crash loses at most a minute and the project's file only changes when a
 # stretch closes. Stretches a project cannot take now (a cloud folder away) are kept there too
@@ -25,7 +29,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core import time_log as tl
 from core.brand import CONFIG_DIR
@@ -36,6 +40,8 @@ logger = logging.getLogger(__name__)
 Writer = Callable[[Path, str, tl.Stretch], Any]
 SAVE_EVERY = timedelta(minutes=1)
 INPUT_WOBBLE = timedelta(seconds=1)
+TRACE_NOTE = "Claude-Spur"  # the note of a row booked by a trace, not by the active project
+Trace = Optional[Tuple[Optional[Path], str]]  # (project, person); project None: one it cannot write
 
 
 @dataclass(frozen=True)
@@ -93,6 +99,9 @@ class _Running:
     begin: datetime
     activity: datetime  # the last input (or confirmation) that counts
     kind: str
+    project: Optional[Path] = None  # where it is booked: the active project, or a trace's
+    person: str = ""
+    note: str = ""
 
 
 @dataclass
@@ -112,6 +121,7 @@ class Clock:
         self._saved_activity: Optional[datetime] = None
         self._last_tick: Optional[datetime] = None  # a long gap since: the computer slept
         self._told_later: set = set()  # stretches already reported as waiting
+        self._trace: Trace = None  # a fresh trace (4.6), None without
 
     # --- what one does ---------------------------------------------------------------------
 
@@ -126,6 +136,25 @@ class Clock:
                 self.state = "stands"
         elif self.state != "stopped":
             self._begin(now, "auto")
+        self._save(force=True)
+
+    def attribute(self, trace: Trace, now: datetime) -> None:
+        """A fresh trace (project, person) or none (None): from now on the minutes go there.
+        A running stretch closes and goes on in the other project; no input, no state change."""
+        if trace == self._trace:
+            return
+        self._trace = (Path(trace[0]) if trace[0] is not None else None, trace[1]) if trace else None
+        running = self._running
+        if running is None or self.state not in ("runs", "asks"):
+            return
+        project, person, note = self._target()
+        if (project, person, note) == (running.project, running.person, running.note):
+            return
+        asked = self._asked
+        self._close(now)
+        self._running = _Running(begin=now, activity=running.activity, kind=running.kind,
+                                 project=project, person=person, note=note)
+        self._asked = asked
         self._save(force=True)
 
     def start(self, now: datetime) -> None:
@@ -209,9 +238,12 @@ class Clock:
         state = data.get("state", "stands")
         running = data.get("running")
         if running:
+            booked = running.get("project", project)  # stores of before: the active project
             self._running = _Running(begin=_like(datetime.fromisoformat(running["begin"]), now),
                                      activity=_like(datetime.fromisoformat(running["activity"]), now),
-                                     kind=running["kind"])
+                                     kind=running["kind"], project=Path(booked) if booked else None,
+                                     person=running.get("person", self.person),
+                                     note=running.get("note", ""))
             self._pause(self._running.activity)
         elif state == "stopped" and self.project is not None:
             self.state = "stopped"
@@ -233,8 +265,14 @@ class Clock:
             asked = self._asked if self.state == "asks" else None
             self._pause(asked or self._running.activity)
 
+    def _target(self) -> Tuple[Optional[Path], str, str]:
+        if self._trace is not None:
+            return self._trace[0], self._trace[1], TRACE_NOTE
+        return self.project, self.person, ""
+
     def _begin(self, now: datetime, kind: str) -> None:
-        self._running = _Running(begin=now, activity=now, kind=kind)
+        project, person, note = self._target()
+        self._running = _Running(begin=now, activity=now, kind=kind, project=project, person=person, note=note)
         self._asked = None
         self.state = "runs"
 
@@ -245,13 +283,13 @@ class Clock:
 
     def _close(self, end: datetime) -> None:
         running, self._running, self._asked = self._running, None, None
-        if running is None or self.project is None:
-            return
+        if running is None or running.project is None:
+            return  # no project, or one the clock cannot write
         duration = end - running.begin
         if duration < self.settings.shortest:
             return
-        for stretch in tl.split_days(running.begin, duration, kind=running.kind):
-            self.pending.append(_to_json(self.project, self.person, stretch))
+        for stretch in tl.split_days(running.begin, duration, kind=running.kind, note=running.note):
+            self.pending.append(_to_json(running.project, running.person, stretch))
         self._retry()
 
     def _retry(self) -> None:
@@ -287,7 +325,9 @@ class Clock:
                 "person": self.person, "pending": self.pending,
                 "running": None if self._running is None else {
                     "begin": self._running.begin.isoformat(),
-                    "activity": self._running.activity.isoformat(), "kind": self._running.kind}}
+                    "activity": self._running.activity.isoformat(), "kind": self._running.kind,
+                    "project": str(self._running.project) if self._running.project else None,
+                    "person": self._running.person, "note": self._running.note}}
         self.store.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.store.with_name(f".{self.store.name}.writing")
         temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")

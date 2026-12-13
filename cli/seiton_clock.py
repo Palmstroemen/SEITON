@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO))
 from core import clock_widget as cw  # noqa: E402
 from core import sandbox as sb  # noqa: E402
 from core.clock import default_store  # noqa: E402
-from core.clock_sources import active_file, idle_file, kde_lock_after  # noqa: E402
+from core.clock_sources import active_file, idle_file, kde_lock_after, trace_file  # noqa: E402
 from core.programs import role_for  # noqa: E402
 from core.settings import Settings  # noqa: E402
 
@@ -109,6 +109,7 @@ def sandboxed(projects_root: Path, *, python: str, settings: Settings, mount: Pa
                "--store", str(sb.INSIDE / "state" / store.name),
                "--active", str(sb.INSIDE / "run" / active.name), "--widget", str(sb.INSIDE / "widget"),
                "--idle-file", str(sb.INSIDE / "run" / idle_file().name),
+               "--trace-file", str(sb.INSIDE / "run" / trace_file().name),
                *clock_arguments(settings), *lock_arguments()]
     return sb.command(program, place=place, binds=binds, env={"PYTHONPATH": str(REPO), **session_environment()},
                       info_fd=info_fd)

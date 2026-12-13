@@ -235,6 +235,28 @@ The clock reads the transcripts from outside the sandbox: the launcher (or the H
 them and hands the clock only "time, folder" in a file beside the active project, as with
 `idle.json` (4.2). The clock never gets the transcripts themselves.
 
+Built (2026-12-13):
+
+- **Headline** (`apps/Headline/trace_report.py`): every 15 seconds `ClaudeWatch`
+  (`core/time_traces.py`) reads only what came at the end of the transcripts since the last
+  look; a transcript met first only from its last 256 KB, and not at all when untouched for
+  longer than the hold time (they are gigabytes). The newest own prompt's folder gives the
+  nearest project and its person; that, with the prompt's time, goes to `trace.json` beside
+  the active project (`write_trace`), anew each beat, taken away at the Headline's end.
+- **Clock**: `HeadlineTrace` reads it in the sandbox (the same read-only folder as `idle.json`);
+  a trace counts while its prompt is younger than the hold time (5 minutes) and the Headline
+  wrote within 3 minutes. `Clock.attribute()` closes the running stretch and goes on in the
+  trace's project, kind unchanged, note `Claude-Spur`; back to the active project when the
+  trace is stale. A trace is no input: a paused clock stays paused. The running stretch keeps
+  its project in the store, so a crash writes it where it belonged.
+- **Live the hold looks forward**: the minutes after a prompt (reading the answer, writing the
+  next) go to its project. Adding the past (4.9) counts the minutes before a prompt; both are
+  estimates of the same thing and meet where the person works steadily in one project.
+- **A prompt in no project**: no trace, the active project counts (until the buffer, 4.7).
+- **A project outside the clock's root** (it cannot write there, e.g. `~/Development` while
+  the root is `~/Dokumente`): those minutes are not counted live; `seiton time backfill`
+  adds them later from the transcripts, because no clock row covers them.
+
 ### 4.7 The buffer
 
 Time with input but without a sure project is not lost and not guessed into a project: it goes

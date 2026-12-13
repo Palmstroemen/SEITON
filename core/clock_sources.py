@@ -294,6 +294,55 @@ class IdleTime:
         return None
 
 
+# --- the trace of work (4.6) -----------------------------------------------------------------
+
+TRACE_HOLD = 300.0  # seconds a prompt holds its project
+
+
+def trace_file() -> Path:
+    """Where the Headline tells the clock in which project the person wrote last: beside the
+    active project (inside the clock's sandbox the same read-only folder)."""
+    return active_file().with_name("trace.json")
+
+
+def write_trace(place: Path, project: Optional[Path], person: str, *, at: float, now: float) -> None:
+    """project: the nearest project of the last prompt's folder (None: in no project); at: when
+    the prompt was written; now: when this was written (the Headline writes it anew each beat)."""
+    place.parent.mkdir(parents=True, exist_ok=True)
+    temporary = place.with_name(f".{place.name}.writing")
+    temporary.write_text(json.dumps({"project": str(project) if project else None, "person": person,
+                                     "at": at, "written": now}, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporary, place)
+
+
+class HeadlineTrace:
+    """The fresh trace, as the Headline writes it (write_trace): (project, person), or None
+    when the last prompt is older than the hold time, lay in no project, or the Headline is
+    gone (a word older than STALE, as with the idle time)."""
+    STALE = HeadlineIdle.STALE
+
+    def __init__(self, place: Path, now: Callable[[], float] = time.time, hold: float = TRACE_HOLD) -> None:
+        self.place = Path(place)
+        self.now = now
+        self.hold = hold
+
+    def __call__(self) -> Optional[Tuple[Path, str]]:
+        try:
+            data = json.loads(self.place.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        project, person, at, written = (data.get("project"), data.get("person"), data.get("at"),
+                                        data.get("written"))
+        if not isinstance(project, str) or not project or not _number(at) or not _number(written):
+            return None
+        now = self.now()
+        if now - written > self.STALE or now - at > self.hold:
+            return None
+        return Path(project), person if isinstance(person, str) else ""
+
+
 # --- a video ---------------------------------------------------------------------------------
 
 _IDLE_FLAG = "8"  # GsmInhibitorFlag "idle": a program keeps the session from going idle

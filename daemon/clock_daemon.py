@@ -15,14 +15,14 @@ import sys
 import threading
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core import clock_widget as cw  # noqa: E402
 from core.clock import Clock, ClockSettings, default_store, file_writer, local_now  # noqa: E402
-from core.clock_sources import (KDE_LOCK_AFTER, HeadlineIdle, IdleTime, Inhibited, active_file, idle_file,  # noqa: E402
-                                read_active)
+from core.clock_sources import (KDE_LOCK_AFTER, HeadlineIdle, HeadlineTrace, IdleTime, Inhibited,  # noqa: E402
+                                active_file, idle_file, read_active, trace_file)
 
 logger = logging.getLogger(__name__)
 TICK = 15.0  # seconds
@@ -47,7 +47,8 @@ class ClockService:
 
     def __init__(self, clock: Clock, *, active: Path, idle: Callable[[], Optional[timedelta]],
                  inhibited: Callable[[], bool], now: Callable[[], datetime] = local_now,
-                 widget: Optional[Widget] = None, projects_root: Optional[Path] = None) -> None:
+                 widget: Optional[Widget] = None, projects_root: Optional[Path] = None,
+                 trace: Callable[[], Optional[Tuple[Path, str]]] = lambda: None) -> None:
         self.clock = clock
         self.active = active
         self.idle = idle
@@ -55,6 +56,8 @@ class ClockService:
         self.now = now
         self.widget = widget
         self.projects_root = Path(projects_root) if projects_root is not None else None
+        self.trace = trace  # where the person wrote just now (4.6), None without a fresh trace
+        self._traced: Optional[Path] = None
         self._seen = (None, "")
         self._outside_said: set = set()
         self._idle_unknown_said = False
@@ -88,6 +91,18 @@ class ClockService:
             logger.warning("clock.outside project=%s root=%s: not counted", project, self.projects_root)
         return None
 
+    def _attribute(self, now: datetime) -> None:
+        """A fresh trace books the minutes to its project; one the clock cannot write (outside
+        its root) is not counted - adding the past fills it in later."""
+        trace = self.trace()
+        if trace is not None and self._inside(trace[0]) is None:
+            trace = (None, "")
+        self.clock.attribute(trace, now)
+        project = trace[0] if trace is not None else None
+        if project is not None and project != self._traced and self.widget is not None:
+            self.widget.ledger.seen(project, now, trace[1])
+        self._traced = project
+
     def step(self) -> None:
         now = self.now()
         self.clock.wake(now)  # first: a switch right after waking must not count the sleep
@@ -98,6 +113,7 @@ class ClockService:
             self.clock.set_project(project, person, now)
             if project is not None and self.widget is not None:
                 self.widget.ledger.seen(project, now, person)
+        self._attribute(now)
         idle = self.idle()
         if idle is None:
             # No source answers: the clock cannot see a pause, only a switch of project.
@@ -141,6 +157,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--no-dead-man", action="store_true")
     parser.add_argument("--idle-file", type=Path, default=None,
                         help="where the Headline tells since when no input came (Wayland)")
+    parser.add_argument("--trace-file", type=Path, default=None,
+                        help="where the Headline tells in which project the person wrote last")
     parser.add_argument("--lock-after", type=float, default=KDE_LOCK_AFTER.total_seconds() / 60,
                         help="KDE: minutes from the last input to the screen lock (0: locked by hand)")
     args = parser.parse_args(argv)
@@ -163,7 +181,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     spent=spent, shows=args.recent)
     service = ClockService(clock, active=args.active or active_file(), idle=idle_time(args.lock_after, args.idle_file or idle_file()),
                            inhibited=Inhibited(),
-                           widget=widget, projects_root=args.projects_root)
+                           widget=widget, projects_root=args.projects_root,
+                           trace=HeadlineTrace(args.trace_file or trace_file()))
 
     ending = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):

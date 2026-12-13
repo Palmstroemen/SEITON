@@ -55,6 +55,27 @@ def _is_own_prompt(record: dict) -> bool:
     return False
 
 
+def _prompt_of(line: str) -> Optional[Tuple[str, Prompt]]:
+    """(uuid, prompt) when the line is one of the person's own prompts."""
+    # Cheap first look: most lines are tool results and requests, some very long.
+    if '"type":"user"' not in line and '"type": "user"' not in line:
+        return None
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(record, dict) or not _is_own_prompt(record):
+        return None
+    uuid, stamp, cwd = record.get("uuid"), record.get("timestamp"), record.get("cwd")
+    if not uuid or not stamp or not cwd:
+        return None
+    try:
+        at = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone()
+    except ValueError:
+        return None
+    return str(uuid), Prompt(at, Path(cwd))
+
+
 def claude_prompts(root: Path = CLAUDE_ROOT) -> List[Prompt]:
     """The person's own prompts in all transcripts below root, each once, oldest first."""
     seen = set()
@@ -66,26 +87,72 @@ def claude_prompts(root: Path = CLAUDE_ROOT) -> List[Prompt]:
             continue
         with handle:
             for line in handle:
-                # Cheap first look: most lines are tool results and requests, some very long.
-                if '"type":"user"' not in line and '"type": "user"' not in line:
+                found = _prompt_of(line)
+                if found is None or found[0] in seen:
                     continue
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(record, dict) or not _is_own_prompt(record):
-                    continue
-                uuid, stamp, cwd = record.get("uuid"), record.get("timestamp"), record.get("cwd")
-                if not uuid or not stamp or not cwd or uuid in seen:
-                    continue
-                try:
-                    at = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone()
-                except ValueError:
-                    continue
-                seen.add(uuid)
-                prompts.append(Prompt(at, Path(cwd)))
+                seen.add(found[0])
+                prompts.append(found[1])
     prompts.sort(key=lambda p: p.at)
     return prompts
+
+
+class ClaudeWatch:
+    """The newest own prompt, watched live (4.6): each poll reads only what came at the end of
+    the transcripts since the last one. A transcript met first is read from its last TAIL bytes,
+    and not at all when untouched for longer than the hold time - they are gigabytes."""
+    TAIL = 256 * 1024
+
+    def __init__(self, root: Path = CLAUDE_ROOT, hold: timedelta = HOLD) -> None:
+        self.root = Path(root)
+        self.hold = hold
+        self.latest: Optional[Prompt] = None
+        self._offsets: Dict[Path, int] = {}
+
+    def poll(self, now: datetime) -> Optional[Prompt]:
+        for path in self.root.glob("*/*.jsonl"):
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            offset = self._offsets.get(path)
+            if offset is None or stat.st_size < offset:  # met first, or written anew
+                if datetime.fromtimestamp(stat.st_mtime).astimezone() < now - self.hold:
+                    self._offsets[path] = stat.st_size
+                    continue
+                offset = max(0, stat.st_size - self.TAIL)
+                self._offsets[path] = offset
+                if offset:
+                    offset = self._after_line(path, offset)
+                    self._offsets[path] = offset
+            if stat.st_size > offset:
+                self._read(path, offset)
+        return self.latest
+
+    def _after_line(self, path: Path, offset: int) -> int:
+        """Where the first whole line after offset begins (a tail starts mid-line)."""
+        try:
+            with path.open("rb") as handle:
+                handle.seek(offset)
+                handle.readline()
+                return handle.tell()
+        except OSError:
+            return offset
+
+    def _read(self, path: Path, offset: int) -> None:
+        try:
+            with path.open("rb") as handle:
+                handle.seek(offset)
+                data = handle.read()
+        except OSError:
+            return
+        whole = data.rfind(b"\n") + 1  # a line still being written waits for the next poll
+        if not whole:
+            return
+        self._offsets[path] = offset + whole
+        for raw in data[:whole].splitlines():
+            found = _prompt_of(raw.decode("utf-8", errors="replace"))
+            if found is not None and (self.latest is None or found[1].at > self.latest.at):
+                self.latest = found[1]
 
 
 # --- from prompts to pieces of time ---------------------------------------------------------

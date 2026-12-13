@@ -360,3 +360,52 @@ def test_through_the_drive_it_writes_only_the_persons_file(tmp_path):
     finally:
         folder.chmod(0o755)
     assert ck.tl.read(folder / "Oliver.md").stretches == [stretch]
+
+
+# --- the trace of work (4.6) --------------------------------------------------------------------
+
+def test_a_step_books_to_a_fresh_trace_and_keeps_the_active_project(service):
+    svc, written, now, _idle, active = service
+    trace = {"value": None}
+    svc.trace = lambda: trace["value"]
+    cs.write_active(active, Path("/p/Küche"), "Oliver")
+    svc.step()
+    _run(svc, now, 5)
+    trace["value"] = (Path("/p/Claude"), "Oliver")
+    _run(svc, now, 3)
+    trace["value"] = None
+    _run(svc, now, 2)
+    svc.clock.stop(now.value)
+    # Each change is seen at the next step, 15 seconds on.
+    assert [(p, s.duration) for p, _o, s in written] == [
+        (Path("/p/Küche"), timedelta(minutes=5.25)), (Path("/p/Claude"), timedelta(minutes=3)),
+        (Path("/p/Küche"), timedelta(minutes=1.75))]
+    assert svc.clock.project == Path("/p/Küche")
+
+
+def test_a_trace_outside_the_projects_root_is_not_counted(tmp_path):
+    written = []
+    clock = ck.Clock(writer=lambda p, person, s: written.append((p, person, s)), store=tmp_path / "c.json")
+    now = Now()
+    active = tmp_path / "active-project.json"
+    root = Path("/home/o/Dokumente")
+    svc = daemon.ClockService(clock, active=active, idle=lambda: timedelta(0), inhibited=lambda: False,
+                              now=now, projects_root=root,
+                              trace=lambda: (Path("/home/o/Development/Tesserakt"), "o"))
+    cs.write_active(active, root / "SEITON", "o")
+    svc.step()
+    _run(svc, now, 10)
+    svc.clock.stop(now.value)
+    assert written == []  # adding the past fills it in later (seiton time backfill)
+
+
+def test_in_the_sandbox_the_trace_file_is_read_where_the_active_project_is(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
+    from core.settings import Settings
+    place = sb.Place(home=tmp_path / "home", runtime=tmp_path / "run", dbus="")
+    command = launcher.sandboxed(tmp_path / "Projekte", python="/usr/bin/python3", settings=Settings(),
+                                 mount=launcher.drive_place(str(tmp_path / "run")), place=place)
+    program = command[command.index("--") + 1:]
+    assert program[program.index("--trace-file") + 1] == str(sb.INSIDE / "run" / cs.trace_file().name)

@@ -434,3 +434,70 @@ def test_a_wobbling_idle_time_does_not_wake_the_paused_clock(clock, writer):
     assert clock.state == "paused"
     clock.tick(at(17), idle(0.1))  # a real input
     assert clock.state == "runs"
+
+
+# --- traces of work (4.6): the minutes go where the person writes ------------------------------
+
+CLAUDE = Path("/p/Claude-Projekt")
+
+
+def test_a_fresh_trace_books_to_its_project_without_switching_the_active_one(clock, writer):
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.tick(at(10), idle(0))
+    clock.attribute((CLAUDE, "anna"), at(10))
+    clock.tick(at(14), idle(0))
+    clock.attribute(None, at(14))  # the trace is stale: back to the active project
+    clock.tick(at(17), idle(0))
+    clock.tick(at(20), idle(0))
+    clock.stop(at(20))
+    assert [(p, s.start, s.duration, s.note) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), timedelta(minutes=10), ""),
+        (CLAUDE, time(9, 10), timedelta(minutes=4), ck.TRACE_NOTE),
+        (KITCHEN, time(9, 14), timedelta(minutes=6), "")]
+    assert clock.project == KITCHEN
+    assert clock.view(at(20))["project"] == KITCHEN
+
+
+def test_a_trace_is_no_input(clock, writer):
+    # Paused: a trace that comes or goes does not start the clock; the next input does,
+    # and counts to the trace's project while it is fresh.
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.tick(at(10), idle(10))
+    assert clock.state == "paused"
+    clock.attribute((CLAUDE, "anna"), at(11))
+    assert clock.state == "paused"
+    clock.tick(at(12), idle(0))
+    clock.tick(at(14), idle(0))
+    clock.stop(at(14))
+    assert [(p, s.start) for p, _person, s in writer.written][-1] == (CLAUDE, time(9, 12))
+
+
+def test_the_same_trace_again_changes_nothing(clock, writer):
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.attribute((CLAUDE, "anna"), at(0.5))  # half a minute in the kitchen: a glance
+    clock.attribute((CLAUDE, "anna"), at(3))
+    clock.stop(at(5))
+    assert [(p, s.duration) for p, _person, s in writer.written] == [(CLAUDE, timedelta(minutes=4.5))]
+
+
+def test_a_trace_into_a_project_the_clock_cannot_write_is_not_counted(clock, writer):
+    # (None, ""): a project outside the clock's root; adding the past fills it in later.
+    clock.set_project(KITCHEN, "anna", at(0))
+    clock.attribute((None, ""), at(5))
+    clock.tick(at(9), idle(0))
+    clock.attribute(None, at(9))
+    clock.stop(at(12))
+    assert [(p, s.start, s.duration) for p, _person, s in writer.written] == [
+        (KITCHEN, time(9, 0), timedelta(minutes=5)), (KITCHEN, time(9, 9), timedelta(minutes=3))]
+
+
+def test_a_running_trace_stretch_survives_a_crash(writer, tmp_path):
+    first = ck.Clock(writer=writer, store=tmp_path / "clock.json")
+    first.set_project(KITCHEN, "anna", at(0))
+    first.attribute((CLAUDE, "anna"), at(1))
+    first.tick(at(3), idle(0))
+    first._save(force=True)
+    second = ck.Clock(writer=writer, store=tmp_path / "clock.json")
+    second.recover(at(30))
+    assert [(p, s.duration, s.note) for p, _person, s in writer.written][-1] == (
+        CLAUDE, timedelta(minutes=2), ck.TRACE_NOTE)
