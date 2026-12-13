@@ -14,7 +14,8 @@ Item {
     property bool stopped: false    // stopped by hand: said under it, in red
     property string stoppedText: ""
     // How sure the clock is where the time goes (Designdocument Time.md, 4.8): green all clear,
-    // orange getting unsure, red into the buffer; grey when it stands. Said under the time too.
+    // orange getting unsure, red into the buffer; grey when it stands. Unless green, the reason
+    // stands in the dial's upper half, on two lines (2026-12-13).
     property string light: "green"
     property string lightText: ""
     // The quiet colours of the SEITON logo (assets/brand/seiton-icon.svg; 2026-12-13).
@@ -97,6 +98,32 @@ Item {
         }
     }
 
+    Rectangle {  // why it is not green, in the upper half, on two lines - on a dark field, so it
+                 // reads also over its own colour's wedge
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: -dial.height * 0.2
+        width: lightLine.paintedWidth + 12
+        height: lightLine.paintedHeight + 6
+        radius: 4
+        color: dial.theme.panel || "#1b1d24"
+        opacity: 0.88
+        visible: lightLine.visible
+    }
+    Text {
+        id: lightLine
+        objectName: "dialLight"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: -dial.height * 0.2
+        horizontalAlignment: Text.AlignHCenter
+        visible: dial.running && !dial.stopped && dial.lightText !== "" && dial.light !== "green"
+        text: dial.lightText
+        color: dial.wedgeColor
+        font.pixelSize: 12
+        font.bold: true
+    }
+
     Column {  // the time today, h:mm, in the middle
         anchors.centerIn: parent
         anchors.verticalCenterOffset: dial.height * 0.18
@@ -116,17 +143,6 @@ Item {
             color: dial.theme.setupMuted || "#9aa0ad"
             font.pixelSize: 12
             style: Text.Outline  // readable on the light wedge too
-            styleColor: dial.theme.panel || "#1b1d24"
-        }
-        Text {
-            objectName: "dialLight"
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: dial.running && !dial.stopped && dial.lightText !== "" && dial.light !== "green"
-            text: dial.lightText
-            color: dial.wedgeColor
-            font.pixelSize: 13
-            font.bold: true
-            style: Text.Outline  // on its own colour's wedge
             styleColor: dial.theme.panel || "#1b1d24"
         }
         Text {

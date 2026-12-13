@@ -326,9 +326,9 @@ The clock knows how sure its booking is, and says it, in the dial (5) and the wi
 Built (2026-12-13): `Clock.certainty()` gives the colour; orange also when the active project
 is past half its hold (4.7), red also for a trace into a project the clock cannot write. The
 Headline hands on when the trace's prompt was written (`HeadlineTrace.at`), so the trace's age
-is known while it stays the same. The widget's view carries `light` and `lightText` ("wird
-unsicher", "geht in den Puffer"); the time screen colours its dial with them. The colours are
-the quiet ones of the SEITON logo (`assets/brand/seiton-icon.svg`): green `#b2e3bb`, sand
+is known while it stays the same. The widget's view carries `light` and `lightText`
+("Projektzuordnung wird ungewiss", "Zeit geht in den Puffer"); the time screen colours its dial
+with them and says the reason on two lines in the dial's upper half. The colours are the quiet ones of the SEITON logo (`assets/brand/seiton-icon.svg`): green `#b2e3bb`, sand
 `#ebd19c`, red `#e2402b`. The stopwatch in the Headline's title line takes the same colours
 while it counts (`light` in the widget's view, `apps/Headline/widgets.py`); stopped by hand it
 stays red and struck through, calm it stays pale. Unless green, its tooltip says why.

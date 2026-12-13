@@ -359,9 +359,9 @@ def test_without_a_buffer_there_is_nothing_to_ask(world, tmp_path):
 def test_now_says_how_sure_the_clock_is(model, world):
     world["widget"].mkdir(parents=True)
     (world["widget"] / "view.json").write_text(json.dumps(
-        {"text": "Küche · 1:30", "state": "active", "items": [], "light": "red", "lightText": "geht in den Puffer"}))
+        {"text": "Küche · 1:30", "state": "active", "items": [], "light": "red", "lightText": "Zeit geht\nin den Puffer"}))
     now = model.now()
-    assert now["light"] == "red" and now["lightText"] == "geht in den Puffer"
+    assert now["light"] == "red" and now["lightText"] == "Zeit geht\nin den Puffer"
     (world["widget"] / "view.json").write_text(json.dumps({"text": "Küche", "state": "active", "items": []}))
     assert model.now()["light"] == "grey"  # a clock of before says nothing: no colour
 

@@ -358,7 +358,7 @@ def test_the_dial_takes_the_colour_of_the_light(started):
     for light, colour in (("green", "#b2e3bb"), ("orange", "#ebd19c"), ("red", "#e2402b")):  # the logo's
         dial.setProperty("light", light)
         assert dial.property("wedgeColor").name() == colour
-    dial.setProperty("lightText", "geht in den Puffer")
+    dial.setProperty("lightText", "Zeit geht\nin den Puffer")
     started["app"].processEvents()
     assert _named(started, "dialLight")[0].property("visible")
     dial.setProperty("running", False)

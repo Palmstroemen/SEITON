@@ -33,13 +33,13 @@ _WORDS = {
            "spentHere": "heute {time} h",
            "stoppedTip": "Von Hand gestoppt: es wird nicht gezählt, bis du Start drückst.",
            "pausedTip": "Pause: die nächste Eingabe zählt weiter.",
-           "orange": "wird unsicher", "red": "geht in den Puffer"},
+           "orange": "Projektzuordnung\nwird ungewiss", "red": "Zeit geht\nin den Puffer"},
     "en": {"none": "No project", "ask": "Still working on {project}?", "yes": "Yes", "no": "No",
            "name": "Time", "stopped": "stopped", "spent": "{project}: {time} h today",
            "spentHere": "{time} h today",
            "stoppedTip": "Stopped by hand: nothing is counted until you press Start.",
            "pausedTip": "Pause: the next input counts on.",
-           "orange": "getting unsure", "red": "goes to the buffer"},
+           "orange": "Project assignment\ngetting uncertain", "red": "Time goes\nto the buffer"},
 }
 
 
