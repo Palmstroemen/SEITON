@@ -67,3 +67,5 @@ docs/Vision/Video für Behörden.md
 # The clone is no SEITON project: else Headline and clock took it for a root (review 2026-11-18, E2).
 # A developer may still keep it as a project locally.
 /.seiton/
+# SEITON time files (personal working times, local)
+0_Admin/Zeitaufwand/
