@@ -364,3 +364,32 @@ def test_now_says_how_sure_the_clock_is(model, world):
     assert now["light"] == "red" and now["lightText"] == "geht in den Puffer"
     (world["widget"] / "view.json").write_text(json.dumps({"text": "Küche", "state": "active", "items": []}))
     assert model.now()["light"] == "grey"  # a clock of before says nothing: no colour
+
+
+# --- the pictures of the overview (Designdocument Time.md, 5) ----------------------------------
+
+def test_the_year_counts_the_project_with_its_children(model, world):
+    days = model.year("")
+    assert len(days) == 53 * 7
+    today = next(d for d in days if d["day"] == TODAY.isoformat())
+    assert today["minutes"] == 90 + 45  # Küche: Oliver and Liesl
+
+
+def test_the_week_stacks_by_project_in_their_colours(model, world):
+    from core import time_pictures as tp
+    week = model.week(str(world["haus"]), TODAY.isoformat())
+    day = next(d for d in week if d["day"] == TODAY.isoformat())
+    assert {p["name"]: p["minutes"] for p in day["parts"]} == {"Küche": 135, "Haus": 30}
+    assert all(p["color"] == tp.colour_of(Path(p["path"])) for p in day["parts"])
+    assert week[0]["day"] == (TODAY - timedelta(days=TODAY.weekday())).isoformat()  # from Monday
+
+
+def test_the_day_shows_the_buffer_too_ready_to_move(buffered, world):
+    model, buffer, _leisure = buffered
+    ribbon = model.day(str(world["kueche"]), TODAY.isoformat())
+    paths = [s["path"] for s in ribbon["stretches"]]
+    assert str(world["kueche"]) in paths and str(buffer) in paths  # the buffer lies outside Küche
+    waiting = next(s for s in ribbon["stretches"] if s["path"] == str(buffer))
+    assert waiting["buffer"] is True and waiting["row"]["start"] == "14:00"
+    assert model.move_from_buffer(waiting["row"], str(world["kueche"]))
+    assert not any(s.get("buffer") for s in model.day(str(world["kueche"]), TODAY.isoformat())["stretches"])

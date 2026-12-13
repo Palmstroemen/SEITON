@@ -117,6 +117,18 @@ class TimeBackend(QObject):
     def overview(self, project: str, period: str, person: str) -> dict:
         return self._model.overview(project or None, period=period, person=person or None)
 
+    @Slot(str, result="QVariantList")
+    def year(self, project: str) -> list:
+        return self._model.year(project or None)
+
+    @Slot(str, str, result="QVariantList")
+    def week(self, project: str, day: str) -> list:
+        return self._model.week(project or None, day)
+
+    @Slot(str, str, result="QVariantMap")
+    def day(self, project: str, day: str) -> dict:
+        return self._model.day(project or None, day)
+
     @Slot(result="QVariantList")
     def buffer(self) -> list:
         return self._model.buffer()

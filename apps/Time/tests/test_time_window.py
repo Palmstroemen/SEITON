@@ -363,3 +363,25 @@ def test_the_dial_takes_the_colour_of_the_light(started):
     assert _named(started, "dialLight")[0].property("visible")
     dial.setProperty("running", False)
     assert dial.property("wedgeColor").name() not in ("#b2e3bb", "#ebd19c", "#e2402b")
+
+
+def test_the_overview_draws_a_year_a_week_and_a_day(started):
+    """Design 5: squares, bars, a ribbon - each picture gets its numbers, without QML errors."""
+    from PySide6.QtCore import QMetaObject
+    from core import time_log as tl
+    tl.add(started["project"], "Oliver", tl.Stretch(day=date(2026, 11, 17), start=time(9, 0),
+                                                    duration=timedelta(minutes=90), kind="auto"), language="de")
+    [pictures] = _named(started, "pictures")
+    QMetaObject.invokeMethod(pictures, "refresh")  # the file was written after the screen came up
+    started["app"].processEvents()
+    week = pictures.property("weekDays")
+    assert len(week) == 7 and week[1]["parts"][0]["minutes"] == 90  # the 17th is a Tuesday
+    pictures.setProperty("mode", "year")
+    started["app"].processEvents()
+    assert len(pictures.property("yearDays")) == 53 * 7
+    pictures.setProperty("day", "2026-11-17")
+    pictures.setProperty("mode", "day")
+    started["app"].processEvents()
+    [stretch] = pictures.property("ribbon")["stretches"]
+    assert stretch["start"] == 9 * 60 and stretch["minutes"] == 90
+    assert not started["messages"], "\n".join(started["messages"])

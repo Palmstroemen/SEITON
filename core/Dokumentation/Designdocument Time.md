@@ -388,7 +388,11 @@ the Headline, the launcher - brings the one open to the front. Its own icon, a s
   green, orange or red in the logo's quiet colours, instead of always green; grey when it
   stands. Unless green, the reason stands under the time. One sees at a glance whether the
   clock knows where the time goes.
-- **Pictures in the overview** (planned, 2026-12-13):
+- **Pictures in the overview** (built 2026-12-13; numbers in `core/time_pictures.py`, drawn by
+  `apps/Time/Pictures.qml` above the sums, which scroll now). A project without a colour of
+  its own keeps one of the logo's quiet colours by its path (the same each time); the sums by
+  project show it. The buffer's stretches in the ribbon are there wherever the buffer lies, and
+  a click on one offers "Move to ..." (Freizeit, then the projects worked on last):
   - *A year as squares*, as GitHub shows contributions: one square per day, the darker the more
     hours; a click on a day opens it. Per project or for all.
   - *Weeks as bars*: one bar per day, stacked by project in the projects' colours (Headline),

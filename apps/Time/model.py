@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from core import clock_widget as cw
 from core import time_buffer as tb
+from core import time_pictures as tp
 from core import time_log as tl
 from core.clock import default_store, rounding_from_settings
 from core.clock_sources import active_file, read_active
@@ -71,6 +72,13 @@ def stretch_of(row: Dict[str, Any], kind: Optional[str] = None) -> Optional[tl.S
     except (TypeError, ValueError):
         return None
 
+
+
+def _day_of(text: Any, default: date) -> date:
+    try:
+        return date.fromisoformat(str(text))
+    except ValueError:
+        return default
 
 
 def _seconds_of(short: Any) -> int:
@@ -244,6 +252,25 @@ class TimeModel:
         folder = Path(project) if project else self.active_project()
         if folder is None:
             return {"total": "0:00", "byProject": [], "byPerson": [], "conflicts": 0, "unreadable": 0}
+        readable, copies = self._readable(folder)
+        entries = tl.only(readable, person=person or None, since=self._since(period))
+        rounding = rounding_from_settings(Settings())
+        by_project = tl.sums(entries, by="project", rounding=rounding)
+        by_person = tl.sums(entries, by="person", rounding=rounding)
+        return {
+            "total": _hours(tl.total(entries, rounding)),
+            # Each with its colour in the pictures (Designdocument Time.md, 5).
+            "byProject": [{"name": Path(p).name, "path": str(p), "time": _hours(t), "color": tp.colour_of(Path(p))}
+                          for p, t in by_project.items()],
+            "byPerson": [{"name": p, "time": _hours(t)} for p, t in by_person.items()],
+            "conflicts": len(copies),
+            # Rows that could not be read are not summed: told, not dropped silently (Z11).
+            "unreadable": sum(len(tl.read(path).problems) for path in tl.time_files(folder)
+                              if allowed_at(path, "read")),
+        }
+
+    def _readable(self, folder: Path):
+        """The entries of a project with its children the person may read, and the conflict copies."""
         # Only what the person may read (A7): a colleague's file, a hidden subproject is not
         # summed up where Scope does not show it - checked by the file's own ACLs.
         readable = [e for e in tl.collect(folder, children=True)
@@ -251,20 +278,55 @@ class TimeModel:
         # A cloud's conflict copy holds nearly all rows of the original: not counted, only told
         # (in the whole project, its children too) until there is a way to merge (Z2).
         copies = {e.source for e in readable if e.conflict}
-        readable = [e for e in readable if not e.conflict]
-        entries = tl.only(readable, person=person or None, since=self._since(period))
-        rounding = rounding_from_settings(Settings())
-        by_project = tl.sums(entries, by="project", rounding=rounding)
-        by_person = tl.sums(entries, by="person", rounding=rounding)
-        return {
-            "total": _hours(tl.total(entries, rounding)),
-            "byProject": [{"name": Path(p).name, "path": str(p), "time": _hours(t)} for p, t in by_project.items()],
-            "byPerson": [{"name": p, "time": _hours(t)} for p, t in by_person.items()],
-            "conflicts": len(copies),
-            # Rows that could not be read are not summed: told, not dropped silently (Z11).
-            "unreadable": sum(len(tl.read(path).problems) for path in tl.time_files(folder)
-                              if allowed_at(path, "read")),
-        }
+        return [e for e in readable if not e.conflict], copies
+
+    # --- the pictures (Designdocument Time.md, 5) ---------------------------------------------
+
+    def _entries(self, project: Optional[str]) -> List[tl.Entry]:
+        folder = Path(project) if project else self.active_project()
+        return self._readable(folder)[0] if folder is not None else []
+
+    def _colour(self, item: Dict[str, Any]) -> Dict[str, Any]:
+        found = self._buffer()
+        path = Path(item["path"])
+        return dict(item, color=tp.colour_of(path), buffer=bool(found) and path == found[0],
+                    leisure=bool(found) and path == found[1])
+
+    def year(self, project: Optional[str] = None) -> List[Dict[str, Any]]:
+        """53 weeks of squares, one per day: the minutes of the project with its children."""
+        return tp.year(self._entries(project), self._today())
+
+    def week(self, project: Optional[str], day: str) -> List[Dict[str, Any]]:
+        """The week of day, Monday to Sunday: each day's bar, stacked by project."""
+        when = _day_of(day, self._today())
+        days = tp.week(self._entries(project), when - timedelta(days=when.weekday()))
+        return [dict(d, parts=[self._colour(p) for p in d["parts"]]) for d in days]
+
+    def day(self, project: Optional[str], day: str) -> Dict[str, Any]:
+        """One day as a ribbon; the buffer's stretches of that day too, wherever it lies, each
+        with its row to move it (Designdocument Time.md, 4.7 and 5)."""
+        when = _day_of(day, self._today())
+        entries = self._entries(project)
+        found = self._buffer()
+        if found is not None and not any(e.project == found[0] for e in entries):
+            person = self._person(found[0])
+            entries = entries + [tl.Entry(stretch=s, person=person, project=found[0])
+                                 for s in tb.waiting(found[0], person) if s.day == when]
+        ribbon = tp.day(entries, when)
+        rows = {}
+        if found is not None:
+            rows = {(s.start.hour * 60 + s.start.minute if s.start else None, int(round(s.duration.total_seconds() / 60))): s
+                    for s in tb.waiting(found[0], self._person(found[0])) if s.day == when}
+
+        def dressed(item):
+            item = self._colour(item)
+            if item["buffer"]:
+                stretch = rows.get((item.get("start"), item["minutes"]))
+                if stretch is not None:
+                    item["row"] = dict(row_of(stretch), wasActive=tb.was_active(stretch))
+            return item
+        return dict(ribbon, day=when.isoformat(), stretches=[dressed(s) for s in ribbon["stretches"]],
+                    untimed=[dressed(s) for s in ribbon["untimed"]])
 
     # --- the buffer (Designdocument Time.md, 4.7) ------------------------------------------------
 

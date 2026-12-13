@@ -50,6 +50,7 @@ ApplicationWindow {
         unreadableRows = timeScreen.unreadable(project)
         overviewView = timeScreen.overview(project, period, "")
         bufferRows = timeScreen.buffer()
+        if (overviewPictures.visible) overviewPictures.refresh()
     }
     Connections {
         target: timeScreen
@@ -297,8 +298,19 @@ ApplicationWindow {
             }
         }
 
-        ColumnLayout {  // Overview: the project with its children, by period
+        ScrollView {  // Overview: with the pictures it may be longer than the window
+            id: overviewScroll
+            clip: true
+            contentWidth: availableWidth
+          ColumnLayout {  // Overview: the project with its children, by period
+            width: overviewScroll.availableWidth
             spacing: 8
+            Pictures {  // a year as squares, a week as bars, a day as a ribbon (Design 5)
+                id: overviewPictures
+                Layout.fillWidth: true
+                theme: root.theme
+                project: root.project
+            }
             RowLayout {
                 spacing: 6
                 Repeater {
@@ -330,7 +342,11 @@ ApplicationWindow {
             Muted { text: qsTr("By project") }
             Repeater {
                 model: root.overviewView.byProject
-                delegate: Label2 { objectName: "overviewProject"; text: modelData.name + "  " + modelData.time }
+                delegate: Row {  // with its colour in the pictures
+                    spacing: 6
+                    Rectangle { width: 10; height: 10; radius: 2; color: modelData.color || "transparent"; anchors.verticalCenter: parent.verticalCenter }
+                    Label2 { objectName: "overviewProject"; text: modelData.name + "  " + modelData.time }
+                }
             }
             Muted { text: qsTr("By person") }
             Repeater {
@@ -338,6 +354,7 @@ ApplicationWindow {
                 delegate: Label2 { objectName: "overviewPerson"; text: modelData.name + "  " + modelData.time }
             }
             Item { Layout.fillHeight: true }
+          }
         }
 
         ColumnLayout {  // the buffer: where did this time belong? (Design 4.7)
