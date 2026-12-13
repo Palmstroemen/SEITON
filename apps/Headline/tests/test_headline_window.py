@@ -957,3 +957,68 @@ def test_the_dead_mans_key_makes_the_stopwatch_flash(a_clock, started):
     _settle(started["app"])
     [icon] = _all(started, "widgetIcon")
     assert icon.property("flashes") == 1
+
+
+# --- closing the panel (2026-12-13: under Cinnamon it stayed and stayed) -----------------------
+
+def _button():
+    screen = QGuiApplication.primaryScreen().availableGeometry()
+    return {"x": 10, "y": screen.y() + screen.height() - 2, "width": 40, "height": 40}
+
+
+def test_a_second_click_on_the_button_closes_the_panel(started):
+    panel = _open_panel(started, _button())
+    assert panel.isVisible()
+    _open_panel(started, _button())
+    assert not panel.isVisible()
+    _open_panel(started, _button())
+    assert panel.isVisible()
+
+
+def test_escape_closes_the_panel(started):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    panel = _open_panel(started, _button())
+    panel.requestActivate()
+    _settle(started["app"])
+    QTest.keyClick(panel, Qt.Key_Escape)
+    _settle(started["app"])
+    assert not panel.isVisible()
+
+
+def test_losing_the_focus_closes_the_panel_and_the_click_that_took_it_does_not_open_it_again(started):
+    from PySide6.QtCore import QMetaObject
+    panel = _open_panel(started, _button())
+    QMetaObject.invokeMethod(panel, "lostFocus")  # right after opening: the taskbar took it back
+    _settle(started["app"])
+    assert panel.isVisible()
+    panel.setProperty("openedAt", 0)  # later
+    QMetaObject.invokeMethod(panel, "lostFocus")  # as the window manager says it (activeChanged)
+    _settle(started["app"])
+    assert not panel.isVisible()
+    _open_panel(started, _button())  # that click was on the button itself: it stays closed
+    assert not panel.isVisible()
+
+
+def test_the_panel_is_a_window_the_window_manager_can_focus(started):
+    from PySide6.QtCore import Qt
+    panel = _open_panel(started, _button())
+    kind = panel.flags() & Qt.WindowType.WindowType_Mask
+    assert kind == Qt.WindowType.Tool  # not Popup: Cinnamon never let it go
+
+
+def test_hovering_a_step_in_the_panel_opens_its_folders_beside_it(world, started):
+    """From the taskbar too one chooses another project (2026-12-13): the path's steps open the
+    cascade, as the line's CWD button does."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    _project(world["root"] / "Haus")
+    panel = _open_panel(started, _button())
+    [step] = [s for s in _all(started, "panelPath", window=panel) if s.property("label") == "Projekte"]
+    centre = step.mapToScene(step.boundingRect().center()).toPoint()
+    QTest.mouseMove(panel, centre)
+    _settle(started["app"], 10)
+    cascade = _find(started, "cascade")
+    assert cascade.isVisible()
+    assert {e["name"] for e in cascade.property("entries")} >= {"Musikstudio", "Haus"}
+    assert panel.property("pointerInside") is True  # the cascade stays while the pointer is in the panel

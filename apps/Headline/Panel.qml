@@ -5,7 +5,8 @@ import "../Scope"
 // The Headline's panel (apps/Scope/Designdocument Headline.md, 2): the same model as the line, as a
 // list - the path to where one is, the standard folders, the perspectives, a row of buttons.
 // Opened from the taskbar (above its button, upwards) or at the pointer, towards the room;
-// a click outside closes it.
+// a click outside closes it (it loses the focus), so do Escape and a second click on the button.
+// Not a Qt popup: under Cinnamon it was never told of a click outside and stayed (2026-12-13).
 Window {
     id: panel
     objectName: "panel"
@@ -18,11 +19,45 @@ Window {
     // The line's counting (main.qml): a widget's counter to the second, as in the line.
     property var counted: null
     signal dropped(string payload, string path)  // something dropped onto one of its folders (H9)
+    signal stepHovered(Item item, var entry)  // a step of the path: the line opens its cascade
+    // The pointer over the panel: the line keeps the cascades open meanwhile (main.qml).
+    property bool pointerInside: false
     property int baseFont: 13
     readonly property int rowHeight: 28
     readonly property int panelWidth: 300
 
-    flags: Qt.Popup | Qt.FramelessWindowHint
+    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    // When it closed by losing the focus: the click that took it may be the one on the button,
+    // which then must not open it again at once.
+    property real closedAt: 0
+    // Cinnamon gives the focus back to its taskbar right after the click on the button: losing it
+    // just after opening is not a click outside. Then it takes the focus again (2026-12-13).
+    property real openedAt: 0
+    onActiveChanged: if (!active && visible) lostFocus()
+    function lostFocus() {
+        if (Date.now() - openedAt < 700) return
+        closedAt = Date.now()
+        close()
+    }
+    Timer {
+        id: takeFocus
+        interval: 300
+        onTriggered: if (panel.visible) { panel.raise(); panel.requestActivate() }
+    }
+    // From the button (the applet, the launcher, the shortcut): open, or close when open.
+    function toggleAt(anchor) {
+        if (visible) { close(); return }
+        if (Date.now() - closedAt < 500) return
+        openAt(anchor)
+    }
+    HoverHandler { onHoveredChanged: panel.pointerInside = hovered }
+    // Clicking in a cascade beside it must not count as a click outside.
+    onVisibleChanged: if (!visible) stepClosed()
+    signal stepClosed()
+    Shortcut {
+        sequences: ["Esc"]
+        onActivated: panel.close()
+    }
     color: theme.panel || "#202124"
     width: panelWidth
     // Cut to the room when too tall (popup_place), kept apart from the natural height.
@@ -43,9 +78,11 @@ Window {
         refresh()
         anchorRect = anchor || headline.pointerRect()
         place()
+        openedAt = Date.now()
         show()
         raise()
         requestActivate()
+        takeFocus.restart()
     }
 
     // Towards the room from its anchor, cut to it when too tall; again whenever what it
@@ -110,6 +147,9 @@ Window {
                         allowDrops: true
                         onDropReceived: function(payload) { panel.dropped(payload, modelData.path) }
                         onActivate: headline.go(modelData.path)
+                        // Its folders beside it, as the line's CWD button: there one chooses
+                        // another project (2026-12-13).
+                        onHoverActiveChanged: if (hoverActive) panel.stepHovered(this, modelData)
                     }
                 }
             }

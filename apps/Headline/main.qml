@@ -129,7 +129,7 @@ Window {
         function onPanelRequested(anchor) {
             panelWindow.theme = line.theme
             panelWindow.embryoOpacity = line.embryoOpacity
-            panelWindow.openAt(anchor)
+            panelWindow.toggleAt(anchor)
         }
     }
 
@@ -140,7 +140,7 @@ Window {
     // kept while a dropdown is open). The dropdowns close by the first: by the second they
     // waited for each other and stayed for ever (2026-11-18).
     property bool pointerOnLine: false
-    readonly property bool pointerNearPopups: pointerOnLine || climbList.pointerInside
+    readonly property bool pointerNearPopups: pointerOnLine || climbList.pointerInside || panelWindow.pointerInside
                                               || cascade.pointerInside || moreList.pointerInside
                                               || deeperPointer
     Timer {
@@ -433,6 +433,8 @@ Window {
     Panel {
         id: panelWindow
         counted: line.counted
+        onStepHovered: function(item, entry) { line.openCascade(1, item, entry) }
+        onStepClosed: line.closeCascades(1)
         onDropped: function(payload, path) { line.dropped(payload, path) }
         theme: line.theme
         embryoOpacity: line.embryoOpacity
