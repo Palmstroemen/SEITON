@@ -273,6 +273,12 @@ The transcripts go back further than the clock (Claude since 18 October 2026, th
   all went to DesertGreener (it was preset); the transcripts show 237 prompts in that time,
   152 of them in SEITON and only 30 in DesertGreener.
 - Shown first as a list to confirm, written only then.
+- Built so far (2026-12-13): the list, `seiton time backfill` (`core/time_traces.py`). The
+  stretches the files hold with a From are left out (the projects the clock's ledger names are
+  read as well), days added from the transcripts before are not added again, and a folder that
+  moved is followed with `--moved OLD=NEW`; one that is gone is listed under "in no project".
+  The first prompt after a pause gets the hold time too (reading and writing it took time).
+  Not built yet: writing, and giving the clock's minutes anew.
 
 What the transcripts showed (13 December 2026, all projects): 2904 prompts on 50 days, on 41
 days in more than one project, 518 switches within an hour. Between two prompts median 3.7

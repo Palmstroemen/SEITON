@@ -45,6 +45,7 @@ COMMANDS = {
     "export": "pack a folder with its metadata",
     "import": "unpack such a package into a project",
     "drive": "mount the drive \"Perspektiven\"",
+    "time": "time tracking: add the past from the Claude transcripts",
 }
 HELP_WORDS = ("help", "-h", "--help")
 
