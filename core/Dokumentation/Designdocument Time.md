@@ -198,6 +198,90 @@ minute. It reaches the project file when it closes. After a crash, the next star
 its last activity. So the project file changes only when a stretch closes, not every minute,
 and the cloud does not sync a file that keeps changing.
 
+### 4.6 Which project: traces of work (planned, 2026-12-13)
+
+The clock knows well **that** someone works (4.2), but only the Headline's active project says
+**on what**. Working with an AI in several projects at once (Claude Desktop: one thread per
+project folder, switching every few minutes) that is wrong most of the time, and switching the
+Headline along with every thread is not wanted. So the clock keeps two questions apart:
+
+- **Presence** comes only from the clock, minute by minute, as before.
+- **Attribution**: each counted minute gets **exactly one** project. That is what makes double
+  counting impossible: a minute is given once, whatever sources there are.
+
+Who decides, the first that answers:
+
+1. **Stop/Start by hand** and an explicit choice on the time screen.
+2. **A fresh trace**: the person wrote in a project within the last few minutes (the hold time,
+   5 minutes to begin with). The minute goes to that project. Traces come from adapters, one
+   per tool, as the idle sources (`TraceSource`):
+   - Claude (Desktop and Code): every prompt the person typed is in the transcripts under
+     `~/.claude/projects/*/*.jsonl` with time and working folder (`cwd`). Only the person's own
+     prompts count (`origin.kind` human), not tool results, not messages between sessions,
+     not side sessions. The clock reads only time and folder, never the text.
+   - Later perhaps: an editor's recent files, the terminal's folder, git commits.
+3. **The Headline's active project**, when no trace is fresh.
+4. **The buffer** (4.7), when even that is unsure.
+
+**From folder to project**: the nearest folder above with `.seiton/Project.md`. A folder that is
+in no project goes to the buffer; the time screen offers to make it a project (decided
+2026-12-13: other work gets its own project folders, and those that are not SEITON projects
+yet become ones).
+
+The trace switches only the booking, never the Headline: the active project stays what the
+person chose. The widget shows where the time goes just now (4.8).
+
+The clock reads the transcripts from outside the sandbox: the launcher (or the Headline) watches
+them and hands the clock only "time, folder" in a file beside the active project, as with
+`idle.json` (4.2). The clock never gets the transcripts themselves.
+
+### 4.7 The buffer
+
+Time with input but without a sure project is not lost and not guessed into a project: it goes
+to a project of its own, **Puffer** (a folder of the person's, e.g. `~/Dokumente/Puffer`, created
+on first use). Typical: a browser with a video after work in a project, reading the news.
+
+- The time screen asks **afterwards and gathered**, not with a popup at the moment: "Yesterday
+  14:10-14:50: Puffer. Move to ...?" with the projects worked on that day, and "Freizeit".
+- **Freizeit** is a project like any other (a buffer that stays): it makes visible where the
+  day went, and it is never on an invoice.
+- Moving a stretch from the buffer turns its rows `korrigiert`.
+- The dead man's button (4.3) stays for videos; its "No" ends the stretch as before.
+
+### 4.8 How sure the clock is
+
+The clock knows how sure its booking is, and says it, in the dial (5) and the widget:
+
+| Colour | Meaning | When |
+|---|---|---|
+| green | all clear | a fresh trace, or the active project with input and no trace elsewhere |
+| orange | getting unsure | the last trace is getting old (over half the hold time), or a video holds the session awake (4.3) |
+| red | no idea | input, but neither a trace nor an active project: the minute goes to the buffer |
+| grey | stands | pause, stopped by hand |
+
+### 4.9 Adding the past from traces (planned)
+
+The transcripts go back further than the clock (Claude since 18 October 2026, the clock only
+16-19 November and from 13 December). A tool adds the past roughly, kind `nachgetragen`, note
+"aus Claude-Protokollen, geschätzt", one row per day and project:
+
+- **Where the clock did not run**: all the person's prompts of all projects in one row of time
+  (one cannot be at two places); the time between two prompts goes to the project of the
+  second (there one read the answer and wrote), at most the hold time (5 minutes). More is a
+  pause, a video, something else.
+- **Where the clock ran**: its minutes are given anew by 4.6. Its 22.8 hours of 17-19 November
+  all went to DesertGreener (it was preset); the transcripts show 237 prompts in that time,
+  152 of them in SEITON and only 30 in DesertGreener.
+- Shown first as a list to confirm, written only then.
+
+What the transcripts showed (13 December 2026, all projects): 2904 prompts on 50 days, on 41
+days in more than one project, 518 switches within an hour. Between two prompts median 3.7
+minutes; on the ten busiest days median 3, three quarters under 6, nine in ten under 12, with no
+clear knee - hence 5 minutes. Compared with the clock on 17-19 November, the traces cover only
+about half of the measured time even when generous (some 13 of 22.8 hours): testing, reading,
+file work leave no trace. **Traces alone give a lower bound**; with the clock they are the
+attribution, not the measure.
+
 ## 5. The Time Screen
 
 Opened by a click on the widget in the Headline; a small window of the time tracking itself
@@ -223,6 +307,17 @@ the Headline, the launcher - brings the one open to the front. Its own icon, a s
 - **Overview**: the active project with its children (section 3), by period (today, this week,
   this month, all); sums per project and per person. Not built yet: choosing another project,
   filtering by person and kind, an own range, export as CSV for an invoice.
+- **The dial in traffic-light colours** (planned, 2026-12-13): the wedge takes the colour of 4.8,
+  green, orange or red, instead of always green; grey when it stands. One sees at a glance
+  whether the clock knows where the time goes.
+- **Pictures in the overview** (planned, 2026-12-13):
+  - *A year as squares*, as GitHub shows contributions: one square per day, the darker the more
+    hours; a click on a day opens it. Per project or for all.
+  - *Weeks as bars*: one bar per day, stacked by project in the projects' colours (Headline),
+    the buffer hatched, Freizeit pale.
+  - *A day as a ribbon*: the stretches on a time line from morning to night, coloured by
+    project; the buffer's stretches red with "Move to ...", so the gathered question of 4.7 is
+    asked right there.
 - **Rounding** (for invoices) is only done in the overview and the export, never in the file
   (decided 2026-11-16): none, or to 5, 10, 15 or 30 minutes, upwards or to the nearest, per
   stretch or per day.
@@ -390,6 +485,9 @@ Each step with its tests first (fake clock, fake idle source, tmp projects).
    the person's rights, and holds its settings (apps/Scope/Designdocument Headline.md, 3a). The last
    three projects worked on with their time, and "More", in the Headline's panel.
 6. Later: the phone (section 8).
+7. **Traces and the buffer** (4.6-4.9): the Claude trace source and the rule "one minute, one
+   project"; the buffer and Freizeit; the dial's colours; adding the past from the transcripts;
+   then the pictures in the overview.
 
 ## 10. Decisions (16 November 2026)
 
