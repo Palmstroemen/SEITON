@@ -298,7 +298,9 @@ Built (2026-12-13):
   (the project that was active first, then Freizeit and the projects worked on last) and
   *Move*: written into the project as `korrigiert`, note `aus dem Puffer`, then taken out of
   the buffer. The hold is set on the settings tab.
-- Not yet: the red dial (4.8) and the widget saying so; moving several rows at once.
+- **Several at once** (2026-12-13): with more than one row waiting, each has a tick, *Select
+  all* ticks them all, and one choice above with *Move n* moves the ticked ones together.
+- The red dial and the stopwatch in the Headline: 4.8.
 
 ### 4.8 How sure the clock is
 

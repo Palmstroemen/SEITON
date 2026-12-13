@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QCoreApplication, QEvent, QtMsgType, qInstallMessageHandler  # noqa: E402
+from PySide6.QtCore import Q_ARG, QCoreApplication, QEvent, QMetaObject, QtMsgType, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
 from core import clock_sources as cs  # noqa: E402
@@ -385,3 +385,28 @@ def test_the_overview_draws_a_year_a_week_and_a_day(started):
     [stretch] = pictures.property("ribbon")["stretches"]
     assert stretch["start"] == 9 * 60 and stretch["minutes"] == 90
     assert not started["messages"], "\n".join(started["messages"])
+
+
+def test_several_buffer_rows_move_at_once(started, tmp_path):
+    """Ticked, one target, one click (2026-12-13)."""
+    from core import time_buffer as tb
+    from core import time_log as tl
+    buffer, leisure = tb.places(tmp_path)
+    assert tb.ensure(buffer) and tb.ensure(leisure)
+    for hour in (9, 11, 15):
+        tl.add(buffer, "Oliver", tl.Stretch(day=date(2026, 11, 17), start=time(hour, 0), duration=timedelta(minutes=25),
+                                            kind="auto", note=""), language="de", join=False)
+    backend = started["engine"]._backend
+    window = started["window"]
+    backend.changed.emit()
+    started["app"].processEvents()
+    rows = window.property("bufferRows")
+    assert len(rows) == 3
+    for row in rows[:2]:
+        QMetaObject.invokeMethod(window, "tick", Q_ARG("QVariant", row), Q_ARG("QVariant", True))
+    started["app"].processEvents()
+    [button] = _named(started, "bufferMoveTicked")
+    assert button.property("count") == 2
+    assert backend.moveManyFromBuffer(rows[:2], str(leisure)) == 2
+    started["app"].processEvents()
+    assert [r["start"] for r in window.property("bufferRows")] == ["15:00"]

@@ -141,6 +141,12 @@ class TimeBackend(QObject):
     def moveFromBuffer(self, row, target: str) -> bool:
         return self._done(self._model.move_from_buffer(dict(row), target))
 
+    @Slot("QVariantList", str, result=int)
+    def moveManyFromBuffer(self, rows, target: str) -> int:
+        moved = self._model.move_many_from_buffer([dict(row) for row in rows], target)
+        self._done(moved > 0)
+        return moved
+
     @Slot(str, result=int)
     def parseMinutes(self, text: str) -> int:
         return parse_minutes(text)

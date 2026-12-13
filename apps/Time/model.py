@@ -373,3 +373,7 @@ class TimeModel:
                 and allowed_at(tl.time_file(destination, to_person), "write")):
             return False
         return tb.move(buffer, person, stretch, destination, language=self._language, to_person=to_person)
+
+    def move_many_from_buffer(self, rows: List[Dict[str, Any]], target: str) -> int:
+        """Several rows at once into one project (or Freizeit); how many moved."""
+        return sum(1 for row in rows if isinstance(row, dict) and self.move_from_buffer(row, target))

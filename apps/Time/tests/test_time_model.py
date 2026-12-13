@@ -393,3 +393,17 @@ def test_the_day_shows_the_buffer_too_ready_to_move(buffered, world):
     assert waiting["buffer"] is True and waiting["row"]["start"] == "14:00"
     assert model.move_from_buffer(waiting["row"], str(world["kueche"]))
     assert not any(s.get("buffer") for s in model.day(str(world["kueche"]), TODAY.isoformat())["stretches"])
+
+
+def test_several_rows_move_out_of_the_buffer_at_once(buffered, world):
+    model, buffer, leisure = buffered
+    tl.add(buffer, "Oliver", tl.Stretch(day=TODAY, start=time(16, 0), duration=timedelta(minutes=20),
+                                        kind="auto", note=""), language="de", join=False)
+    tl.add(buffer, "Oliver", tl.Stretch(day=TODAY, start=time(18, 0), duration=timedelta(minutes=10),
+                                        kind="auto", note=""), language="de", join=False)
+    rows = model.buffer()
+    assert len(rows) == 3
+    assert model.move_many_from_buffer(rows[:2], str(leisure)) == 2
+    assert [r["start"] for r in model.buffer()] == ["18:00"]
+    assert [s.start for s in tl.read(tl.time_file(leisure, "Oliver")).stretches] == [time(14, 0), time(16, 0)]
+    assert model.move_many_from_buffer(rows[:2], str(leisure)) == 0  # gone already: nothing twice

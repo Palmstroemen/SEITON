@@ -24,6 +24,15 @@ ApplicationWindow {
     // The buffer (Design 4.7): what waits, asked afterwards and gathered; where it may go.
     property var bufferRows: timeScreen.buffer()
     property var bufferChoices: timeScreen.bufferChoices()
+    // Rows ticked to move at once (2026-12-13), by day, beginning and length.
+    property var bufferTicked: ({})
+    function bufferKey(row) { return row.day + "|" + (row.start || "") + "|" + row.minutes + "|" + row.note }
+    function tickedRows() { return bufferRows.filter(function(r) { return !!bufferTicked[bufferKey(r)] }) }
+    function tick(row, on) {
+        var copy = Object.assign({}, bufferTicked)
+        if (on) copy[bufferKey(row)] = true; else delete copy[bufferKey(row)]
+        bufferTicked = copy
+    }
     readonly property int baseFont: 13
     color: theme.bg || "#0f1014"
     palette.window: theme.bg || "#0f1014"
@@ -363,6 +372,39 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 text: qsTr("Time with input but no sign of work in the active project waits here. Where did it belong?")
             }
+            RowLayout {  // several at once: tick them, choose where, move (2026-12-13)
+                visible: root.bufferRows.length > 1
+                spacing: 8
+                CheckBox {
+                    objectName: "bufferAll"
+                    text: qsTr("Select all")
+                    checked: root.bufferRows.length > 0 && root.tickedRows().length === root.bufferRows.length
+                    onClicked: {
+                        var copy = {}
+                        if (checked) root.bufferRows.forEach(function(r) { copy[root.bufferKey(r)] = true })
+                        root.bufferTicked = copy
+                    }
+                }
+                ComboBox {
+                    id: bulkTarget
+                    objectName: "bufferBulkTarget"
+                    Layout.fillWidth: true
+                    textRole: "name"
+                    valueRole: "path"
+                    model: root.bufferChoices
+                    popup.onAboutToShow: root.bufferChoices = timeScreen.bufferChoices()
+                }
+                Button {
+                    objectName: "bufferMoveTicked"
+                    readonly property int count: root.tickedRows().length
+                    text: qsTr("Move %n", "", count)
+                    enabled: count > 0 && bulkTarget.currentIndex >= 0
+                    onClicked: {
+                        timeScreen.moveManyFromBuffer(root.tickedRows(), bulkTarget.currentValue)
+                        root.bufferTicked = ({})
+                    }
+                }
+            }
             Muted {
                 objectName: "bufferEmpty"
                 visible: root.bufferRows.length === 0
@@ -381,6 +423,12 @@ ApplicationWindow {
                     width: ListView.view.width
                     spacing: 8
                     readonly property var row: modelData
+                    CheckBox {
+                        objectName: "bufferTick"
+                        visible: root.bufferRows.length > 1
+                        checked: !!root.bufferTicked[root.bufferKey(waiting.row)]
+                        onClicked: root.tick(waiting.row, checked)
+                    }
                     Row {
                         spacing: 12
                         Layout.preferredWidth: 150
