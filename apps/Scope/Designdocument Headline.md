@@ -52,16 +52,26 @@ for whoever prefers the folders as a list.
    stands; its question ("Still working on *Küche*?") appears at it; a click opens its time
    screen.
 
-**The panel** (from the taskbar), top to bottom:
+**The panel** (from the taskbar), top to bottom (reworked 2026-12-13, leaning on the line):
 
-1. The path to where one is, each part clickable.
-2. The project's standard folders as a list (icon, badge, name); the lens' frame where it is on.
-3. The perspectives.
-4. A row of buttons: clipboard, search, new project, Setup.
-5. The widgets and the person, as in the line. A widget may bring a short list: the time
-   tracking shows the last three projects worked on with their time, `Küche 2:30`,
-   `Dachboden 12:40`, `Auto 0:20`, and "More"; a click on one goes there, "More" opens the time
-   screen with all of them, to see and correct.
+1. Where one is: one button, as the line's CWD button, with the widgets' icons at its end (the
+   clock's stopwatch in the traffic-light colours, no times), and right beside it the row of
+   buttons: Scope, Setup, search, clipboard, light / dark (not on top of the way up, as from
+   the line). Hovering it opens the way up
+   beside it, as below the line's, with the cascades: there one chooses another project. It
+   goes about 0.6 s after the pointer has left the button and the cascades. A widget's
+   question ("Still working on ...?") stands below it with its answers while it asks.
+2. **Recently worked on**: the projects worked on last (the time tracking's list), side by
+   side, left aligned, without times; a click goes there. Four by default; its settings offer
+   none or 3 to 10 (`Headline/recentCount`).
+3. **Folders**, one heading over two columns: at the left the project's standard folders (icon,
+   badge, name; suggested ones pale), at the right its other folders, subprojects with their P.
+4. The perspectives.
+
+While the way up and its cascades are open beside it, a layer of 50 % darkens it, so its own
+folders do not shine right beside the cascade's. It is 460 px wide for the two columns, and placed anew whenever its height changes, so it
+stays right above the taskbar's button. It closes when it loses the focus, at Escape and at a
+second click on the button.
 
 Both show the same: one model, two ways of drawing it.
 
@@ -224,8 +234,11 @@ registration names it (`icon`); a click opens the time screen. (Before, the Head
 
 The Headline is a program of its own and SEITON's visual component, always there: the master for
 everything else. Scope is only a first file browser for SEITON; others may follow. So the
-Headline keeps its own settings, not a tab in Scope's Setup: `apps/Headline/SettingsWindow.qml`, opened
-by the Setup button of its tools. It holds where it sits, how it sits at the top edge, and
+Headline keeps its own settings, not a tab in Scope's Setup: `apps/Headline/SettingsPage.qml`, opened
+by the Setup button of its tools - from the panel on its back, turned over as Scope shows its
+Setup, under the heading "Settings", keeping its size - one sees its back (2026-12-13); from the line in a window of its own,
+"SEITON - Settings" (`SettingsWindow.qml`). The thing has no name of its own for the person
+yet: the code calls it the Headline, the taskbar shows SEITON. It holds where it sits, how it sits at the top edge, and
 SEITON's look (light, dark), which Scope and SunTree follow. What is SEITON-wide beyond that (the
 language, the paleness of suggested folders, asking before moving folders) is still in Scope's
 Setup for now ("More settings in Scope") and should move here in time. Its window may set only

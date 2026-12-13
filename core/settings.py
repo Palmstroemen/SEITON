@@ -59,6 +59,8 @@ SETTINGS: Dict[str, Tuple[type, Any, Any]] = {
     # Where it lives: a line at the top edge, or a panel from the taskbar (as the start menu).
     "Headline/place": (str, "top", {"top", "taskbar"}),
     "Headline/dock": (str, "hide", {"keep", "hide"}),  # hide: slides in at the top (2026-11-18)
+    # How many projects worked on last the panel offers (2026-12-13; 0: none).
+    "Headline/recentCount": (str, "4", {"0", "3", "4", "5", "6", "7", "8", "9", "10"}),
     # SunTree's crown (examples/SunTree/Designdocument Krone.md, 5); line and radius as shares of R.
     "SunTree/lineT": (float, 0.7, (0.5, 0.85)),
     "SunTree/inner": (float, 0.2, (0.1, 0.35)),

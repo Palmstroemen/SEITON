@@ -121,7 +121,8 @@ Window {
             line.widgets = headline.widgets()
             Qt.callLater(line.fit)
         }
-        function onSetupRequested() { settingsWindow.openCentered() }
+        // From the panel: its back (2026-12-13); from the line: a window of its own.
+        function onSetupRequested() { if (panelWindow.visible) panelWindow.flipSetup(true); else settingsWindow.openCentered() }
         function onDockChanged() {
             line.dockMode = headline.dockMode()
             line.placeMode = headline.placeMode()
@@ -140,7 +141,7 @@ Window {
     // kept while a dropdown is open). The dropdowns close by the first: by the second they
     // waited for each other and stayed for ever (2026-11-18).
     property bool pointerOnLine: false
-    readonly property bool pointerNearPopups: pointerOnLine || climbList.pointerInside || panelWindow.pointerInside
+    readonly property bool pointerNearPopups: pointerOnLine || climbList.pointerInside || panelWindow.onStep
                                               || cascade.pointerInside || moreList.pointerInside
                                               || deeperPointer
     Timer {
@@ -322,6 +323,7 @@ Window {
             }
             onActivate: {
                 if (climbList.visible) { climbList.close(); line.closeCascades(1); return }
+                climbList.showTools = true  // on top of the way up, from the line
                 climbList.entries = headline.climb()
                 climbList.currentPath = line.view.cwd
                 climbList.dropBelow(cwdButton, line)
@@ -433,8 +435,17 @@ Window {
     Panel {
         id: panelWindow
         counted: line.counted
-        onStepHovered: function(item, entry) { line.openCascade(1, item, entry) }
-        onStepClosed: line.closeCascades(1)
+        flashes: line.hereCount
+        dimmed: climbList.visible || cascade.visible
+        // The way back up beside its CWD button, as below the line's (2026-12-13).
+        onCwdHovered: function(item) {
+            line.closeCascades(1)
+            climbList.showTools = false  // the panel has them beside its CWD button
+            climbList.entries = headline.climb()
+            climbList.currentPath = line.view.cwd
+            climbList.besides(item)
+        }
+        onStepClosed: { climbList.close(); line.closeCascades(1) }
         onDropped: function(payload, path) { line.dropped(payload, path) }
         theme: line.theme
         embryoOpacity: line.embryoOpacity

@@ -215,7 +215,7 @@ class HeadlineBackend(QObject):
     # --- its own settings (2026-11-18: a program of its own, SEITON's master) -------------------
 
     # What its settings window may set: where and how it sits, and SEITON's look.
-    OWN_SETTINGS = ("Headline/place", "Headline/dock", "General/darkTheme")
+    OWN_SETTINGS = ("Headline/place", "Headline/dock", "Headline/recentCount", "General/darkTheme")
 
     @Slot()
     def openSetup(self) -> None:

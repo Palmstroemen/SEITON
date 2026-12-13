@@ -242,13 +242,23 @@ def test_from_the_taskbar_the_panel_opens_upwards_above_the_button(started):
     assert panel.x() == 10
 
 
-def test_the_panel_lists_the_path_the_standard_folders_and_the_perspectives(world, started):
+def test_the_panel_shows_where_one_is_its_folders_in_two_columns_and_the_perspectives(world, started):
+    """2026-12-13: one button for the CWD (no path), the standard folders at the left, the
+    project's other folders at the right, subprojects among them."""
     (world["root"] / META_DIR / "Perspectives.md").write_text("# Perspectives\n04_Finanz\n")
+    (world["studio"] / "Aufnahmen").mkdir()
+    _project(world["studio"] / "Album")
     panel = _open_panel(started, None)  # at the pointer
     assert panel.isVisible()
-    assert [o.property("label") for o in _all(started, "panelPath", panel)] == ["Projekte", "Musikstudio"]
+    assert [o.property("label") for o in _all(started, "panelCwd", panel)] == ["Musikstudio"]
+    assert _all(started, "panelPath", panel) == []
     folders = [o.property("label") for o in _all(started, "panelFolder", panel)]
     assert folders[:2] == ["01_Info", "02_Planung"] and len(folders) == 6
+    others = {o.property("label"): o.property("projectBadge") for o in _all(started, "panelSubfolder", panel)}
+    assert others == {"Album": True, "Aufnahmen": False}  # 01_Info is a standard folder: left
+    [left] = [o for o in _all(started, "panelFolder", panel) if o.property("label") == "01_Info"]
+    [right] = [o for o in _all(started, "panelSubfolder", panel) if o.property("label") == "Album"]
+    assert right.mapToScene(right.boundingRect().topLeft()).x() > left.mapToScene(left.boundingRect().topLeft()).x()
     assert [o.property("label") for o in _all(started, "panelPerspective", panel)] == ["04_Finanz"]
 
 
@@ -309,11 +319,25 @@ def test_an_answer_tells_the_widget(a_clock, started):
     assert [p.name.split("-", 1)[1] for p in (a_clock / "commands").iterdir()] == ["yes"]
 
 
-def test_in_the_panel_the_last_three_and_more(a_clock, started):
+def test_in_the_panel_the_projects_worked_on_last_without_times(a_clock, started):
+    """2026-12-13: side by side, without times; the stopwatch beside the CWD, as in the line."""
     panel = _open_panel(started, None)
-    assert [o.property("label") for o in _all(started, "panelWidgetItem", panel)] == [
-        "P0 · 0:00", "P1 · 0:10", "P2 · 0:20"]
-    assert len(_all(started, "panelWidgetMore", panel)) == 1
+    assert [o.property("label") for o in _all(started, "panelRecent", panel)] == ["P0", "P1", "P2", "P3"]  # 4 by default
+    assert _all(started, "panelWidgetItem", panel) == [] and _all(started, "panelWidgetMore", panel) == []
+    assert len(_all(started, "panelWidgetIcon", panel)) == 0  # the test clock has no icon
+    assert [o.property("text") for o in _all(started, "panelQuestion", panel)] == ["Still working on Musikstudio?"]
+    assert [o.property("label") for o in _all(started, "panelWidgetAnswer", panel)] == ["Yes", "No"]
+
+
+def test_the_stopwatch_stands_beside_the_cwd_in_the_panel_too(a_clock, started):
+    _stopwatch_view(a_clock, light="orange")
+    started["engine"]._backend.checkWidgets()
+    panel = _open_panel(started, None)
+    [icon] = _all(started, "panelWidgetIcon", panel)
+    assert icon.property("light") == "orange"
+    [cwd] = _all(started, "panelCwd", panel)
+    from PySide6.QtCore import QPointF
+    assert icon.mapToScene(QPointF(0, 0)).x() < cwd.mapToScene(QPointF(0, 0)).x() + cwd.property("width")  # inside its button
 
 
 def test_without_widgets_nothing_stands_there(started):
@@ -502,21 +526,6 @@ def test_hiding_itself_it_comes_out_while_a_widget_asks(hiding, a_clock, started
     assert line.property("expanded") is True and line.height() == line.property("lineHeight")
 
 
-def test_the_panel_counts_the_seconds_too(a_clock, started):
-    # H8 (aside): the panel showed the widget's text without its counter.
-    import json
-    import re
-    import time as clock_time
-    view = json.loads((a_clock / "view.json").read_text())
-    view.update(state="active", counter={"prefix": "Musikstudio · ", "since": clock_time.time() - 3725})
-    (a_clock / "view.json").write_text(json.dumps(view))
-    started["engine"]._backend.checkWidgets()
-    panel = _open_panel(started, None)
-    _wait(started["app"], 1200)
-    label = _all(started, "panelWidget", panel)[0].property("label")
-    assert re.fullmatch(r"Musikstudio · 1:02:0\d", label), label
-
-
 # --- dropping onto a folder (H9) ---------------------------------------------------------------
 
 def _drop(item, payload):
@@ -578,19 +587,48 @@ def test_a_drop_into_the_panel_moves_too(world, started):
 # --- its own settings (2026-11-18: the Headline is a program of its own, SEITON's master) -----
 
 def _settings_window(started):
+    """From the panel its Setup turns it over (2026-12-13): the settings are on its back."""
     panel = _open_panel(started, None)
     _activate(_all(started, "toolSetup", panel)[0])
-    _settle(started["app"])
-    return _find(started, "headlineSettings")
+    _wait(started["app"], 800)  # the flip
+    return panel
 
 
 def test_setup_opens_its_own_settings_not_scope(started):
     backend = started["engine"]._backend
     ran = []
     backend._start = ran.append
-    window = _settings_window(started)
-    assert isinstance(window, QWindow) and window.isVisible()
+    before = _open_panel(started, None).geometry()
+    _open_panel(started, None)  # closed again
+    panel = _settings_window(started)
+    assert panel.isVisible() and panel.property("setupShown") is True
+    assert panel.geometry() == before  # turned over it keeps its size and place
+    assert [o.property("text") for o in _all(started, "settingsTitle", panel)] == ["Settings"]
+    assert not _find(started, "headlineSettings").isVisible()  # no window of its own
     assert ran == []  # no Scope started
+    _activate(_all(started, "settingsDone", panel)[0])
+    _wait(started["app"], 800)
+    assert panel.isVisible() and panel.property("setupShown") is False  # turned back
+
+
+def test_from_the_line_setup_is_a_window_called_seiton_settings(started):
+    started["engine"]._backend.openSetup()  # the line's tools, on the way up: no panel open
+    _settle(started["app"])
+    window = _find(started, "headlineSettings")
+    assert window.isVisible() and window.title() == "SEITON - Settings"
+
+
+def test_the_panel_steps_back_while_the_cascades_are_open(world, started):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    panel = _open_panel(started, _button())
+    [dim] = _all(started, "panelDim", window=panel)
+    assert not dim.property("visible")
+    [cwd] = _all(started, "panelCwd", window=panel)
+    QTest.mouseMove(panel, cwd.mapToScene(cwd.boundingRect().center()).toPoint())
+    _settle(started["app"], 10)
+    assert _find(started, "climbList").isVisible() and dim.property("visible")
+    assert dim.property("opacity") == 0.5
 
 
 def test_where_and_how_it_sits_take_effect_at_once(started):
@@ -1007,18 +1045,54 @@ def test_the_panel_is_a_window_the_window_manager_can_focus(started):
     assert kind == Qt.WindowType.Tool  # not Popup: Cinnamon never let it go
 
 
-def test_hovering_a_step_in_the_panel_opens_its_folders_beside_it(world, started):
-    """From the taskbar too one chooses another project (2026-12-13): the path's steps open the
-    cascade, as the line's CWD button does."""
-    from PySide6.QtCore import QPoint
+def test_hovering_the_cwd_in_the_panel_opens_the_way_up_beside_it(world, started):
+    """From the taskbar too one chooses another project (2026-12-13): the CWD button opens the
+    way up, as the line's does; it goes when the pointer has left both."""
+    from PySide6.QtCore import QEventLoop, QPoint, QTimer
     from PySide6.QtTest import QTest
-    _project(world["root"] / "Haus")
     panel = _open_panel(started, _button())
-    [step] = [s for s in _all(started, "panelPath", window=panel) if s.property("label") == "Projekte"]
-    centre = step.mapToScene(step.boundingRect().center()).toPoint()
-    QTest.mouseMove(panel, centre)
+    [cwd] = _all(started, "panelCwd", window=panel)
+    QTest.mouseMove(panel, cwd.mapToScene(cwd.boundingRect().center()).toPoint())
     _settle(started["app"], 10)
-    cascade = _find(started, "cascade")
-    assert cascade.isVisible()
-    assert {e["name"] for e in cascade.property("entries")} >= {"Musikstudio", "Haus"}
-    assert panel.property("pointerInside") is True  # the cascade stays while the pointer is in the panel
+    climb = _find(started, "climbList")
+    assert climb.isVisible()
+    assert climb.property("showTools") is False  # the panel has them beside its CWD button
+    [tools] = _all(started, "panelTools", window=panel)
+    from PySide6.QtCore import QPointF
+    assert tools.mapToScene(QPointF(0, 0)).x() >= cwd.mapToScene(QPointF(0, 0)).x() + cwd.property("width")
+    assert abs(tools.mapToScene(QPointF(0, 0)).y() - cwd.mapToScene(QPointF(0, 0)).y()) < cwd.property("height")
+    assert [e["name"] for e in climb.property("entries") if not e.get("above")] == ["Projekte", "Musikstudio"]
+    assert panel.property("onStep") is True
+    QTest.mouseMove(panel, cwd.mapToScene(cwd.boundingRect().center()).toPoint() + QPoint(0, 200))
+    _settle(started["app"])
+    assert panel.property("onStep") is False
+    QMetaObject.invokeMethod(started["window"], "pointerLeft")  # from the taskbar there is no line under it
+    loop = QEventLoop()
+    QTimer.singleShot(900, loop.quit)
+    loop.exec()  # the line's closer waits about 0.6 s
+    assert not climb.isVisible()
+
+
+def test_the_panel_stays_right_above_the_button_when_it_shrinks(a_clock, started):
+    button = _button()
+    panel = _open_panel(started, button)
+    _settle(started["app"], 10)
+    gap = button["y"] - (panel.y() + panel.height())
+    assert 0 <= gap <= 12, gap
+
+
+def test_how_many_projects_worked_on_last_is_set_in_its_settings(a_clock, started):
+    from core.settings import Settings
+    backend = started["engine"]._backend
+    assert backend.setting("Headline/recentCount") == "4"
+    assert backend.setSetting("Headline/recentCount", "6")
+    assert backend.setSetting("Headline/recentCount", "10")
+    assert not backend.setSetting("Headline/recentCount", "11")
+    assert backend.setSetting("Headline/recentCount", "6")
+    panel = _open_panel(started, None)
+    assert len(_all(started, "panelRecent", panel)) == 5  # the test clock knows five
+    _open_panel(started, None)  # closed
+    assert backend.setSetting("Headline/recentCount", "0")
+    panel = _open_panel(started, None)
+    assert _all(started, "panelRecent", panel) == []
+    assert Settings().get("Headline/recentCount") == "0"
