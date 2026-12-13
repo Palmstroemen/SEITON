@@ -260,7 +260,7 @@ class TimeModel:
         return {
             "total": _hours(tl.total(entries, rounding)),
             # Each with its colour in the pictures (Designdocument Time.md, 5).
-            "byProject": [{"name": Path(p).name, "path": str(p), "time": _hours(t), "color": tp.colour_of(Path(p))}
+            "byProject": [{"name": Path(p).name, "path": str(p), "time": _hours(t), "color": tp.colour_of(Path(p), own=tp.own_colour(Path(p)))}
                           for p, t in by_project.items()],
             "byPerson": [{"name": p, "time": _hours(t)} for p, t in by_person.items()],
             "conflicts": len(copies),
@@ -289,7 +289,7 @@ class TimeModel:
     def _colour(self, item: Dict[str, Any]) -> Dict[str, Any]:
         found = self._buffer()
         path = Path(item["path"])
-        return dict(item, color=tp.colour_of(path), buffer=bool(found) and path == found[0],
+        return dict(item, color=tp.colour_of(path, own=tp.own_colour(path)), buffer=bool(found) and path == found[0],
                     leisure=bool(found) and path == found[1])
 
     def year(self, project: Optional[str] = None) -> List[Dict[str, Any]]:

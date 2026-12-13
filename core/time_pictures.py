@@ -7,11 +7,13 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 from core import time_log as tl
+from core.brand import META_DIR
 
 WEEKS = 53
 # The quiet colours of the SEITON logo (assets/brand/seiton-icon.svg) and two between them: a
@@ -19,6 +21,22 @@ WEEKS = 53
 PALETTE = ("#a4ddff", "#b2e3bb", "#ebd19c", "#dfc8fd", "#f2b8a2", "#9fd6cf", "#c9d39a", "#c8b6e2")
 DAY_FROM, DAY_TO = 8 * 60, 18 * 60  # an empty day: the working hours
 SHORTEST_DAY = 8 * 60
+
+
+_HEX = re.compile(r"(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b")
+
+
+def own_colour(project: Path) -> Optional[str]:
+    """The colour a project was given in Scope (.seiton/Color.md, else .seiton/Project.md), as
+    Scope reads it; not a parent's: in a stacked bar each project keeps one of its own."""
+    for name in ("Color.md", "Project.md"):
+        try:
+            match = _HEX.search((Path(project) / META_DIR / name).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if match:
+            return match.group(1)
+    return None
 
 
 def colour_of(project: Path, own: Optional[str] = None) -> str:

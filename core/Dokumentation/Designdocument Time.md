@@ -391,9 +391,10 @@ the Headline, the launcher - brings the one open to the front. Its own icon, a s
   stands. Unless green, the reason stands under the time. One sees at a glance whether the
   clock knows where the time goes.
 - **Pictures in the overview** (built 2026-12-13; numbers in `core/time_pictures.py`, drawn by
-  `apps/Time/Pictures.qml` above the sums, which scroll now). A project without a colour of
-  its own keeps one of the logo's quiet colours by its path (the same each time); the sums by
-  project show it. The buffer's stretches in the ribbon are there wherever the buffer lies, and
+  `apps/Time/Pictures.qml` above the sums, which scroll now). A project has the colour it was
+  given in Scope (`.seiton/Color.md`, else `.seiton/Project.md`) - its own, not a parent's, so
+  each keeps one in a stacked bar; without one it keeps one of the logo's quiet colours by its
+  path (the same each time). The sums by project show it. The buffer's stretches in the ribbon are there wherever the buffer lies, and
   a click on one offers "Move to ..." (Freizeit, then the projects worked on last):
   - *A year as squares*, as GitHub shows contributions: one square per day, the darker the more
     hours; a click on a day opens it. Per project or for all.

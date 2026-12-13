@@ -407,3 +407,11 @@ def test_several_rows_move_out_of_the_buffer_at_once(buffered, world):
     assert [r["start"] for r in model.buffer()] == ["18:00"]
     assert [s.start for s in tl.read(tl.time_file(leisure, "Oliver")).stretches] == [time(14, 0), time(16, 0)]
     assert model.move_many_from_buffer(rows[:2], str(leisure)) == 0  # gone already: nothing twice
+
+
+def test_the_pictures_take_a_project_s_own_colour(model, world):
+    (world["kueche"] / META_DIR / "Color.md").write_text("#ff8800\n")
+    week = model.week(str(world["haus"]), TODAY.isoformat())
+    parts = {p["name"]: p["color"] for d in week for p in d["parts"]}
+    assert parts["Küche"] == "#ff8800"
+    assert {p["name"]: p["color"] for p in model.overview(str(world["haus"]))["byProject"]}["Küche"] == "#ff8800"

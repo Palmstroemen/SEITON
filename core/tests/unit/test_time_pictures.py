@@ -72,3 +72,17 @@ def test_each_project_keeps_its_colour():
     assert tp.colour_of(KITCHEN) == tp.colour_of(Path("/p/Küche"))
     assert tp.colour_of(KITCHEN) in tp.PALETTE
     assert tp.colour_of(KITCHEN, own="#123456") == "#123456"  # a project's own colour first
+
+
+def test_a_project_s_own_colour_is_read_as_scope_reads_it(tmp_path):
+    from core.brand import META_DIR
+    (tmp_path / "A" / META_DIR).mkdir(parents=True)
+    (tmp_path / "A" / META_DIR / "Color.md").write_text("# Color\n\n#ff8800\n")
+    (tmp_path / "B" / META_DIR).mkdir(parents=True)
+    (tmp_path / "B" / META_DIR / "Project.md").write_text("# Project\nColor: #3366CC\n")
+    (tmp_path / "C" / META_DIR).mkdir(parents=True)
+    (tmp_path / "C" / META_DIR / "Project.md").write_text("# Project\n")
+    assert tp.own_colour(tmp_path / "A") == "#ff8800"
+    assert tp.own_colour(tmp_path / "B") == "#3366CC"
+    assert tp.own_colour(tmp_path / "C") is None  # not the parent's: each project its own in a stack
+    assert tp.own_colour(tmp_path / "nichts") is None
