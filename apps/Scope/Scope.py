@@ -52,6 +52,7 @@ from core.color_schemes import (
     shipped_scheme,
 )
 from core.scope_api import ScopeApi, start_place
+from core.render import OFFER_GROUPS as RENDER_OFFER_GROUPS
 from core.settings import Settings
 from daemon.lens_link import LensLink
 
@@ -288,6 +289,8 @@ class Backend(QObject):
     aclSummaryReady = Signal(str, "QVariantMap")
     # seiton render in the background: source, format, ok, the built file, what went wrong.
     renderDone = Signal(str, str, bool, str, str)
+    # A note printed on a printer: the note, the printer, ok, what went wrong.
+    printDone = Signal(str, str, bool, str)
     # Filing by date moved files (catch-up at start and once a day): listings may be stale.
     filingDone = Signal()
     # FilesPanel views: tiles and list.
@@ -596,6 +599,11 @@ class Backend(QObject):
         """The formats that fit the Markdown file at path now (core/render.py offers)."""
         return self._api.render_offers(path)
 
+    @Slot(result="QVariantMap")
+    def renderGroups(self) -> dict:
+        """The offers by kind, for "Make into" and "Show as" (core/render.py OFFER_GROUPS)."""
+        return {name: list(formats) for name, formats in RENDER_OFFER_GROUPS.items()}
+
     @Slot(str, str, result=str)
     def renderNote(self, path: str, fmt: str) -> str:
         """The note about rights to show before building, or ""."""
@@ -605,6 +613,18 @@ class Backend(QObject):
     def renderTargetName(self, path: str, fmt: str) -> str:
         """What path becomes as fmt ("Bericht.pdf"), to say what is being made."""
         return self._api.render_target_name(path, fmt)
+
+    @Slot(result="QVariantList")
+    def renderPrinters(self) -> list:
+        """The printers a note can be printed on as Pandoc's PDF ([] where that does not work)."""
+        return self._api.render_printers()
+
+    @Slot(str, str)
+    def printFile(self, path: str, printer: str) -> None:
+        """Print path on printer in the background; printDone says how it went."""
+        if self._shutting_down:
+            return
+        self._render_pool.start(PrintTask(self, str(path or ""), str(printer or "")))
 
     @Slot(str, str)
     def renderFile(self, path: str, fmt: str) -> None:
@@ -1110,6 +1130,25 @@ class RenderTask(QRunnable):
         if not self._owner._shutting_down:
             self._owner.renderDone.emit(self._path, self._fmt, bool(result.get("ok")),
                                         str(result.get("path") or ""), str(result.get("message") or ""))
+
+
+class PrintTask(QRunnable):
+    """Print one Markdown file as Pandoc's PDF (ScopeApi.print_file) and say how it went."""
+
+    def __init__(self, owner: Backend, path: str, printer: str) -> None:
+        super().__init__()
+        self._owner = owner
+        self._path = path
+        self._printer = printer
+
+    def run(self) -> None:
+        try:
+            result = self._owner._api.print_file(self._path, self._printer)
+        except Exception as problem:
+            result = {"ok": False, "message": str(problem)}
+        if not self._owner._shutting_down:
+            self._owner.printDone.emit(self._path, self._printer, bool(result.get("ok")),
+                                       str(result.get("message") or ""))
 
 
 class AclSummaryTask(QRunnable):

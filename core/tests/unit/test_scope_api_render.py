@@ -59,7 +59,7 @@ def test_a_markdown_file_offers_what_fits(folder):
     (folder / "Lang.md").write_text("# T\n\n" + "".join(f"## {s}\n\nx\n\n" for s in "abcde"))
     (folder / "Bild.png").write_bytes(b"x")
     api = ScopeApi(str(folder))
-    assert api.render_offers(str(folder / "Kurz.md")) == ["pdf", "html"]
+    assert api.render_offers(str(folder / "Kurz.md"))[:2] == ["pdf", "docx"] and "slides" not in api.render_offers(str(folder / "Kurz.md"))
     assert "slides" in api.render_offers(str(folder / "Lang.md"))
     assert api.render_offers(str(folder / "Bild.png")) == []
     assert api.render_offers(str(folder / "fehlt.md")) == []
@@ -111,4 +111,37 @@ def test_the_name_of_what_is_made(folder):
     (folder / "Bericht.md").write_text("x")
     api = ScopeApi(str(folder))
     assert api.render_target_name(str(folder / "Bericht.md"), "slides") == "Bericht.slides.html"
-    assert api.render_target_name(str(folder / "Bericht.md"), "odt") == ""
+    assert api.render_target_name(str(folder / "Bericht.md"), "rtf") == ""
+
+
+# --- printing: Pandoc's PDF on a printer (core/render.py print_markdown) ------------------------
+
+def test_a_note_is_printed_through_render(folder, monkeypatch):
+    (folder / "Kurz.md").write_text("x")
+    api = ScopeApi(str(folder))
+    asked = []
+    monkeypatch.setattr("core.scope_api.render_print_markdown", lambda source, printer: asked.append((source.name, printer)))
+    assert api.print_file(str(folder / "Kurz.md"), "Brother_HL") == {"ok": True, "message": ""}
+    assert asked == [("Kurz.md", "Brother_HL")]
+
+
+def test_what_went_wrong_in_printing_is_said(folder, monkeypatch):
+    from core.render import RenderError
+    (folder / "Kurz.md").write_text("x")
+    (folder / "Bild.png").write_bytes(b"png")
+    api = ScopeApi(str(folder))
+
+    def refuse(source, printer):
+        raise RenderError("Weg did not print Kurz.md: no such printer")
+    monkeypatch.setattr("core.scope_api.render_print_markdown", refuse)
+    assert api.print_file(str(folder / "Kurz.md"), "Weg") == {"ok": False, "message": "Weg did not print Kurz.md: no such printer"}
+    assert api.print_file(str(folder / "Bild.png"), "Weg")["ok"] is False
+
+
+def test_the_printers_only_where_printing_through_pandoc_works(folder, monkeypatch):
+    api = ScopeApi(str(folder))
+    monkeypatch.setattr("core.scope_api.render_printers", lambda: [{"name": "P", "label": "P"}])
+    monkeypatch.setattr("core.scope_api.render_can_print", lambda: True)
+    assert api.render_printers() == [{"name": "P", "label": "P"}]
+    monkeypatch.setattr("core.scope_api.render_can_print", lambda: False)
+    assert api.render_printers() == []

@@ -55,8 +55,8 @@ def test_one_named_file_cannot_take_several_results(built, capsys, tmp_path):
 
 
 def test_an_unknown_format_is_refused_before_anything_is_built(built, capsys):
-    assert seiton_render.main(["Bericht.md", "--to", "pdf,odt"]) == 2
-    assert "odt" in capsys.readouterr().err and not built
+    assert seiton_render.main(["Bericht.md", "--to", "pdf,rtf"]) == 2
+    assert "rtf" in capsys.readouterr().err and not built
 
 
 def test_a_problem_is_said_and_the_rest_still_built(monkeypatch, capsys):
@@ -119,10 +119,11 @@ def test_without_files_and_without_again_it_asks_for_a_file(capsys):
         seiton_render.main([])
 
 
-def test_offers_lists_what_fits(tmp_path, capsys):
+def test_offers_lists_what_fits(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr("core.render.office_program", lambda which=None: "/usr/bin/soffice")
     (tmp_path / "a.md").write_text("# A\n\n" + "".join(f"## {n}\n\nx\n\n" for n in range(5)), encoding="utf-8")
     assert seiton_render.main(["--offers", str(tmp_path / "a.md")]) == 0
-    assert capsys.readouterr().out.split() == ["pdf", "html", "slides", "pptx"]
+    assert capsys.readouterr().out.split() == ["pdf", "docx", "odt", "html", "slides", "pptx", "odp"]
 
 
 def test_toc_is_passed_on(built, monkeypatch):

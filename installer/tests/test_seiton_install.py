@@ -483,6 +483,22 @@ def test_a_pandoc_too_old_is_said_with_where_to_get_a_new_one(places, monkeypatc
     assert "https://pandoc.org/installing.html" in capsys.readouterr().out
 
 
+def test_without_libreoffice_it_says_what_odp_needs(places, monkeypatch, capsys):
+    # LibreOffice is not installed for it (large, and ODT needs only Pandoc): it is said
+    runner = Runner(installed=inst.PACKAGES["apt"] + inst.RENDER_PACKAGES["apt"])
+    _render_install(places, runner, pandoc_says="", monkeypatch=monkeypatch)
+    assert "LibreOffice" in capsys.readouterr().out
+    assert not any("libreoffice" in " ".join(c) for c in runner.commands if c[0] == "sudo")
+
+
+def test_with_libreoffice_nothing_is_said_of_it(places, monkeypatch, capsys):
+    runner = Runner(installed=inst.PACKAGES["apt"] + inst.RENDER_PACKAGES["apt"])
+    monkeypatch.setattr(inst, "pandoc_problem", lambda: "")
+    inst.install(places, inst.Options(render=True), run=runner, ask=lambda q: True,
+                 which=lambda name: f"/usr/bin/{name}" if name in ("apt-get", "soffice") else None)
+    assert "LibreOffice" not in capsys.readouterr().out
+
+
 def test_render_is_asked_only_while_something_is_missing():
     complete = Runner(installed=inst.RENDER_PACKAGES["apt"])
     complete.manager = "apt"

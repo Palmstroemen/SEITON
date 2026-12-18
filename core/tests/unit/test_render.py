@@ -25,6 +25,9 @@ def pandoc_says(version):
     return run
 
 
+real = pytest.mark.skipif(shutil.which("pandoc") is None, reason="no pandoc here")
+
+
 def needs_xattr():
     if not hasattr(os, "setxattr"):
         pytest.skip("no extended attributes here")
@@ -77,6 +80,7 @@ def test_without_any_no_engine():
 @pytest.mark.parametrize("fmt, name", [
     ("pdf", "Bericht.pdf"), ("docx", "Bericht.docx"), ("pptx", "Bericht.pptx"),
     ("html", "Bericht.html"), ("slides", "Bericht.slides.html"),
+    ("odt", "Bericht.odt"), ("odp", "Bericht.odp"),
 ])
 def test_beside_the_source_by_default(tmp_path, fmt, name):
     assert render.target_for(tmp_path / "Bericht.md", fmt) == tmp_path / name
@@ -94,7 +98,7 @@ def test_or_to_a_file_named_outright(tmp_path):
 
 def test_an_unknown_format_names_the_known_ones(tmp_path):
     with pytest.raises(RenderError, match="pdf.*docx"):
-        render.target_for(tmp_path / "Bericht.md", "odt")
+        render.target_for(tmp_path / "Bericht.md", "rtf")
 
 
 # --- what Pandoc is asked ---------------------------------------------------------------------
@@ -121,10 +125,28 @@ def test_slides_take_reveal_js_from_here_when_given(tmp_path):
     assert f"--variable=revealjs-url:{tmp_path / 'r'}" in cmd
 
 
-@pytest.mark.parametrize("fmt", ["docx", "pptx"])
+@pytest.mark.parametrize("fmt", ["docx", "pptx", "odt"])
 def test_office_formats_need_nothing_more(tmp_path, fmt):
     cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / f"a.{fmt}", fmt)
     assert not any(part.startswith("--pdf-engine") or part.startswith("--to") for part in cmd)
+
+
+def test_a_list_right_below_its_line_is_a_list(tmp_path):
+    # Obsidian and PostFix write "It explains:\n- one": Pandoc's own Markdown wants an empty line
+    cmd = render.pandoc_command(tmp_path / "a.md", tmp_path / "a.pdf", "pdf", pdf_engine="typst")
+    assert "--from=markdown+lists_without_preceding_blankline" in cmd
+
+
+@real
+def test_real_list_right_below_its_line(tmp_path):
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    source = tmp_path / "Liste.md"
+    source.write_text("Es erklärt:\n- eins\n- zwei\n", encoding="utf-8")
+    page = render.render(source, "html").read_text(encoding="utf-8")
+    assert "<li>eins</li>" in page
 
 
 def test_pictures_are_looked_for_beside_the_source(tmp_path):
@@ -299,7 +321,6 @@ def test_the_source_is_never_the_target(tmp_path):
 
 # --- with the real Pandoc, where there is one -------------------------------------------------
 
-real = pytest.mark.skipif(shutil.which("pandoc") is None, reason="no pandoc here")
 
 
 @real
@@ -363,7 +384,7 @@ def test_without_a_style_folder_pandocs_own_look(tmp_path):
     assert render.style_args(None, "pdf", "typst", tmp_path) == []
 
 
-@pytest.mark.parametrize("fmt", ["docx", "pptx"])
+@pytest.mark.parametrize("fmt", ["docx", "pptx", "odt"])
 def test_office_files_take_their_reference_document(tmp_path, fmt):
     style = make_style(tmp_path, f"reference.{fmt}")
     assert render.style_args(style, fmt, None, tmp_path) == [f"--reference-doc={style / f'reference.{fmt}'}"]
@@ -467,7 +488,7 @@ def built_pair(folder, name="Bericht", ending=".pdf", source_newer=False):
 
 @pytest.mark.parametrize("name, fmt", [
     ("a.pdf", "pdf"), ("a.docx", "docx"), ("a.pptx", "pptx"), ("a.html", "html"),
-    ("a.slides.html", "slides"), ("a.txt", None),
+    ("a.slides.html", "slides"), ("a.odt", "odt"), ("a.odp", "odp"), ("a.txt", None),
 ])
 def test_the_format_of_a_built_file_from_its_ending(name, fmt):
     assert render.format_of(Path(name)) == fmt
@@ -540,26 +561,24 @@ def test_again_goes_on_after_a_problem(tmp_path):
 
 # --- the offers grow with the document (step 3b) ----------------------------------------------
 
+OFFICE = which_of("soffice")
+
+
 def doc(*sections, title="# Bericht\n\n"):
     return title + "".join(f"## {name}\n\nText.\n\n" for name in sections)
 
 
-def test_a_short_note_is_offered_as_pdf_and_web_page():
-    assert render.offers("Lieber Herr Huber,\n\ndanke.\n") == ["pdf", "html"]
-
-
-def test_word_from_fifty_lines_of_text():
-    assert "docx" not in render.offers("Zeile\n" * 49)
-    assert render.offers("Zeile\n" * 50) == ["pdf", "docx", "html"]
+def test_a_short_note_is_printed_and_edited_further_at_once():
+    # a letter of ten lines wants out as a PDF, and into Word to be finished there (2026-12-10)
+    assert render.offers("Lieber Herr Huber,\n\ndanke.\n", which=OFFICE) == ["pdf", "docx", "odt", "html"]
 
 
 def test_empty_lines_and_the_front_matter_are_no_text():
     assert render.text_lines("---\ntitle: x\n---\n\nA\n\n\nB\n") == 2
-    assert "docx" not in render.offers("Zeile\n\n" * 30)
 
 
 def test_five_sections_make_slides():
-    assert render.offers(doc("a", "b", "c", "d", "e")) == ["pdf", "html", "slides", "pptx"]
+    assert render.offers(doc("a", "b", "c", "d", "e"), which=OFFICE) == ["pdf", "docx", "odt", "html", "slides", "pptx", "odp"]
 
 
 def test_four_sections_do_not_yet():
@@ -568,7 +587,7 @@ def test_four_sections_do_not_yet():
 
 def test_length_alone_is_no_presentation():
     offered = render.offers("# Roman\n\n" + "Ein langer Satz.\n" * 500)
-    assert "slides" not in offered and "docx" in offered
+    assert "slides" not in offered and "pptx" not in offered
 
 
 def test_the_title_is_no_section():
@@ -712,3 +731,159 @@ def test_without_copy_and_without_internet_it_says_how_to_get_one(tmp_path, monk
     offline = FakePandoc(fail="[WARNING] Could not fetch resource https://unpkg.com/reveal.js@^6//dist/reveal.js")
     with pytest.raises(RenderError, match="install.sh --render"):
         render.render(source, "slides", which=which_of("pandoc"), run=offline)
+
+
+# --- LibreOffice: ODT from Pandoc, ODP from Pandoc's PowerPoint through LibreOffice -----------
+
+def test_impress_comes_with_powerpoint():
+    assert "odp" not in render.offers(doc("a", "b", "c", "d"), which=OFFICE)
+    assert "odp" in render.offers(doc("a", "b", "c", "d", "e"), which=OFFICE)
+
+
+def test_impress_only_where_libreoffice_is():
+    # Pandoc writes ODT itself; ODP needs LibreOffice to turn the PowerPoint
+    offered = render.offers(doc("a", "b", "c", "d", "e"), which=which_of())
+    assert "pptx" in offered and "odp" not in offered
+
+
+def test_libreoffice_is_found_by_either_name():
+    assert render.office_program(which=which_of("libreoffice")) == "/usr/bin/libreoffice"
+    assert render.office_program(which=which_of("soffice", "libreoffice")) == "/usr/bin/soffice"
+    assert render.office_program(which=which_of()) is None
+
+
+def test_the_offers_fall_into_print_edit_further_and_turn_into():
+    # PostFix: a button each; Scope: a submenu each (decided 2026-12-10)
+    assert render.OFFER_GROUPS == {"print": ("pdf",),
+                                   "text": ("docx", "odt", "html"),
+                                   "transform": ("slides", "pptx", "odp")}
+    assert set(render.FORMATS) == {f for group in render.OFFER_GROUPS.values() for f in group}
+    assert render.group_offers(["pdf", "odt", "html", "slides"]) == {
+        "print": ["pdf"], "text": ["odt", "html"], "transform": ["slides"]}
+
+
+def test_the_conversion_uses_a_profile_of_its_own(tmp_path):
+    # an open LibreOffice of the user's neither blocks it nor is touched by it
+    cmd = render.office_command("/usr/bin/soffice", tmp_path / "a.pptx", "odp", tmp_path / "work")
+    assert cmd[0] == "/usr/bin/soffice" and "--headless" in cmd
+    assert f"-env:UserInstallation={(tmp_path / 'work' / 'profile').as_uri()}" in cmd
+    assert cmd[cmd.index("--convert-to") + 1] == "odp"
+    assert cmd[cmd.index("--outdir") + 1] == str(tmp_path / "work")
+    assert cmd[-1] == str(tmp_path / "a.pptx")
+
+
+class FakeOffice(FakePandoc):
+    """Pandoc as above; LibreOffice writes the converted file into its --outdir."""
+
+    def __init__(self, office_fails=False):
+        super().__init__()
+        self.office_fails = office_fails
+
+    def __call__(self, cmd, **kwargs):
+        if cmd[0].endswith("soffice"):
+            self.calls.append((cmd, kwargs))
+            if self.office_fails:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="Error: source file could not be loaded")
+            src = Path(cmd[-1])
+            out = Path(cmd[cmd.index("--outdir") + 1]) / (src.stem + "." + cmd[cmd.index("--convert-to") + 1])
+            out.write_text("converted from " + src.read_text())
+            return subprocess.CompletedProcess(cmd, 0, stdout="convert ...", stderr="")
+        return super().__call__(cmd, **kwargs)
+
+
+def test_impress_is_powerpoint_turned_by_libreoffice(tmp_path):
+    needs_xattr()
+    style = make_style(tmp_path, "reference.pptx")
+    source = tmp_path / "Vortrag.md"
+    source.write_text("x")
+    fake = FakeOffice()
+    target = render.render(source, "odp", which=which_of("pandoc", "soffice"), run=fake)
+    assert target == tmp_path / "Vortrag.odp" and target.read_text() == "converted from built"
+    pandoc_cmd, office_cmd = fake.calls[0][0], fake.calls[1][0]
+    middle = Path(pandoc_cmd[pandoc_cmd.index("-o") + 1])
+    assert middle.suffix == ".pptx" and middle.parent != tmp_path  # not beside the source
+    assert f"--reference-doc={style / 'reference.pptx'}" in pandoc_cmd  # the project's slides look
+    assert office_cmd[-1] == str(middle)
+    assert render.source_of(target) == source
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".seiton", "Vortrag.md", "Vortrag.odp"]
+
+
+def test_impress_without_libreoffice_says_so(tmp_path):
+    source = tmp_path / "Vortrag.md"
+    source.write_text("x")
+    with pytest.raises(RenderError, match="LibreOffice"):
+        render.render(source, "odp", which=which_of("pandoc"), run=FakeOffice())
+
+
+def test_libreoffices_complaint_is_passed_on(tmp_path):
+    source = tmp_path / "Vortrag.md"
+    source.write_text("x")
+    with pytest.raises(RenderError, match="could not be loaded"):
+        render.render(source, "odp", which=which_of("pandoc", "soffice"), run=FakeOffice(office_fails=True))
+    assert not (tmp_path / "Vortrag.odp").exists()
+
+
+@real
+def test_real_odt(tmp_path):
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    source = tmp_path / "Bericht.md"
+    source.write_text("# Bericht\n\nÄpfel und Birnen.\n", encoding="utf-8")
+    assert render.render(source, "odt").read_bytes().startswith(b"PK")
+
+
+@real
+@pytest.mark.skipif(render.office_program() is None, reason="no LibreOffice here")
+def test_real_odp(tmp_path):
+    try:
+        render.find_pandoc()
+    except RenderError as too_old:
+        pytest.skip(str(too_old))
+    source = tmp_path / "Vortrag.md"
+    source.write_text("# Vortrag\n\n## Eins\n\n- a\n\n## Zwei\n\n- b\n", encoding="utf-8")
+    target = render.render(source, "odp")
+    data = target.read_bytes()
+    assert data.startswith(b"PK") and b"application/vnd.oasis.opendocument.presentation" in data
+
+
+# --- printing: the PDF of Pandoc, on paper -----------------------------------------------------
+
+def test_a_note_is_printed_as_its_pdf_and_nothing_stays(tmp_path, monkeypatch):
+    source = tmp_path / "Umzug.md"
+    source.write_text("x")
+    sent = []
+
+    def send(pdf, printer, title="", run=None):
+        sent.append((Path(pdf).name, Path(pdf).read_text(), printer, title, Path(pdf).parent != tmp_path))
+    monkeypatch.setattr("core.printers.send", send)
+    render.print_markdown(source, "Brother_HL", which=which_of("pandoc", "typst"), run=FakePandoc())
+    assert sent == [("Umzug.pdf", "built", "Brother_HL", "Umzug", True)]  # made apart, not beside
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Umzug.md"]
+
+
+def test_printing_says_what_pandoc_said(tmp_path, monkeypatch):
+    source = tmp_path / "Umzug.md"
+    source.write_text("x")
+    monkeypatch.setattr("core.printers.send", lambda *a, **k: None)
+    with pytest.raises(RenderError, match="typst"):
+        render.print_markdown(source, "Brother_HL", which=which_of("pandoc"), run=FakePandoc())
+
+
+def test_printing_says_what_the_printer_said(tmp_path, monkeypatch):
+    from core import printers
+    source = tmp_path / "Umzug.md"
+    source.write_text("x")
+
+    def refuse(*a, **k):
+        raise printers.PrintError("lp: The printer or class does not exist.")
+    monkeypatch.setattr("core.printers.send", refuse)
+    with pytest.raises(RenderError, match="does not exist"):
+        render.print_markdown(source, "Weg", which=which_of("pandoc", "typst"), run=FakePandoc())
+
+
+def test_printing_is_possible_where_pandoc_and_a_pdf_program_are():
+    assert render.can_print(which=which_of("pandoc", "typst"))
+    assert not render.can_print(which=which_of("pandoc"))
+    assert not render.can_print(which=which_of("typst"))

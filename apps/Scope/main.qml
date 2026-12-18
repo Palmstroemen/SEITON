@@ -1903,9 +1903,15 @@ ApplicationWindow {
     /// the list at once, pale with a spinner (withRenderPending); seen from another folder, a
     /// line at the bottom says so.
     property var renderingJobs: []
+    /// What is being printed right now: {name, path, printer}. Paper stands in no list: the line
+    /// at the bottom says so, in every folder.
+    property var printingJobs: []
+    /// The printers a note can be printed on as Pandoc's PDF, asked once (lpstat takes a moment).
+    property var renderPrinterList: (hasBackend() && typeof backend.renderPrinters === "function") ? backend.renderPrinters() : []
     readonly property string renderBusyText: {
         var here = PathUtils.normalizeFsPath(currentFilesPath())
         var away = renderingJobs.filter(function(job) { return job.dir !== here })
+        if (printingJobs.length > 0) return qsTr("%1 is being printed – one moment").arg(printingJobs[0].name)
         if (away.length === 0) return ""
         if (away.length === 1) return qsTr("%1 is being made – one moment").arg(away[0].name)
         return qsTr("%1 is being made – one moment (and %2 more)").arg(away[0].name).arg(away.length - 1)
@@ -1913,8 +1919,8 @@ ApplicationWindow {
 
     function renderIconName(fmt) {
         if (fmt === "pdf") return "application-pdf"
-        if (fmt === "docx") return "x-office-document"
-        if (fmt === "pptx" || fmt === "slides") return "x-office-presentation"
+        if (fmt === "docx" || fmt === "odt") return "x-office-document"
+        if (fmt === "pptx" || fmt === "odp" || fmt === "slides") return "x-office-presentation"
         if (fmt === "html") return "text-html"
         return ""
     }
@@ -1938,6 +1944,12 @@ ApplicationWindow {
                                    iconName: job.iconName, renderPending: true })
         }
         return out
+    }
+
+    function startPrint(path, printer) {
+        if (!hasBackend() || typeof backend.printFile !== "function") return
+        printingJobs = printingJobs.concat([{ name: PathUtils.basename(path), path: path, printer: printer }])
+        backend.printFile(path, printer)
     }
 
     function startRender(path, fmt) {
@@ -2479,6 +2491,14 @@ ApplicationWindow {
             }
             renderingJobs = left
             updateFiles()
+            if (!ok) showReport(String(message || ""))
+        }
+        function onPrintDone(source, printer, ok, message) {
+            var left = printingJobs.slice()
+            for (var j = 0; j < left.length; j++) {
+                if (left[j].path === source && left[j].printer === printer) { left.splice(j, 1); break }
+            }
+            printingJobs = left
             if (!ok) showReport(String(message || ""))
         }
         function onEntriesReady(path, entries) {
@@ -3476,7 +3496,10 @@ ApplicationWindow {
                 if (!hasBackend() || typeof backend.renderOffers !== "function") return []
                 return backend.renderOffers(path) || []
             }
+            renderGroups: (hasBackend() && typeof backend.renderGroups === "function") ? backend.renderGroups() : ({})
             onRenderRequested: function(path, fmt) { requestRender(path, fmt) }
+            printers: window.renderPrinterList
+            onPrintRequested: function(path, printer) { startPrint(path, printer) }
             busyText: window.renderBusyText
             hasSettingsDirInCwp: window.hasSettingsInCwp
             showLeaveSettingsButton: window.isInsideSettingsFolder

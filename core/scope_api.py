@@ -47,6 +47,8 @@ from core.filing import destination_for, file_due, sorted_folder_for, sorted_fol
 from core.brand import META_DIR, getenv
 from core.render import FORMATS as RENDER_FORMATS, RenderError, built_state, format_of as render_format_of
 from core.render import offers_for as render_offers_for, render as render_markdown
+from core.render import can_print as render_can_print, print_markdown as render_print_markdown
+from core.printers import printers as render_printers
 from core.render import rights_note_text as render_rights_note, target_for as render_target_for
 
 try:
@@ -2034,6 +2036,23 @@ class ScopeApi:
         except RenderError as problem:
             return {"ok": False, "path": "", "message": str(problem)}
         return {"ok": True, "path": str(target), "message": ""}
+
+    def render_printers(self) -> List[Dict[str, str]]:
+        """The printers a note can be printed on as Pandoc's PDF: [] where that does not work
+        here (no Pandoc, no program for PDF) or there are none."""
+        return render_printers() if render_can_print() else []
+
+    def print_file(self, path: str, printer: str) -> Dict[str, Any]:
+        """Print the Markdown file at path on printer as Pandoc's PDF: {ok, message}. Takes
+        seconds: Scope calls it in a background thread. Nothing is laid beside the file."""
+        source = self._render_source(path)
+        if source is None:
+            return {"ok": False, "message": f"{Path(path).name} cannot be read here."}
+        try:
+            render_print_markdown(source, printer)
+        except RenderError as problem:
+            return {"ok": False, "message": str(problem)}
+        return {"ok": True, "message": ""}
 
     def acl_summary(self, path: str, entry_paths: Iterable[str]) -> Dict[str, Any]:
         """

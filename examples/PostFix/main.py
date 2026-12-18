@@ -298,7 +298,7 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         # Bottom toolbar
         self.bottom_toolbar = BottomToolbar()
         self.init_bottombar_fade()
-        self.bottom_toolbar.printRequested.connect(self.print_to_printer)
+        self.bottom_toolbar.printRequested.connect(self.print_on)
         self.bottom_toolbar.openInRequested.connect(self.open_in_app)
         self._init_render()  # "Make into", when Pandoc is here
 

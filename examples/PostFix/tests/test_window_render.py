@@ -13,10 +13,11 @@ class _Editor:
 
 class _Toolbar:
     def __init__(self):
-        self.making = []
+        self.making, self.formats = [], []
 
-    def set_making(self, text):
+    def set_making(self, text, fmt=""):
         self.making.append(text)
+        self.formats.append(fmt)
 
 
 class _Window(WindowRenderMixin):
@@ -59,6 +60,7 @@ def test_make_saves_first_and_builds_in_the_background(tmp_path):
     w.make_into("pdf")
     assert w.saved == 1 and w.started == [(note, "pdf")] and not w.asked
     assert w.bottom_toolbar.making == ["Umzug.pdf is being made – one moment"]
+    assert w.bottom_toolbar.formats == ["pdf"]  # its button turns
 
 
 def test_the_note_about_rights_comes_first(tmp_path):
@@ -95,3 +97,52 @@ def test_offers_follow_the_saved_note(tmp_path, monkeypatch):
     assert "slides" in w._render_offers()
     monkeypatch.setattr("examples.PostFix.window_render.shutil.which", lambda name: None)
     assert w._render_offers() == []
+
+
+# --- printing on paper: Pandoc's PDF, the editor's way without it ------------------------------
+
+class _PrintingWindow(_Window):
+    def __init__(self, path, can=True):
+        super().__init__(path)
+        self.printed_qt, self.print_started, self._can = [], [], can
+
+    def print_to_printer(self, printer_name):
+        self.printed_qt.append(printer_name)
+
+    def _render_can_print(self):
+        return self._can
+
+    def _render_start(self, source, fmt, printer=""):
+        self.print_started.append((Path(source), fmt, printer))
+
+
+def test_a_printer_gets_pandocs_pdf_in_the_background(tmp_path):
+    note = tmp_path / "Umzug.md"
+    note.write_text("x")
+    w = _PrintingWindow(note)
+    w.print_on("Brother_HL")
+    assert w.saved == 1 and w.print_started == [(note, "pdf", "Brother_HL")] and not w.printed_qt
+    assert w.bottom_toolbar.making == ["Umzug.md is being printed – one moment"]
+    assert w.bottom_toolbar.formats == ["pdf"]  # the print button turns
+    assert not w.asked  # paper is no file that others read: no note about rights
+
+
+def test_without_pandoc_the_editor_prints(tmp_path):
+    note = tmp_path / "Umzug.md"
+    note.write_text("x")
+    w = _PrintingWindow(note, can=False)
+    w.print_on("Brother_HL")
+    assert w.printed_qt == ["Brother_HL"] and not w.print_started
+
+
+def test_the_editors_pdf_stays_the_editors(tmp_path):
+    # "PDF" from the print button without Pandoc: as before
+    w = _PrintingWindow(tmp_path / "Umzug.md")
+    w.print_on("PDF")
+    assert w.printed_qt == ["PDF"]
+
+
+def test_once_printed_nothing_opens(tmp_path):
+    w = _Window(tmp_path / "Umzug.md")
+    w._render_done(True, "", "")
+    assert w.opened == [] and w.bottom_toolbar.making == [""]

@@ -31,9 +31,10 @@ def _offered(bar, action):
     return labels
 
 
-def test_only_wired_targets_are_offered(toolbar):
-    assert [b._flyout_label for b in toolbar._primary_buttons] == ["open_in", "print"]
-    assert _offered(toolbar, "open_in") == ["Obsidian"]
+def test_without_pandoc_print_and_obsidian(toolbar):
+    # no Pandoc: printing the editor's way, and Obsidian; nothing to turn into
+    assert [b._flyout_label for b in toolbar._primary_buttons] == ["print", "text"]
+    assert _offered(toolbar, "text") == ["Obsidian"]
     assert _offered(toolbar, "print") == ["PDF"]  # no printer set up: no placeholder printer
 
 
@@ -44,42 +45,99 @@ def test_the_path_reaches_obsidian_encoded():
         "obsidian://open?path=%2Fhome%2Fa%2FNotizen%20%26%20Ideen%2F%231.md"
 
 
-# --- "Make into": the note as PDF, Word, slides (core/render.py) -----------------------------
+# --- Print, Edit further as, Turn into (core/render.py OFFER_GROUPS, decided 2026-12-10) ---------
+
+ALL = ["pdf", "docx", "odt", "html", "slides", "pptx", "odp"]
+
 
 @pytest.fixture
 def making(toolbar):
-    toolbar.set_offers_provider(lambda: ["pdf", "docx", "html"])
+    toolbar.set_offers_provider(lambda: ALL)
     return toolbar
 
 
-def test_make_into_offers_what_fits_the_note(making):
-    assert [b._flyout_label for b in making._primary_buttons] == ["open_in", "print", "make"]
-    assert _offered(making, "make") == ["PDF", "Word document", "Web page"]
+def _button(bar, key):
+    return next(b for b in bar._primary_buttons if b._flyout_label == key)
+
+
+def _tiles(bar, key):
+    from PySide6.QtWidgets import QPushButton
+    bar.show_flyout(key, _button(bar, key))
+    return [bar.flyout_layout.itemAt(i).widget().findChild(QPushButton) for i in range(bar.flyout_layout.count())]
+
+
+def test_three_buttons_print_edit_further_turn_into(making):
+    assert [b._flyout_label for b in making._primary_buttons] == ["print", "text", "transform"]
+    assert [_button(making, k).toolTip() for k in ("print", "text", "transform")] == \
+        ["Print", "Edit further as", "Turn into"]
+    assert _offered(making, "print") == ["PDF"]
+    assert _offered(making, "text") == ["Obsidian", "Word document", "LibreOffice text", "Web page"]
+    assert _offered(making, "transform") == ["Slides", "PowerPoint", "LibreOffice presentation"]
+
+
+def test_the_printers_stand_beside_the_pdf(making):
+    making._printers = [{"name": "Brother_HL", "label": "Büro"}]
+    assert _offered(making, "print") == ["PDF", "Büro"]
+    printed = []
+    making.printRequested.connect(printed.append)
+    _tiles(making, "print")[1].click()
+    assert printed == ["Brother_HL"]
+
+
+def test_the_pdf_is_pandocs_where_there_is_pandoc(making):
+    asked, printed = [], []
+    making.makeRequested.connect(asked.append)
+    making.printRequested.connect(printed.append)
+    _tiles(making, "print")[0].click()
+    assert asked == ["pdf"] and printed == []
+
+
+def test_without_pandoc_the_pdf_is_the_editors(toolbar):
+    printed = []
+    toolbar.printRequested.connect(printed.append)
+    _tiles(toolbar, "print")[0].click()
+    assert printed == ["PDF"]
+
+
+def test_obsidian_opens_the_note_the_others_make_a_copy(making):
+    opened, asked = [], []
+    making.openInRequested.connect(opened.append)
+    making.makeRequested.connect(asked.append)
+    tiles = _tiles(making, "text")
+    tiles[0].click()
+    tiles[2].click()
+    assert opened == ["Obsidian"] and asked == ["odt"]
+
+
+def test_only_what_fits_the_note_now(toolbar):
+    toolbar.set_offers_provider(lambda: ["pdf", "docx", "odt", "html"])
+    assert [b._flyout_label for b in toolbar._primary_buttons] == ["print", "text", "transform"]
+    assert _offered(toolbar, "transform") == []
 
 
 def test_a_tile_asks_for_its_format(making):
     asked = []
     making.makeRequested.connect(asked.append)
-    button = next(b for b in making._primary_buttons if b._flyout_label == "make")
-    making.show_flyout("make", button)
-    from PySide6.QtWidgets import QPushButton
-    tiles = [making.flyout_layout.itemAt(i).widget().findChild(QPushButton) for i in range(making.flyout_layout.count())]
-    tiles[1].click()
-    assert asked == ["docx"]
+    _tiles(making, "transform")[0].click()
+    assert asked == ["slides"]
 
 
-def test_while_it_is_made_the_button_turns_and_says_so(making):
-    button = next(b for b in making._primary_buttons if b._flyout_label == "make")
-    idle = button.text()
-    making.set_making("Umzug.pdf is being made – one moment")
-    assert button.toolTip() == "Umzug.pdf is being made – one moment"
-    first = button.text()
+def test_while_it_is_made_its_button_turns_and_says_so(making):
+    turn, text = _button(making, "transform"), _button(making, "text")
+    idle, text_idle = turn.text(), text.text()
+    making.set_making("Vortrag.odp is being made – one moment", "odp")
+    assert turn.toolTip() == "Vortrag.odp is being made – one moment"
+    first = turn.text()
     making._spin()
-    assert button.text() != first and button.text() != idle  # it turns
+    assert turn.text() != first and turn.text() != idle  # it turns
+    assert text.text() == text_idle  # the others rest
     making.set_making("")
-    assert button.text() == idle and button.toolTip() == "Make into"
+    assert turn.text() == idle and turn.toolTip() == "Turn into"
 
 
-def test_without_pandoc_there_is_no_make_button(toolbar):
-    toolbar.set_offers_provider(None)
-    assert "make" not in [b._flyout_label for b in toolbar._primary_buttons]
+@pytest.mark.parametrize("fmt, key, label", [("pdf", "print", "Print"), ("docx", "text", "Edit further as")])
+def test_each_format_turns_its_own_button(making, fmt, key, label):
+    making.set_making("x is being made – one moment", fmt)
+    assert _button(making, key).toolTip() == "x is being made – one moment"
+    making.set_making("")
+    assert _button(making, key).toolTip() == label

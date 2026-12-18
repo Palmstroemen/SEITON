@@ -1,7 +1,7 @@
 # render.py - one Markdown source, many formats
 #
 # docs/Designdokument.md, "One Markdown source, many formats": a Markdown file becomes a PDF, a
-# Word or PowerPoint file, a web page or slides. Pandoc does the work, called as a program of its
+# Word or PowerPoint file, a LibreOffice text or presentation, a web page or slides. Pandoc does the work, called as a program of its
 # own (its GPL does not reach SEITON this way). The built file remembers its source in an extended
 # attribute, so it can be shown as derived and is not overwritten when it was not built from here.
 #
@@ -24,7 +24,9 @@ SOURCE_ATTR = XATTR_PREFIX + "source"
 # The project's look: <project>/.seiton/Style/, the nearest above the source wins as a whole
 # (a subproject with a look of its own does not mix it with its parent's), as the templates do.
 # What it may hold; whatever is missing, Pandoc's own look stands in:
-#   reference.docx, reference.pptx   Word and PowerPoint take their styles from these
+#   reference.docx, reference.pptx   Word and PowerPoint take their styles from these,
+#   reference.odt                    LibreOffice's text from this; its presentations are
+#                                    PowerPoint turned, so they take reference.pptx
 #   style.css                        web pages and slides, carried inside the page
 #   pdf.typ / pdf.tex                laid into the head of a PDF set by typst / by LaTeX
 #   pandoc.yaml                      Pandoc's own settings (a defaults file), for everything else
@@ -36,6 +38,9 @@ FORMATS = {
     "pdf": (".pdf", []),
     "docx": (".docx", []),
     "pptx": (".pptx", []),
+    "odt": (".odt", []),
+    # Pandoc writes no ODP: it writes PowerPoint, which LibreOffice turns (office_command).
+    "odp": (".odp", []),
     "html": (".html", ["--to=html5", "--embed-resources"]),
     # Carried inside too: reveal.js (the slides' program) from a copy here, else fetched by Pandoc
     # while building - never at the projector, where there may be no network.
@@ -54,15 +59,29 @@ LETTER_TERRITORIES = {"US", "CA", "MX", "PH"}
 
 # When a format is offered (docs/Designdokument.md, "The offers grow with the document"), fixed
 # here for all projects: per format, the sections (Pandoc makes a slide of each) and the lines of
-# text (not empty, not the front matter) a note needs at least. PDF and a web page always: a
-# letter of ten lines wants out as a PDF too; Word once there is text to work on.
+# text (not empty, not the front matter) a note needs at least. Printed and edited further
+# always: a letter of ten lines wants out as a PDF, or into Word to be finished; a presentation
+# needs sections.
 OFFER_RULES = {
     "pdf": {"sections": 0, "lines": 0},
-    "docx": {"sections": 0, "lines": 50},
+    # Word and LibreOffice always (2026-12-10): a letter of ten lines is finished there too
+    "docx": {"sections": 0, "lines": 0},
+    "odt": {"sections": 0, "lines": 0},
     "html": {"sections": 0, "lines": 0},
     "slides": {"sections": 5, "lines": 0},
     "pptx": {"sections": 5, "lines": 0},
+    "odp": {"sections": 5, "lines": 0},
 }
+# What a format needs beyond Pandoc to be offered at all: ODP is turned by LibreOffice.
+OFFER_NEEDS = {"odp": "office"}
+# How the offers are shown (decided 2026-12-10; PostFix a button each, Scope a submenu each):
+# printed (on paper or as PDF), edited further as text elsewhere, turned into something else.
+OFFER_GROUPS = {"print": ("pdf",), "text": ("docx", "odt", "html"),
+                "transform": ("slides", "pptx", "odp")}
+OFFICE_PROGRAMS = ("soffice", "libreoffice")
+# How Pandoc reads the notes: its Markdown, with a list right below its line as Obsidian and
+# PostFix write it ("It explains:\n- one"); Pandoc's own wants an empty line before it.
+READ_AS = "markdown+lists_without_preceding_blankline"
 TOC_FROM = 5  # sections from which a table of contents is worth it
 
 PathLike = Union[str, Path]
@@ -132,6 +151,20 @@ def local_reveal(major: int, home: Optional[Path] = None) -> Optional[Path]:
     return max(fitting, key=version) if fitting else None
 
 
+def office_program(which: Which = shutil.which) -> Optional[str]:
+    """LibreOffice's program here, or None."""
+    return next((path for path in map(which, OFFICE_PROGRAMS) if path), None)
+
+
+def office_command(office: str, middle: PathLike, fmt: str, work: PathLike) -> list:
+    """What LibreOffice is asked to turn `middle` into `fmt`, without a window, into `work`. With a
+    profile of its own in `work`: an open LibreOffice would otherwise take the job over (or
+    block it), and the user's settings stay untouched."""
+    profile = (Path(work) / "profile").absolute().as_uri()
+    return [office, f"-env:UserInstallation={profile}", "--headless", "--convert-to", fmt,
+            "--outdir", str(work), str(middle)]
+
+
 def unicode_engine(which: Which = shutil.which) -> Optional[str]:
     """A LaTeX here that knows every Unicode character, or None."""
     return next((name for name in UNICODE_ENGINES if which(name)), None)
@@ -168,8 +201,9 @@ def style_args(style: Optional[Path], fmt: str, engine: Optional[str], work: Pat
     args = []
     if (style / "pandoc.yaml").is_file():
         args.append(f"--defaults={style / 'pandoc.yaml'}")
-    if fmt in ("docx", "pptx") and (style / f"reference.{fmt}").is_file():
-        args.append(f"--reference-doc={style / f'reference.{fmt}'}")
+    reference = "pptx" if fmt == "odp" else fmt
+    if reference in ("docx", "pptx", "odt") and (style / f"reference.{reference}").is_file():
+        args.append(f"--reference-doc={style / f'reference.{reference}'}")
     if fmt in ("html", "slides") and (style / "style.css").is_file():
         header = Path(work) / "style.html"
         css = (style / "style.css").read_text(encoding="utf-8")
@@ -239,11 +273,20 @@ def sections(text: str) -> int:
     return max(counts[1], counts[2]) if counts[1] >= 2 else counts[2]
 
 
-def offers(text: str) -> List[str]:
-    """The formats that make sense for this text now (OFFER_RULES); they grow with it."""
+def offers(text: str, which: Which = shutil.which) -> List[str]:
+    """The formats that make sense for this text now (OFFER_RULES); they grow with it. A format
+    whose program is missing here (OFFER_NEEDS) is not offered."""
     have = {"sections": sections(text), "lines": text_lines(text)}
+    present = {"office": lambda: office_program(which=which) is not None}
     return [fmt for fmt, need in OFFER_RULES.items()
-            if all(have[measure] >= least for measure, least in need.items())]
+            if all(have[measure] >= least for measure, least in need.items())
+            and (fmt not in OFFER_NEEDS or present[OFFER_NEEDS[fmt]]())]
+
+
+def group_offers(formats) -> dict:
+    """The offers by OFFER_GROUPS, in their order; a group without offers is left out."""
+    grouped = {name: [fmt for fmt in formats if fmt in members] for name, members in OFFER_GROUPS.items()}
+    return {name: found for name, found in grouped.items() if found}
 
 
 def toc_fits(text: str) -> bool:
@@ -251,8 +294,8 @@ def toc_fits(text: str) -> bool:
     return sections(text) >= TOC_FROM
 
 
-def offers_for(source: PathLike) -> List[str]:
-    return offers(Path(source).read_text(encoding="utf-8", errors="replace"))
+def offers_for(source: PathLike, which: Which = shutil.which) -> List[str]:
+    return offers(Path(source).read_text(encoding="utf-8", errors="replace"), which=which)
 
 
 def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str = "pandoc",
@@ -260,7 +303,7 @@ def pandoc_command(source: PathLike, target: PathLike, fmt: str, *, pandoc: str 
                    papersize: Optional[str] = None, reveal: Optional[Path] = None) -> list:
     """What Pandoc is asked to do. Pictures and other files are looked for beside the source."""
     source = Path(source)
-    cmd = [pandoc, str(source), "-o", str(target), "--standalone",
+    cmd = [pandoc, str(source), "-o", str(target), "--standalone", f"--from={READ_AS}",
            f"--resource-path={source.parent}"]
     cmd += FORMATS[fmt][1]
     if fmt == "pdf" and pdf_engine:
@@ -320,6 +363,12 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         if engine is None:
             raise RenderError("A PDF needs a program that sets it. Typst is recommended "
                               "(https://typst.app, one file); a LaTeX such as texlive-luatex works too.")
+    office = None
+    if fmt == "odp":
+        office = office_program(which=which)
+        if office is None:
+            raise RenderError("A LibreOffice presentation needs LibreOffice (libreoffice-impress), "
+                              "which turns Pandoc's PowerPoint into it.")
     look = find_style_dir(source.parent) if style else None
     paper = None
     if fmt == "pdf":
@@ -335,11 +384,27 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
 
     def build(engine):
         # The project's pandoc.yaml comes after (style_args) and wins over the paper.
-        cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc,
-                             papersize=paper, reveal=reveal)
         with tempfile.TemporaryDirectory(prefix="seiton-render-") as work:
-            cmd += style_args(look, fmt, engine, work)
-            return run(cmd, capture_output=True, text=True, cwd=source.parent)
+            if fmt != "odp":
+                cmd = pandoc_command(source, target, fmt, pandoc=pandoc, pdf_engine=engine, toc=toc,
+                                     papersize=paper, reveal=reveal)
+                return run(cmd + style_args(look, fmt, engine, work), capture_output=True, text=True,
+                           cwd=source.parent)
+            # ODP: PowerPoint in the work folder (never beside the source), then LibreOffice
+            middle = Path(work) / (source.stem + ".pptx")
+            cmd = pandoc_command(source, middle, "pptx", pandoc=pandoc, toc=toc)
+            done = run(cmd + style_args(look, fmt, None, work), capture_output=True, text=True,
+                       cwd=source.parent)
+            if done.returncode != 0:
+                return done
+            turned = run(office_command(office, middle, fmt, work), capture_output=True, text=True,
+                         cwd=work)
+            made = Path(work) / (source.stem + ".odp")
+            if turned.returncode != 0 or not made.is_file():
+                said = (turned.stderr or turned.stdout or "").strip() or "it wrote nothing"
+                raise RenderError(f"LibreOffice could not turn {target.name}:\n{said}")
+            shutil.move(str(made), str(target))
+            return turned
 
     done = build(engine)
     said = (done.stderr or done.stdout or "").strip()
@@ -363,6 +428,27 @@ def render(source: PathLike, fmt: str, out: Optional[PathLike] = None, *, force:
         raise RenderError(f"Pandoc could not build {target.name}:\n{said}")
     mark_built(target, source)
     return target
+
+
+def can_print(which: Which = shutil.which) -> bool:
+    """Whether a note can be printed as Pandoc's PDF here (else the editor prints it its way)."""
+    return which("pandoc") is not None and pdf_engine(which=which) is not None
+
+
+def print_markdown(source: PathLike, printer: str, *, style: bool = True,
+                   which: Which = shutil.which, run=subprocess.run) -> None:
+    """Print `source` on `printer` as the PDF "Print -> PDF" makes of it, in the project's look.
+    The PDF is made apart and goes once printed: nothing is laid beside the note."""
+    from core import printers
+
+    source = Path(source).absolute()
+    with tempfile.TemporaryDirectory(prefix="seiton-print-") as work:
+        pdf = render(source, "pdf", Path(work) / (source.stem + ".pdf"), style=style, which=which,
+                     run=run)
+        try:
+            printers.send(pdf, printer, title=source.stem)
+        except printers.PrintError as problem:
+            raise RenderError(f"{printer} did not print {source.name}: {problem}") from problem
 
 
 # --- built files: from what, and out of date --------------------------------------------------

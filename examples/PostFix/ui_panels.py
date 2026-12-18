@@ -17,6 +17,9 @@ from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
 )
 
+from core import printers as core_printers
+from core.render import OFFER_GROUPS
+
 try:
     from core.tag_chips import build_tag_chip_stylesheet
 except Exception:  # pragma: no cover - runtime fallback
@@ -651,9 +654,10 @@ class BottomToolbar(QWidget):
 
     printRequested = Signal(str)
     openInRequested = Signal(str)
-    # "Make into": the note as PDF, Word, slides ... (seiton render, core/render.py).
+    # The note as PDF, Word, slides ... (seiton render, core/render.py): a button for each group of
+    # OFFER_GROUPS (decided 2026-12-10) - printed, edited further as text, turned into.
     makeRequested = Signal(str)
-    MAKE_ICON = "⇢"
+    GROUP_ICONS = {"print": "⎙", "text": "✎", "transform": "⇢"}
     SPINNER = "◐◓◑◒"
 
     def __init__(self):
@@ -679,6 +683,7 @@ class BottomToolbar(QWidget):
         # The formats that fit the note now (they grow with it); None: no Pandoc, no button.
         self._offers_provider = None
         self._making = ""
+        self._making_key = "print"
         self._spin_step = 0
         self._spin_timer = QTimer(self)
         self._spin_timer.setInterval(150)
@@ -715,14 +720,9 @@ class BottomToolbar(QWidget):
         self._primary_buttons = []
         self._primary_button_map = {}
         self.primary_layout.addStretch()
-        # Only what is wired: "Send to" (mail, messengers) and LibreOffice would only open the
-        # note in its default program.
-        actions = [
-            ("⇱", "open_in", self.tr("Open in")),
-            ("⎙", "print", self.tr("Print")),
-        ]
-        if self._offers_provider is not None:
-            actions.append((self.MAKE_ICON, "make", self.tr("Make into")))
+        # Only what is wired. Without Pandoc: printing the editor's way and Obsidian.
+        keys = ["print", "text"] + (["transform"] if self._offers_provider is not None else [])
+        actions = [(self.GROUP_ICONS[key], key, self._group_label(key)) for key in keys]
         for icon, action_key, label in actions:
             btn = QPushButton(icon)
             btn.setToolTip(label)
@@ -755,29 +755,39 @@ class BottomToolbar(QWidget):
     RENDER_ICONS = {
         "pdf": ["application-pdf", "pdf"],
         "docx": ["x-office-document", "libreoffice-writer"],
+        "odt": ["libreoffice-writer", "x-office-document"],
         "pptx": ["x-office-presentation", "libreoffice-impress"],
+        "odp": ["libreoffice-impress", "x-office-presentation"],
         "slides": ["x-office-presentation", "libreoffice-impress"],
         "html": ["text-html", "web-browser"],
     }
 
     def render_format_name(self, fmt: str) -> str:
         return {"pdf": self.tr("PDF"), "docx": self.tr("Word document"), "pptx": self.tr("PowerPoint"),
-                "html": self.tr("Web page"), "slides": self.tr("Slides")}.get(fmt, fmt)
+                "html": self.tr("Web page"), "slides": self.tr("Slides"),
+                "odt": self.tr("LibreOffice text"),
+                "odp": self.tr("LibreOffice presentation")}.get(fmt, fmt)
+
+    def _group_label(self, key: str) -> str:
+        return {"print": self.tr("Print"), "text": self.tr("Edit further as"),
+                "transform": self.tr("Turn into")}[key]
 
     def set_offers_provider(self, provider) -> None:
-        """What "Make into" offers: a callable giving the formats that fit the note now; None
-        (no Pandoc here) leaves the button out."""
+        """What can be made: a callable giving the formats that fit the note now; None (no Pandoc
+        here) leaves "Turn into" out and prints the editor's way."""
         self._offers_provider = provider
         self.setup_primary_toolbar()
 
-    def _make_button(self):
-        return next((b for b, key in self._primary_button_map.items() if key == "make"), None)
+    def _make_button(self, key: str = ""):
+        key = key or self._making_key
+        return next((b for b, k in self._primary_button_map.items() if k == key), None)
 
-    def set_making(self, text: str) -> None:
-        """While something is being made, the button turns and says what; "" rests it."""
+    def set_making(self, text: str, fmt: str = "") -> None:
+        """While something is being made, the button of its format turns and says what; "" rests it."""
         self._making = text
-        button = self._make_button()
         if text:
+            self._making_key = next((key for key, members in OFFER_GROUPS.items() if fmt in members), "print")
+            button = self._make_button()
             self._spin_step = 0
             self._spin()
             self._spin_timer.start()
@@ -785,9 +795,11 @@ class BottomToolbar(QWidget):
                 button.setToolTip(text)
         else:
             self._spin_timer.stop()
-            if button is not None:
-                button.setText(self.MAKE_ICON)
-                button.setToolTip(self.tr("Make into"))
+            for key in OFFER_GROUPS:
+                button = self._make_button(key)
+                if button is not None:
+                    button.setText(self.GROUP_ICONS[key])
+                    button.setToolTip(self._group_label(key))
 
     def _spin(self):
         button = self._make_button()
@@ -825,32 +837,12 @@ class BottomToolbar(QWidget):
         if self._active_flyout == primary_action and self.flyout.isVisible():
             return
         self._ensure_runtime_resources()
-        printer_items = [(p["label"], ["printer"], p["name"]) for p in (self._printers or [])]
-        print_items = [("PDF", ["application-pdf", "pdf", "evince", "okular"], "PDF")] + printer_items
-        items = {
-            "open_in": [
-                ("Obsidian", ["obsidian"]),
-            ],
-            "print": print_items,
-            "make": [(self.render_format_name(fmt), self.RENDER_ICONS.get(fmt, []), fmt)
-                     for fmt in (self._offers_provider() if self._offers_provider else [])],
-        }
         for i in reversed(range(self.flyout_layout.count())):
             item = self.flyout_layout.takeAt(i)
             if item.widget():
                 item.widget().deleteLater()
-
-        for item in items.get(primary_action, []):
-            if primary_action == "print":
-                label, names, printer_name = item
-                widget = self._make_flyout_item(label, names, lambda _, value=printer_name: self.printRequested.emit(value))
-            elif primary_action == "make":
-                label, names, fmt = item
-                widget = self._make_flyout_item(label, names, lambda _, value=fmt: self.makeRequested.emit(value))
-            else:
-                label, names = item
-                widget = self._make_flyout_item(label, names, lambda _, value=label: self.openInRequested.emit(value))
-            self.flyout_layout.addWidget(widget)
+        for label, names, emit in self._flyout_items(primary_action):
+            self.flyout_layout.addWidget(self._make_flyout_item(label, names, lambda _, act=emit: act()))
 
         self.flyout_layout.invalidate()
         self.flyout_layout.activate()
@@ -870,6 +862,29 @@ class BottomToolbar(QWidget):
         self.flyout.show()
         self.flyout.raise_()
         self._active_flyout = primary_action
+
+    def _flyout_items(self, key: str) -> list:
+        """The tiles of a button: (label, icon names, what a click does)."""
+        offered = self._offers_provider() if self._offers_provider else []
+
+        def make(fmt):
+            return (self.render_format_name(fmt), self.RENDER_ICONS.get(fmt, []),
+                    lambda: self.makeRequested.emit(fmt))
+        items = []
+        if key == "print":
+            # The PDF is Pandoc's, laid beside the note; without Pandoc the editor's.
+            if "pdf" in offered:
+                items.append(make("pdf"))
+            else:
+                items.append(("PDF", ["application-pdf", "pdf", "evince", "okular"],
+                              lambda: self.printRequested.emit("PDF")))
+            items += [(p["label"], ["printer"], lambda name=p["name"]: self.printRequested.emit(name))
+                      for p in (self._printers or [])]
+            return items
+        if key == "text":
+            # Obsidian opens the note itself; the others make a copy of it.
+            items.append(("Obsidian", ["obsidian"], lambda: self.openInRequested.emit("Obsidian")))
+        return items + [make(fmt) for fmt in offered if fmt in OFFER_GROUPS.get(key, ())]
 
     def schedule_hide(self):
         QTimer.singleShot(1000, self._hide_if_not_over_area)
@@ -971,29 +986,7 @@ class BottomToolbar(QWidget):
         return None
 
     def _load_printers(self):
-        try:
-            result = subprocess.run(
-                ["lpstat", "-p"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                text=True,
-                check=False,
-            )
-        except OSError:
-            return []
-        printers = []
-        current = None
-        for line in result.stdout.splitlines():
-            parts = line.split()
-            if parts and parts[0].lower() in ("printer", "drucker") and len(parts) > 1:
-                if current:
-                    printers.append(current)
-                current = {"name": parts[1], "label": parts[1]}
-            if current and line.strip().startswith(("Location:", "Ort:")):
-                current["label"] = line.split(":", 1)[1].strip()
-        if current:
-            printers.append(current)
-        return printers
+        return core_printers.printers()
 
     def _make_flyout_item(self, label: str, names: list, on_click):
         display_label = label.replace("_", " ")

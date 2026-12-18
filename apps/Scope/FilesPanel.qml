@@ -197,6 +197,20 @@ Rectangle { // Files panel
     /// While something is being made (Pandoc takes seconds): said at the bottom, with a spinner.
     property string busyText: ""
     property var contextRenderOffers: []
+    /// The offers by kind (core/render.py OFFER_GROUPS, decided 2026-12-10): "print" (the PDF),
+    /// "text" (edited further: Word, LibreOffice, web page), "transform" (slides ...), a submenu
+    /// each. Without groups everything is under "Edit further as".
+    property var renderGroups: ({})
+    function renderOffersIn(group) {
+        var groups = renderGroups || {}
+        var known = Object.keys(groups).length > 0
+        return contextRenderOffers.filter(function(fmt) {
+            return known ? (groups[group] || []).indexOf(fmt) >= 0 : group === "text"
+        })
+    }
+    /// The printers a note can be printed on as Pandoc's PDF ({name, label}).
+    signal printRequested(string path, string printer)
+    property var printers: []
     /// A built file out of date: its source and format, to build it again.
     property string contextRenderAgainSource: ""
     property string contextRenderAgainFormat: ""
@@ -204,6 +218,8 @@ Rectangle { // Files panel
         if (fmt === "pdf") return qsTr("PDF")
         if (fmt === "docx") return qsTr("Word document")
         if (fmt === "pptx") return qsTr("PowerPoint")
+        if (fmt === "odt") return qsTr("LibreOffice text")
+        if (fmt === "odp") return qsTr("LibreOffice presentation")
         if (fmt === "html") return qsTr("Web page")
         if (fmt === "slides") return qsTr("Slides")
         return fmt
@@ -2144,13 +2160,48 @@ Rectangle { // Files panel
             onTriggered: root.openWithRequested(root.contextTargetFileSelection[0])
         }
         Menu {
-            id: renderMenu
-            title: qsTr("Make into")
-            enabled: root.contextRenderOffers.length > 0
+            id: renderPrintMenu
+            title: qsTr("Print")
+            // The PDF beside the note, and the printers (the same PDF, made apart).
+            enabled: root.renderOffersIn("print").length > 0
             Repeater {
-                model: root.contextRenderOffers
+                model: root.renderOffersIn("print")
                 delegate: MenuItem {
-                    objectName: "renderOfferItem"
+                    objectName: "renderPrintItem"
+                    text: root.renderFormatName(modelData)
+                    onTriggered: root.renderRequested(root.contextTargetPath, modelData)
+                }
+            }
+            Repeater {
+                model: root.renderOffersIn("print").length > 0 ? root.printers : []
+                delegate: MenuItem {
+                    objectName: "renderPrintItem"
+                    text: modelData.label
+                    onTriggered: root.printRequested(root.contextTargetPath, modelData.name)
+                }
+            }
+        }
+        Menu {
+            id: renderMenu
+            title: qsTr("Edit further as")
+            enabled: root.renderOffersIn("text").length > 0
+            Repeater {
+                model: root.renderOffersIn("text")
+                delegate: MenuItem {
+                    objectName: "renderTextItem"
+                    text: root.renderFormatName(modelData)
+                    onTriggered: root.renderRequested(root.contextTargetPath, modelData)
+                }
+            }
+        }
+        Menu {
+            id: renderTransformMenu
+            title: qsTr("Turn into")
+            enabled: root.renderOffersIn("transform").length > 0
+            Repeater {
+                model: root.renderOffersIn("transform")
+                delegate: MenuItem {
+                    objectName: "renderTransformItem"
                     text: root.renderFormatName(modelData)
                     onTriggered: root.renderRequested(root.contextTargetPath, modelData)
                 }

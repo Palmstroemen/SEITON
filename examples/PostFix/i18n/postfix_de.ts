@@ -4,72 +4,72 @@
 <context>
     <name>ACLPersonEditor</name>
     <message>
-        <location filename="../ui_panels.py" line="560"/>
+        <location filename="../ui_panels.py" line="564"/>
         <source>read</source>
         <translation>lesen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="561"/>
+        <location filename="../ui_panels.py" line="565"/>
         <source>write</source>
         <translation>schreiben</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="562"/>
+        <location filename="../ui_panels.py" line="566"/>
         <source>execute</source>
         <translation>ausführen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="563"/>
+        <location filename="../ui_panels.py" line="567"/>
         <source>change rights</source>
         <translation>Rechte ändern</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="564"/>
+        <location filename="../ui_panels.py" line="568"/>
         <source>delete</source>
         <translation>löschen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="570"/>
+        <location filename="../ui_panels.py" line="574"/>
         <source>Groups of %1</source>
         <translation>Gruppen von %1</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="574"/>
+        <location filename="../ui_panels.py" line="578"/>
         <source>People get their rights through their groups. Groups apply in the whole project, not only for this note.</source>
         <translation>Personen bekommen ihre Rechte über ihre Gruppen. Gruppen gelten im ganzen Projekt, nicht nur für diese Notiz.</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="601"/>
+        <location filename="../ui_panels.py" line="605"/>
         <source>Without groups %1 has no rights and is removed from the list.</source>
         <translation>Ohne Gruppen hat %1 keine Rechte und wird aus der Liste entfernt.</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="612"/>
+        <location filename="../ui_panels.py" line="616"/>
         <source>Apply</source>
         <translation>Übernehmen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="613"/>
+        <location filename="../ui_panels.py" line="617"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="624"/>
+        <location filename="../ui_panels.py" line="628"/>
         <source>here: no access</source>
         <translation>hier: kein Zugriff</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="625"/>
+        <location filename="../ui_panels.py" line="629"/>
         <source>here: %1</source>
         <translation>hier: %1</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="630"/>
+        <location filename="../ui_panels.py" line="634"/>
         <source>member</source>
         <translation>Mitglied</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="630"/>
+        <location filename="../ui_panels.py" line="634"/>
         <source>not a member</source>
         <translation>kein Mitglied</translation>
     </message>
@@ -77,72 +77,72 @@
 <context>
     <name>ACLRoleEditor</name>
     <message>
-        <location filename="../ui_panels.py" line="445"/>
+        <location filename="../ui_panels.py" line="449"/>
         <source>read</source>
         <translation>lesen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="446"/>
+        <location filename="../ui_panels.py" line="450"/>
         <source>write</source>
         <translation>schreiben</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="447"/>
+        <location filename="../ui_panels.py" line="451"/>
         <source>execute</source>
         <translation>ausführen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="448"/>
+        <location filename="../ui_panels.py" line="452"/>
         <source>change rights</source>
         <translation>Rechte ändern</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="449"/>
+        <location filename="../ui_panels.py" line="453"/>
         <source>delete</source>
         <translation>löschen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="454"/>
+        <location filename="../ui_panels.py" line="458"/>
         <source>Rights of %1 for this note</source>
         <translation>Rechte von %1 für diese Notiz</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="457"/>
+        <location filename="../ui_panels.py" line="461"/>
         <source>Control exactly what this group may do with this note.</source>
         <translation>Hier steuerst du genau, was diese Gruppe mit dieser Notiz machen darf.</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="479"/>
+        <location filename="../ui_panels.py" line="483"/>
         <source>This note has a rule of its own.</source>
         <translation>Für diese Notiz gilt eine eigene Regel.</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="480"/>
+        <location filename="../ui_panels.py" line="484"/>
         <source>These rights are inherited from the parent folder.</source>
         <translation>Diese Rechte sind vom übergeordneten Ordner geerbt.</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="491"/>
+        <location filename="../ui_panels.py" line="495"/>
         <source>Apply</source>
         <translation>Übernehmen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="492"/>
+        <location filename="../ui_panels.py" line="496"/>
         <source>Back to inherited</source>
         <translation>Zurück auf geerbt</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="494"/>
+        <location filename="../ui_panels.py" line="498"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="505"/>
+        <location filename="../ui_panels.py" line="509"/>
         <source>may %1</source>
         <translation>darf %1</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="508"/>
+        <location filename="../ui_panels.py" line="512"/>
         <source>may not %1</source>
         <translation>darf nicht %1</translation>
     </message>
@@ -150,52 +150,52 @@
 <context>
     <name>ACLSidebar</name>
     <message>
-        <location filename="../ui_panels.py" line="285"/>
+        <location filename="../ui_panels.py" line="288"/>
         <source>Read</source>
         <translation>Lesen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="286"/>
+        <location filename="../ui_panels.py" line="289"/>
         <source>Write</source>
         <translation>Schreiben</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="287"/>
+        <location filename="../ui_panels.py" line="290"/>
         <source>Execute</source>
         <translation>Ausführen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="288"/>
+        <location filename="../ui_panels.py" line="291"/>
         <source>Change rights</source>
         <translation>Rechte ändern</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="289"/>
+        <location filename="../ui_panels.py" line="292"/>
         <source>Delete</source>
         <translation>Löschen</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="368"/>
+        <location filename="../ui_panels.py" line="372"/>
         <source>Person</source>
         <translation>Person</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="368"/>
+        <location filename="../ui_panels.py" line="372"/>
         <source>Group</source>
         <translation>Gruppe</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="371"/>
+        <location filename="../ui_panels.py" line="375"/>
         <source>Click: change the rights for this note</source>
         <translation>Klick: Rechte für diese Notiz ändern</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="380"/>
+        <location filename="../ui_panels.py" line="384"/>
         <source>Click: change the groups of this person</source>
         <translation>Klick: Gruppen dieser Person ändern</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="393"/>
+        <location filename="../ui_panels.py" line="397"/>
         <source>ACLs</source>
         <translation>ACLs</translation>
     </message>
@@ -203,45 +203,54 @@
 <context>
     <name>BottomToolbar</name>
     <message>
-        <location filename="../ui_panels.py" line="720"/>
-        <source>Open in</source>
-        <translation>Öffnen in</translation>
-    </message>
-    <message>
-        <location filename="../ui_panels.py" line="721"/>
+        <location filename="../ui_panels.py" line="772"/>
         <source>Print</source>
         <translation>Drucken</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="724"/>
-        <location filename="../ui_panels.py" line="789"/>
-        <source>Make into</source>
-        <translation>Erzeugen als</translation>
-    </message>
-    <message>
-        <location filename="../ui_panels.py" line="763"/>
+        <location filename="../ui_panels.py" line="766"/>
         <source>PDF</source>
         <translation>PDF</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="763"/>
+        <location filename="../ui_panels.py" line="766"/>
         <source>Word document</source>
         <translation>Word-Dokument</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="763"/>
+        <location filename="../ui_panels.py" line="766"/>
         <source>PowerPoint</source>
         <translation>PowerPoint</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="764"/>
+        <location filename="../ui_panels.py" line="767"/>
         <source>Web page</source>
         <translation>Webseite</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="764"/>
+        <location filename="../ui_panels.py" line="767"/>
         <source>Slides</source>
         <translation>Folien</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="768"/>
+        <source>LibreOffice text</source>
+        <translation>LibreOffice-Text</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="769"/>
+        <source>LibreOffice presentation</source>
+        <translation>LibreOffice-Präsentation</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="772"/>
+        <source>Edit further as</source>
+        <translation>Weiterbearbeiten als</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="773"/>
+        <source>Turn into</source>
+        <translation>Verwandeln in</translation>
     </message>
 </context>
 <context>
@@ -361,23 +370,23 @@ Dein Name (freiwillig):</translation>
 <context>
     <name>TagSidebar</name>
     <message>
-        <location filename="../ui_panels.py" line="202"/>
-        <location filename="../ui_panels.py" line="214"/>
+        <location filename="../ui_panels.py" line="205"/>
+        <location filename="../ui_panels.py" line="217"/>
         <source>Click: next match | Double-click: change color</source>
         <translation>Klick: nächster Treffer | Doppelklick: Farbe ändern</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="228"/>
+        <location filename="../ui_panels.py" line="231"/>
         <source>Color for #%1</source>
         <translation>Farbe für #%1</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="234"/>
+        <location filename="../ui_panels.py" line="237"/>
         <source>Color for %1</source>
         <translation>Farbe für %1</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="240"/>
+        <location filename="../ui_panels.py" line="243"/>
         <source>Tags</source>
         <translation>Tags</translation>
     </message>
@@ -452,37 +461,42 @@ Dein Name (freiwillig):</translation>
 <context>
     <name>WindowRenderMixin</name>
     <message>
-        <location filename="../window_render.py" line="68"/>
+        <location filename="../window_render.py" line="73"/>
         <source>Save the note first: it is made from its file.</source>
         <translation>Erst die Notiz speichern: erzeugt wird aus ihrer Datei.</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="73"/>
+        <location filename="../window_render.py" line="78"/>
         <source>You may not write in this folder.</source>
         <translation>In diesem Ordner darfst du nichts schreiben.</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="79"/>
+        <location filename="../window_render.py" line="84"/>
         <source>%1 is being made – one moment</source>
         <translation>%1 wird erzeugt – einen Moment bitte</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="101"/>
+        <location filename="../window_render.py" line="97"/>
+        <source>%1 is being printed – one moment</source>
+        <translation>%1 wird gedruckt – einen Moment</translation>
+    </message>
+    <message>
+        <location filename="../window_render.py" line="120"/>
         <source>Before it is made</source>
         <translation>Bevor es erzeugt wird</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="103"/>
+        <location filename="../window_render.py" line="122"/>
         <source>Make it anyway</source>
         <translation>Trotzdem erzeugen</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="104"/>
+        <location filename="../window_render.py" line="123"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="122"/>
+        <location filename="../window_render.py" line="144"/>
         <source>Not made</source>
         <translation>Nicht erzeugt</translation>
     </message>

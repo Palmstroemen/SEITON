@@ -39,10 +39,10 @@ def _named(view, name):
     return next((i for i in _walk(view.rootObject()) if i.objectName() == name), None)
 
 
-def _make_into(view):
-    """The "Make into" entry of the open context menu (it opens the submenu)."""
+def _make_into(view, title="Edit further as"):
+    """A submenu's entry in the open context menu ("Print", "Edit further as", "Turn into")."""
     return next(i for i in _walk(view.contentItem())
-                if i.property("text") == "Make into" and "MenuItem" in i.metaObject().className())
+                if i.property("text") == title and "MenuItem" in i.metaObject().className())
 
 
 def _click(view, item, button=Qt.LeftButton):
@@ -60,6 +60,7 @@ def panel(tmp_path):
         f'import QtQuick 2.15\nimport "{SCOPE_DIR.as_uri()}"\n'
         'Item { width: 1000; height: 640\n'
         '  property var asked: []\n'
+        '  property var printed: []\n'
         '  ListModel { id: files\n'
         '    ListElement { name: "Bericht.md"; isDir: false; isEmbryo: false; isVirtual: false; path: "/x/Bericht.md";'
         ' builtFrom: ""; builtSource: ""; builtFormat: ""; builtStale: false; builtLost: false; renderPending: false }\n'
@@ -74,7 +75,10 @@ def panel(tmp_path):
         '  }\n'
         '  FilesPanel { objectName: "panel"; anchors.fill: parent; itemsModel: files; showFolders: true\n'
         '    currentPath: "/x"\n'
-        '    renderOffersFor: function(path) { return path === "/x/Bericht.md" ? ["pdf", "docx", "html"] : [] }\n'
+        '    renderGroups: ({ "print": ["pdf"], "text": ["docx", "odt", "html"], "transform": ["slides", "pptx", "odp"] })\n'
+        '    printers: [{ "name": "Brother_HL", "label": "Büro" }]\n'
+        '    onPrintRequested: function(path, printer) { parent.printed = parent.printed.concat([path + " " + printer]) }\n'
+        '    renderOffersFor: function(path) { return path === "/x/Bericht.md" ? ["pdf", "docx", "odt", "html", "odp"] : [] }\n'
         '    onRenderRequested: function(path, fmt) { parent.asked = parent.asked.concat([path + " " + fmt]) } }\n'
         '}\n', encoding="utf-8")
     view = QQuickView()
@@ -107,15 +111,35 @@ def test_the_note_is_shown_behind_the_name(panel):
 def test_a_markdown_file_offers_what_fits(panel):
     _click(panel, _entry(panel, "Bericht.md"), Qt.RightButton)
     _click(panel, _make_into(panel))
-    items = [i for i in _in(panel, "renderOfferItem") if i.isVisible()]
-    assert [i.property("text") for i in items] == ["PDF", "Word document", "Web page"]
+    items = [i for i in _in(panel, "renderTextItem") if i.isVisible()]
+    assert [i.property("text") for i in items] == ["Word document", "LibreOffice text", "Web page"]
     _click(panel, items[1])
-    assert _variant(panel.rootObject().property("asked")) == ["/x/Bericht.md docx"]
+    assert _variant(panel.rootObject().property("asked")) == ["/x/Bericht.md odt"]
+
+
+def test_turning_into_has_its_own_submenu(panel):
+    _click(panel, _entry(panel, "Bericht.md"), Qt.RightButton)
+    _click(panel, _make_into(panel, "Turn into"))
+    items = [i for i in _in(panel, "renderTransformItem") if i.isVisible()]
+    assert [i.property("text") for i in items] == ["LibreOffice presentation"]
+    _click(panel, items[0])
+    assert _variant(panel.rootObject().property("asked")) == ["/x/Bericht.md odp"]
+
+
+def test_print_offers_the_pdf_and_the_printers(panel):
+    _click(panel, _entry(panel, "Bericht.md"), Qt.RightButton)
+    _click(panel, _make_into(panel, "Print"))
+    items = [i for i in _in(panel, "renderPrintItem") if i.isVisible()]
+    assert [i.property("text") for i in items] == ["PDF", "Büro"]
+    _click(panel, items[1])
+    assert _variant(panel.rootObject().property("printed")) == ["/x/Bericht.md Brother_HL"]
+    assert _variant(panel.rootObject().property("asked")) == []
 
 
 def test_other_files_offer_nothing(panel):
     _click(panel, _entry(panel, "Bild.png"), Qt.RightButton)
-    assert not _make_into(panel).isEnabled()
+    for title in ("Print", "Edit further as", "Turn into"):
+        assert not _make_into(panel, title).isEnabled(), title
 
 
 def test_an_out_of_date_file_is_made_again_from_its_source(panel):
@@ -172,8 +196,36 @@ def test_the_bridge_builds_in_the_background_and_says_so(backend, tmp_path, monk
 def test_the_bridge_passes_offers_and_note_on(backend, tmp_path):
     source = tmp_path / "Bericht.md"
     source.write_text("x")
-    assert backend.renderOffers(str(source)) == ["pdf", "html"]
+    assert backend.renderOffers(str(source))[:2] == ["pdf", "docx"]
     assert backend.renderNote(str(source), "pdf") == ""
+    groups = _variant(backend.renderGroups())
+    assert groups["print"] == ["pdf"] and "odp" in groups["transform"]
+
+
+def test_the_bridge_prints_in_the_background_and_says_so(backend, tmp_path, monkeypatch):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    monkeypatch.setattr(backend._api, "print_file", lambda path, printer: {"ok": True, "message": ""})
+    monkeypatch.setattr(backend._api, "render_printers", lambda: [{"name": "Brother_HL", "label": "Büro"}])
+    assert _variant(backend.renderPrinters()) == [{"name": "Brother_HL", "label": "Büro"}]
+    done = []
+    backend.printDone.connect(lambda *args: done.append(args))
+    backend.printFile(str(source), "Brother_HL")
+    for _ in range(60):
+        if done:
+            break
+        QTest.qWait(50)
+    assert done == [(str(source), "Brother_HL", True, "")]
+
+
+def test_the_window_prints_and_says_so_meanwhile():
+    main = (SCOPE_DIR / "main.qml").read_text(encoding="utf-8")
+    assert "onPrintRequested: function(path, printer) { startPrint(path, printer) }" in main
+    start = main.split("function startPrint(", 1)[1].split("\n    }\n", 1)[0]
+    assert "backend.printFile(path, printer)" in start and "printingJobs" in start
+    done = main.split("function onPrintDone(", 1)[1].split("\n        }\n", 1)[0]
+    assert "printingJobs" in done and "showReport(" in done
+    assert "printers: window.renderPrinterList" in main
 
 
 def test_while_it_is_made_the_panel_says_so(panel):

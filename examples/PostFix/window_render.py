@@ -1,10 +1,11 @@
-"""Make into: the note as PDF, Word, slides ... for PostFixWindow (seiton render, core/render.py).
+"""Print, Edit further as, Turn into: the note as PDF, Word, slides ... for PostFixWindow (seiton
+render, core/render.py).
 
-The bottom toolbar's "Make into" offers the formats that fit the note now (render.offers: they
-grow with it). The note is saved first; when the result goes where more people read than the
-note, the note about rights comes first (a note, one click goes on). Pandoc runs in the
-background, the button turns meanwhile, and the made file opens. "Print -> PDF" stays as it is:
-quick, without Pandoc.
+The bottom toolbar's buttons (one per OFFER_GROUPS group) offer the formats that fit the note now
+(render.offers: they grow with it). The note is saved first; when the result goes where more
+people read than the note, the note about rights comes first (a note, one click goes on). Pandoc
+runs in the background, the button turns meanwhile, and the made file opens. A printer gets the
+same PDF, made apart (core/render.py print_markdown); without Pandoc the editor prints its way.
 """
 
 import shutil
@@ -22,12 +23,16 @@ class _RenderSignals(QObject):
 
 
 class _RenderJob(QRunnable):
-    def __init__(self, source: Path, fmt: str, signals: _RenderSignals):
+    def __init__(self, source: Path, fmt: str, signals: _RenderSignals, printer: str = ""):
         super().__init__()
-        self._source, self._fmt, self._signals = source, fmt, signals
+        self._source, self._fmt, self._signals, self._printer = source, fmt, signals, printer
 
     def run(self):
         try:
+            if self._printer:
+                core_render.print_markdown(self._source, self._printer)
+                self._signals.done.emit(True, "", "")  # printed: nothing to open
+                return
             target = core_render.render(self._source, self._fmt)
         except core_render.RenderError as problem:
             self._signals.done.emit(False, "", str(problem))
@@ -76,13 +81,27 @@ class WindowRenderMixin:
         if note and not self._render_ask(note):
             return
         name = core_render.target_for(source, fmt).name
-        self.bottom_toolbar.set_making(self.tr("%1 is being made – one moment").replace("%1", name))
+        self.bottom_toolbar.set_making(self.tr("%1 is being made – one moment").replace("%1", name), fmt)
         self._render_start(source, fmt)
+
+    def print_on(self, printer: str):
+        """Print the note on `printer` as Pandoc's PDF; "PDF" (the editor's, without Pandoc), an
+        unsaved note or no Pandoc here: the editor prints it its way."""
+        path = getattr(self.editor, "current_path", None)
+        if printer == "PDF" or not path or not self._render_can_print():
+            self.print_to_printer(printer)
+            return
+        self._save_current_document()  # printed from the file: what was typed goes in
+        source = Path(path)
+        self.bottom_toolbar.set_making(
+            self.tr("%1 is being printed – one moment").replace("%1", source.name), "pdf")
+        self._render_start(source, "pdf", printer)
 
     def _render_done(self, ok: bool, made: str, message: str):
         self.bottom_toolbar.set_making("")
         if ok:
-            self._render_open(made)
+            if made:
+                self._render_open(made)
         else:
             self._render_tell(message)
 
@@ -105,13 +124,16 @@ class WindowRenderMixin:
         box.exec()
         return box.clickedButton() is anyway
 
-    def _render_start(self, source: Path, fmt: str):
+    def _render_can_print(self) -> bool:
+        return core_render.can_print()
+
+    def _render_start(self, source: Path, fmt: str, printer: str = ""):
         if not hasattr(self, "_render_signals"):
             self._render_signals = _RenderSignals()
             self._render_signals.done.connect(self._render_done)
             self._render_pool = QThreadPool()
             self._render_pool.setMaxThreadCount(1)
-        self._render_pool.start(_RenderJob(source, fmt, self._render_signals))
+        self._render_pool.start(_RenderJob(source, fmt, self._render_signals, printer))
 
     def _render_open(self, path: str):
         subprocess.Popen(["xdg-open", path])

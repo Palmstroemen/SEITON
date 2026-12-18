@@ -323,6 +323,9 @@ def render_tools(places: Places, options: Options, run: Run, ask: Ask, which: Wh
     problem = pandoc_problem()
     if problem:
         print(problem)
+    if not any(which(name) for name in ("soffice", "libreoffice")):
+        print("LibreOffice presentations (ODP) need LibreOffice too (libreoffice-impress); "
+              "without it they are not offered. LibreOffice texts (ODT) need only Pandoc.")
     reveal_js(places, fetch)
 
 
