@@ -394,8 +394,8 @@ def test_the_panel_has_them_too(started):
     assert [i.objectName() for i in _items(panel.contentItem()) if i.objectName().startswith("tool")] == TOOLS
 
 
-@pytest.mark.parametrize("tool, command_ends", [("toolSearch", "--search"), ("toolClipboard", "--clipboard")])
-def test_search_and_clipboard_open_scope_here(started, world, tool, command_ends):
+@pytest.mark.parametrize("tool, command_ends", [("toolClipboard", "--clipboard")])  # search: its own (2026-12-13)
+def test_the_clipboard_opens_scope_here(started, world, tool, command_ends):
     backend = started["engine"]._backend
     ran = []
     backend._start = ran.append
@@ -1125,3 +1125,97 @@ def test_the_numbers_are_nearly_square(started):
     four = _all(started, "settingsRecent_4", panel)[0]
     none = _all(started, "settingsRecent_0", panel)[0]
     assert four.property("width") <= 32 and none.property("width") > four.property("width")
+
+
+# --- the magnifier: the Headline's own search (2026-12-13) --------------------------------------
+
+def _search_home(world, started):
+    from core.project_index import ProjectIndex
+    _project(world["root"].parent / "Development" / "Tesserakt")
+    started["engine"]._backend._projects = ProjectIndex(home=world["root"].parent)
+
+
+def _type(started, field, text):
+    field.setProperty("text", text)
+    _settle(started["app"])
+
+
+def test_the_magnifier_in_the_panel_searches_in_it_not_in_scope(world, started):
+    _search_home(world, started)
+    backend = started["engine"]._backend
+    ran = []
+    backend._start = ran.append
+    panel = _open_panel(started, None)
+    _activate(_all(started, "toolSearch", panel)[0])
+    _settle(started["app"])
+    assert panel.isVisible() and panel.property("searching") is True and ran == []
+    [field] = _all(started, "searchField", panel)
+    _type(started, field, "plan")
+    assert [o.property("label") for o in _all(started, "searchHere", panel)] == ["02_Planung"]  # what one sees, filtered
+    _type(started, field, "tess")
+    assert [o.property("label") for o in _all(started, "searchProject", panel)] == ["Tesserakt"]  # under every root
+    QMetaObject.invokeMethod(field, "accepted")  # Enter: the first hit
+    _settle(started["app"])
+    assert backend.view()["cwd"].endswith("Tesserakt") and panel.property("searching") is False
+
+
+def test_no_files_are_found(world, started):
+    _search_home(world, started)
+    (world["studio"] / "Tesserakt-Notizen.md").write_text("a file")
+    assert [h["name"] for h in started["engine"]._backend.searchProjects("tess")] == ["Tesserakt"]
+
+
+def test_escape_leaves_the_search_first_then_the_panel(world, started):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    panel = _open_panel(started, None)
+    _activate(_all(started, "toolSearch", panel)[0])
+    _settle(started["app"])
+    panel.requestActivate()
+    _settle(started["app"])
+    QTest.keyClick(panel, Qt.Key_Escape)
+    _settle(started["app"])
+    assert panel.isVisible() and panel.property("searching") is False
+
+
+def test_the_magnifier_from_the_line_opens_its_search_below_it(world, started):
+    _search_home(world, started)
+    climb = _find(started, "climbList")
+    QMetaObject.invokeMethod(climb, "searchWanted")
+    _settle(started["app"])
+    search = _find(started, "searchWindow")
+    assert search.isVisible()
+    [field] = _all(started, "searchField", search)
+    _type(started, field, "tess")
+    [hit] = _all(started, "searchProject", search)
+    _activate(hit)
+    _settle(started["app"])
+    assert started["engine"]._backend.view()["cwd"].endswith("Tesserakt") and not search.isVisible()
+
+
+def test_the_lines_cwd_opens_the_way_up_on_a_click_not_on_hover(world, started):
+    from PySide6.QtTest import QTest
+    _settle(started["app"])
+    cwd = _find(started, "cwdButton")
+    QTest.mouseMove(started["window"], cwd.mapToScene(cwd.boundingRect().center()).toPoint())
+    _settle(started["app"], 10)
+    climb = _find(started, "climbList")
+    assert not climb.isVisible()
+    _activate(cwd)
+    _settle(started["app"])
+    assert climb.isVisible() and climb.property("showTools") is True
+
+
+def test_a_folder_it_may_not_read_is_no_project_and_not_gone_into(world, started, tmp_path):
+    """2026-12-18: up past / into /lost+found - every beat failed, the CWD button opened nothing."""
+    import os
+    shut = tmp_path / "shut"
+    (shut / "inner").mkdir(parents=True)
+    backend = started["engine"]._backend
+    os.chmod(shut, 0)
+    try:
+        assert backend.go(str(shut)) is False  # not gone into
+        from core.scope_api import find_project_root
+        assert find_project_root(shut / "inner") is None  # no error: no project
+    finally:
+        os.chmod(shut, 0o755)

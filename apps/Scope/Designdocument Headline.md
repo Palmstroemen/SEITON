@@ -69,7 +69,16 @@ for whoever prefers the folders as a list.
 4. The perspectives.
 
 While the way up and its cascades are open beside it, a layer of 50 % darkens it, so its own
-folders do not shine right beside the cascade's. It is 460 px wide for the two columns, and placed anew whenever its height changes, so it
+folders do not shine right beside the cascade's. **The magnifier** (2026-12-13) searches in the Headline itself, not in Scope (`SearchBox.qml`):
+a field that filters by name what one sees ("Here": the folders of where one is, the projects
+worked on last), and below it the projects of every root whose name holds the text ("Projects",
+`core/project_index.py`: the project folders below the top projects one or two levels down,
+hidden ones, ballast and SEITON_Test left out; folders only, never files). Enter goes to the
+first hit, Escape gives up. In the panel the search stands in place of its lists; from the line
+it opens in a small window of its own below the CWD button (`SearchWindow.qml`), which can take
+the keys.
+
+It is 460 px wide for the two columns, and placed anew whenever its height changes, so it
 stays right above the taskbar's button. It closes when it loses the focus, at Escape and at a
 second click on the button.
 

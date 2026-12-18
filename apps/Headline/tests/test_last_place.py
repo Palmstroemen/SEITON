@@ -83,3 +83,17 @@ def test_the_model_tells_each_new_place(tmp_path):
     assert told == [str(second.resolve())]
     assert not model.go(str(tmp_path / "missing"))
     assert told == [str(second.resolve())]  # nowhere new
+
+
+def test_a_place_it_may_not_read_is_not_gone_back_to(tmp_path, monkeypatch):
+    """2026-12-18: /lost+found was remembered, and each start went back into it."""
+    import os
+    from apps.Headline import last_place
+    shut = tmp_path / "shut"
+    shut.mkdir()
+    last_place.write(str(shut))
+    os.chmod(shut, 0)
+    try:
+        assert last_place.read() is None
+    finally:
+        os.chmod(shut, 0o755)

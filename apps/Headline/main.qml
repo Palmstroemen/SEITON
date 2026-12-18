@@ -41,6 +41,7 @@ Window {
     readonly property int edgeHeight: 2
     property bool pointerInside: false
     readonly property bool popupOpen: climbList.visible || cascade.visible || moreList.visible || deeperOpen
+                                      || searchWindow.visible  // the line stays while one searches
     // A widget that asks (the clock's "Still working on ...?") must be seen: hidden, the line
     // comes out while it asks (review 2026-11-18, H8).
     readonly property bool asking: (widgets || []).some(function(w) { return w.state === "asking" })
@@ -189,6 +190,13 @@ Window {
         else list.close()
         recountDeeper()
     }
+    function openClimb() {
+        closeCascades(1)
+        climbList.showTools = true  // on top of the way up, from the line
+        climbList.entries = headline.climb()
+        climbList.currentPath = line.view.cwd
+        climbList.dropBelow(cwdButton, line)
+    }
     function closeCascades(from) {
         if (from <= 1) cascade.close()
         for (var i = Math.max(0, from - 2); i < deeper.length; i++) deeper[i].close()
@@ -323,10 +331,7 @@ Window {
             }
             onActivate: {
                 if (climbList.visible) { climbList.close(); line.closeCascades(1); return }
-                climbList.showTools = true  // on top of the way up, from the line
-                climbList.entries = headline.climb()
-                climbList.currentPath = line.view.cwd
-                climbList.dropBelow(cwdButton, line)
+                line.openClimb()
             }
         }
 
@@ -461,6 +466,12 @@ Window {
         baseFont: line.baseFont
         onChosen: function(path) { line.go(path) }
         onHovered: function(item, entry) { line.openCascade(1, item, entry) }
+        onSearchWanted: searchWindow.openBelow(cwdButton, line)
+    }
+    SearchWindow {  // the magnifier from the line: its own search, below the CWD (2026-12-13)
+        id: searchWindow
+        theme: line.theme
+        baseFont: line.baseFont
     }
     DropList {  // beside a step: its folders; beside a row of it the next level, and so on
         id: cascade

@@ -86,8 +86,8 @@ class HeadlineModel:
             target = Path(path).expanduser().resolve()
         except Exception:
             return False
-        if not target.is_dir():
-            return False
+        if not target.is_dir() or not os.access(target, os.R_OK | os.X_OK):
+            return False  # a folder one may not read (/lost+found, 2026-12-18): it stays where it is
         self._cwd = str(target)
         self._link.call("set_cwd", {"path": self._cwd})
         self._link.update_context(self._cwd)

@@ -15,6 +15,7 @@ Window {
     signal chosen(string path)
     signal dropped(string payload, string path)  // something dropped onto a row's folder (H9)
     signal hovered(Item item, var entry)
+    signal searchWanted()  // its tools' magnifier (the line opens its search window)
 
     // Not a popup: on X11 a second popup (the cascade) takes every click, and one could never
     // click back in the way up. A tool tip window takes no clicks from the others; the line
@@ -70,6 +71,7 @@ Window {
                 visible: list.showTools
                 theme: list.theme
                 onUsed: list.close()
+                onSearchWanted: list.searchWanted()
             }
             Repeater {
                 id: rows

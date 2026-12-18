@@ -42,6 +42,7 @@ from PySide6.QtQuick import QQuickWindow  # noqa: E402
 import logging  # noqa: E402
 
 from core import cinnamon_panel  # noqa: E402
+from core.project_index import ProjectIndex  # noqa: E402
 from core.brand import getenv  # noqa: E402
 from core.clock_sources import active_file, idle_file, trace_file, write_active  # noqa: E402
 from core.color_schemes import load_scheme  # noqa: E402
@@ -81,6 +82,8 @@ class HeadlineBackend(QObject):
                                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         # The button in Cinnamon's panel follows the place (tests put a recorder here).
         self._follow_place = cinnamon_panel.follow_place
+        # The magnifier finds projects under every root by name (tests put another home here).
+        self._projects = ProjectIndex()
         self._dock = (self._read_dock(), self.placeMode())
         self._look = self._read_look()
         self._widgets = widgets.shown(here=self._model.active_project())
@@ -98,6 +101,11 @@ class HeadlineBackend(QObject):
     @Slot(result="QVariantList")
     def climb(self) -> list:
         return self._model.climb()
+
+    @Slot(str, result="QVariantList")
+    def searchProjects(self, query: str) -> list:
+        """The projects whose name holds query, under every root (folders only, 2026-12-13)."""
+        return [dict(hit, project=True) for hit in self._projects.search(query)]
 
     @Slot(str, result="QVariantList")
     def children(self, path: str) -> list:

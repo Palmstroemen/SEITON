@@ -18,6 +18,16 @@ Window {
     property var subfolders: []  // the project's folders that are no standard folders
     property var recent: []      // the projects worked on last (the clock's list), not this one
     property int flashes: 0      // the dead man's key: the stopwatch flashes
+    // Searching (the magnifier, 2026-12-13): the search in place of its lists, filtering what it
+    // shows and finding projects under every root.
+    property bool searching: false
+    function startSearch() {
+        searching = true
+        searchBox.here = recent.map(function(r) { return { name: r.name, path: r.path, project: true } })
+                         .concat(view.folders || []).concat(subfolders)
+        searchBox.start()
+    }
+    function stopSearch() { searching = false }
     property var theme: ({})
     property real embryoOpacity: 0.4
     // The line's counting (main.qml): a widget's counter to the second, as in the line.
@@ -61,6 +71,7 @@ Window {
     // Clicking in a cascade beside it must not count as a click outside.
     onVisibleChanged: if (!visible) {
         stepClosed()
+        searching = false
         flipAnimation.stop()  // closed on its back: it opens on its front again
         flip.angle = 0
         setupShown = false
@@ -68,7 +79,7 @@ Window {
     signal stepClosed()
     Shortcut {
         sequences: ["Esc"]
-        onActivated: panel.close()
+        onActivated: if (panel.searching) panel.stopSearch(); else panel.close()  // searching: back first
     }
     color: theme.panel || "#202124"
     width: panelWidth
@@ -263,9 +274,21 @@ Window {
                     objectName: "panelTools"
                     anchors.verticalCenter: panelCwd.verticalCenter
                     theme: panel.theme
-                    // Setup turns the panel over (main.qml): it stays open for that.
-                    onUsed: if (!flipAnimation.running && !panel.setupShown) panel.close()
+                    // Setup turns the panel over (main.qml), the magnifier searches in it: it stays open.
+                    onUsed: if (!flipAnimation.running && !panel.setupShown && !panel.searching) panel.close()
+                    onSearchWanted: panel.startSearch()
                 }
+            }
+
+            SearchBox {
+                id: searchBox
+                visible: panel.searching
+                width: parent.width
+                theme: panel.theme
+                baseFont: panel.baseFont
+                rowHeight: panel.rowHeight
+                onChosen: function(path) { panel.stopSearch(); headline.go(path) }
+                onCancelled: panel.stopSearch()
             }
 
             Repeater {  // a widget's question ("Still working on ...?") with its answers, while it asks
@@ -304,12 +327,12 @@ Window {
                 }
             }
 
-            Heading { text: qsTr("Recently worked on"); visible: panel.recent.length > 0 }
+            Heading { text: qsTr("Recently worked on"); visible: panel.recent.length > 0 && !panel.searching }
             Flow {  // side by side, left aligned, without times; a click goes there
                 id: recentFlow
                 width: parent.width
                 spacing: 4
-                visible: panel.recent.length > 0
+                visible: panel.recent.length > 0 && !panel.searching
                 Repeater {
                     model: panel.recent
                     delegate: FolderItem {
@@ -327,9 +350,10 @@ Window {
                 }
             }
 
-            Heading { text: qsTr("Folders") }  // over both columns: they begin level (2026-12-13)
+            Heading { text: qsTr("Folders"); visible: !panel.searching }  // over both columns: they begin level
             Row {  // the folders: the standard ones at the left, the project's others at the right
                 id: folderColumns
+                visible: !panel.searching
                 width: parent.width
                 spacing: 8
                 readonly property real columnWidth: (width - spacing) / 2
@@ -395,10 +419,10 @@ Window {
 
             Heading {
                 text: qsTr("Perspectives")
-                visible: panel.perspectives.length > 0
+                visible: panel.perspectives.length > 0 && !panel.searching
             }
             Repeater {  // a click puts the lens on there, on the one worn takes it off
-                model: panel.perspectives
+                model: panel.searching ? [] : panel.perspectives
                 delegate: FolderItem {
                     objectName: "panelPerspective"
                     hitAreaFullButton: true

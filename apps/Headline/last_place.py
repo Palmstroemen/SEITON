@@ -30,6 +30,8 @@ def read() -> Optional[str]:
     place = data.get("place") if isinstance(data, dict) else None
     if not isinstance(place, str) or not Path(place).is_absolute() or not Path(place).is_dir():
         return None
+    if not os.access(place, os.R_OK | os.X_OK):
+        return None  # a folder one may not read (/lost+found, 2026-12-18): start elsewhere
     return place
 
 

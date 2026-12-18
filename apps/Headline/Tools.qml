@@ -10,6 +10,7 @@ Row {
     property var theme: ({})
     property int buttonSize: 26
     signal used()  // a tool was used: the dropdown or panel may close
+    signal searchWanted()  // the magnifier: the Headline's own search (SearchBox.qml), not Scope's
     spacing: 3
 
     component Tool: Rectangle {
@@ -57,7 +58,7 @@ Row {
         objectName: "toolSearch"
         iconName: "system-search"
         tip: qsTr("Search")
-        onActivate: { headline.openScope("search"); tools.used() }
+        onActivate: { tools.searchWanted(); tools.used() }
     }
     Tool {
         objectName: "toolClipboard"

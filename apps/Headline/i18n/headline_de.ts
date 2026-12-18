@@ -30,24 +30,47 @@
 <context>
     <name>Panel</name>
     <message>
-        <location filename="../Panel.qml" line="186"/>
+        <location filename="../Panel.qml" line="197"/>
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
     <message>
-        <location filename="../Panel.qml" line="307"/>
+        <location filename="../Panel.qml" line="330"/>
         <source>Recently worked on</source>
         <translation>Zuletzt bearbeitet</translation>
     </message>
     <message>
-        <location filename="../Panel.qml" line="330"/>
+        <location filename="../Panel.qml" line="353"/>
         <source>Folders</source>
         <translation>Ordner</translation>
     </message>
     <message>
-        <location filename="../Panel.qml" line="397"/>
+        <location filename="../Panel.qml" line="421"/>
         <source>Perspectives</source>
         <translation>Perspektiven</translation>
+    </message>
+</context>
+<context>
+    <name>SearchBox</name>
+    <message>
+        <location filename="../SearchBox.qml" line="59"/>
+        <source>Search projects and folders</source>
+        <translation>Projekte und Ordner suchen</translation>
+    </message>
+    <message>
+        <location filename="../SearchBox.qml" line="72"/>
+        <source>Here</source>
+        <translation>Hier</translation>
+    </message>
+    <message>
+        <location filename="../SearchBox.qml" line="94"/>
+        <source>Projects</source>
+        <translation>Projekte</translation>
+    </message>
+    <message>
+        <location filename="../SearchBox.qml" line="129"/>
+        <source>No project or folder of that name.</source>
+        <translation>Kein Projekt und kein Ordner mit diesem Namen.</translation>
     </message>
 </context>
 <context>
@@ -144,27 +167,27 @@
 <context>
     <name>Tools</name>
     <message>
-        <location filename="../Tools.qml" line="47"/>
+        <location filename="../Tools.qml" line="48"/>
         <source>Open in Scope</source>
         <translation>In Scope öffnen</translation>
     </message>
     <message>
-        <location filename="../Tools.qml" line="53"/>
+        <location filename="../Tools.qml" line="54"/>
         <source>Setup</source>
         <translation>Setup</translation>
     </message>
     <message>
-        <location filename="../Tools.qml" line="59"/>
+        <location filename="../Tools.qml" line="60"/>
         <source>Search</source>
         <translation>Suche</translation>
     </message>
     <message>
-        <location filename="../Tools.qml" line="65"/>
+        <location filename="../Tools.qml" line="66"/>
         <source>Clipboard</source>
         <translation>Clipboard</translation>
     </message>
     <message>
-        <location filename="../Tools.qml" line="71"/>
+        <location filename="../Tools.qml" line="72"/>
         <source>Light / dark</source>
         <translation>Hell / Dunkel</translation>
     </message>
@@ -172,12 +195,12 @@
 <context>
     <name>main</name>
     <message>
-        <location filename="../main.qml" line="250"/>
+        <location filename="../main.qml" line="251"/>
         <source>Could not move: %1</source>
         <translation>Nicht verschoben: %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="315"/>
+        <location filename="../main.qml" line="316"/>
         <source>%1 is not running - a click opens it</source>
         <translation>%1 läuft nicht – ein Klick öffnet sie</translation>
     </message>

@@ -80,8 +80,11 @@ def find_project_root(start_path: Path) -> Optional[Path]:
     """Project root = directory that has .seiton/Project.md. .seiton/ alone is not enough."""
     start_path = start_path.resolve()
     for candidate in [start_path] + list(start_path.parents):
-        if (candidate / META_DIR / "Project.md").exists():
-            return candidate
+        try:
+            if (candidate / META_DIR / "Project.md").exists():
+                return candidate
+        except OSError:  # a folder one may not read (/lost+found): no project there
+            continue
     return None
 
 
