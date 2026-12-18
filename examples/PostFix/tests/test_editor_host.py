@@ -140,3 +140,31 @@ def test_pictures_have_square_corners_and_one_alone_on_its_line_sits_in_the_midd
     styles = _js(app, host, "JSON.stringify([...window.host.view.contentDOM.querySelectorAll('.cm-md-image')].map(i => "
                             "[getComputedStyle(i).borderTopLeftRadius, getComputedStyle(i.closest('.cm-line')).textAlign]))")
     assert json.loads(styles) == [["0px", "center"], ["0px", "start"]]  # nested lists come back as JSON
+
+
+def test_the_shade_while_the_editor_loads_shows_a_turning_spinner(app):
+    # As Scope shows something being made: a spinner in the middle of the note, turning, and
+    # gone with the shade (the wait pointer beside the cursor alone was easy to miss).
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QColor
+    from examples.PostFix import editor_host
+
+    note = QWidget()
+    note.resize(400, 300)
+    note.setStyleSheet("background: #fff8b0")
+    note.show()
+    try:
+        editor_host.dim(note, QRect(0, 0, 400, 300))
+        shade = editor_host._dim
+        first = shade.angle()
+        _wait(app, lambda: False, 0.3)
+        assert shade.angle() != first  # it turns
+        image = shade.grab().toImage()
+        middle = {image.pixelColor(x, y).lightness() for x in range(170, 231) for y in range(120, 181)}
+        corner = {image.pixelColor(x, y).lightness() for x in range(0, 30) for y in range(0, 30)}
+        assert len(corner) == 1 and min(middle) < min(corner) - 60  # drawn in the middle only
+        editor_host.undim()
+        assert editor_host._dim is None and not shade.isVisible()
+    finally:
+        editor_host.undim()
+        note.close()

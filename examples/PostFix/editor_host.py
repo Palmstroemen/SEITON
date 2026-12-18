@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QElapsedTimer, QEvent, QEventLoop, QObject, QRectF, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QConicalGradient, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -80,18 +80,59 @@ class _Bridge(QObject):
 
 
 class _Dim(QWidget):
-    """A shade over the note while the editor loads: still, so it needs no smooth frames."""
+    """A shade over the note while the editor loads, with a spinner in its middle as Scope
+    shows something being made (Qt's Fusion look: an arc with a fading tail, once round a
+    second). The spinner goes by the clock, not by frames: the first editor stalls the program
+    for a moment, and after that it stands where it would have turned to."""
+
+    SIZE = 48  # px, the spinner's width
+    TURN_MS = 1000
 
     def __init__(self, parent, area):
         super().__init__(parent)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setGeometry(area)
+        self._clock = QElapsedTimer()
+        self._clock.start()
+        self._timer = QTimer(self)
+        self._timer.setInterval(16)
+        self._timer.timeout.connect(self.update)
+        self._timer.start()
         self.show()
         self.raise_()
+
+    def angle(self) -> float:
+        """Where the spinner stands, in degrees."""
+        return (self._clock.elapsed() % self.TURN_MS) * 360.0 / self.TURN_MS
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(30, 30, 40, 70))
+        painter.setRenderHint(QPainter.Antialiasing)
+        # A light disc under it, as Scope's spinner sits on its pill: readable over any text.
+        disc = QRectF(0, 0, self.SIZE + 20, self.SIZE + 20)
+        disc.moveCenter(QRectF(self.rect()).center())
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 225))
+        painter.drawEllipse(disc)
+        width = max(3.0, self.SIZE / 8)
+        ring = QRectF(0, 0, self.SIZE - width, self.SIZE - width)
+        ring.moveCenter(disc.center())
+        head = -self.angle()  # turning clockwise; the tail lies behind, counter-clockwise
+        tail = QConicalGradient(ring.center(), head)
+        color = QColor(40, 40, 50)
+        tail.setColorAt(0.0, color)
+        color.setAlpha(0)
+        tail.setColorAt(0.8, color)
+        pen = QPen(tail, width)
+        pen.setCapStyle(Qt.RoundCap)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        painter.drawArc(ring, int(head * 16), int(290 * 16))
         painter.end()
 
 
