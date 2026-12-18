@@ -108,17 +108,22 @@ def test_set_role_rights_refused_without_change_right(tmp_path, monkeypatch):
     assert (root / META_DIR / "ACLs.md").read_text() == ADMIN_ACLS
 
 
-def test_enforcement_follows_an_edit_at_once(tmp_path, monkeypatch):
+@pytest.mark.parametrize("mode", ["enforce", "enforced"])
+def test_enforcement_follows_an_edit_at_once(tmp_path, monkeypatch, mode):
+    # "enforced" (a typo) enforces as well (core.acl_enforcement.configured_mode); after an edit
+    # the service was not rebuilt for it (PostFix re-check, 2026-11-20).
     root = _project(tmp_path, ADMIN_ACLS)
-    monkeypatch.setenv(env_name("ACL_MODE"), "enforce")
+    monkeypatch.setenv(env_name("ACL_MODE"), mode)
     monkeypatch.setenv(env_name("ACL_BACKEND"), "legacy")
     monkeypatch.setenv(env_name("ACL_USER"), "anna")
     api = ScopeApi(str(root))
     assert api._acl_probe("read", root / "privat").allowed is True
 
+    before = api._acl_enforcement
     api.acl_set_role_rights(str(root / "privat"), "Admin", [])
 
     assert api._acl_probe("read", root / "privat").allowed is False
+    assert api._acl_enforcement is not before  # rebuilt from the environment, also for a typo
 
 
 def test_has_own_rule(tmp_path, monkeypatch):

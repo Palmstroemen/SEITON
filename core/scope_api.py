@@ -2187,8 +2187,8 @@ class ScopeApi:
             return {"ok": False, "reason": "invalid", "message": str(exc)}
         # Security: checks of this session follow the new rules at once. Only rebuilt when
         # configured from the environment (a service set via set_acl_enforcement stays).
-        env_mode = str(getenv("ACL_MODE") or "off").strip().lower()
-        if self._acl_enforcement is not None and env_mode in {"monitor", "enforce"}:
+        # The mode as the core reads it: a typo enforces (fails closed), and is rebuilt too.
+        if self._acl_enforcement is not None and configured_mode() in {"monitor", "enforce"}:
             self._configure_acl_from_env()
         return {"ok": True, "reason": ""}
 
