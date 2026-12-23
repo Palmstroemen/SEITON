@@ -145,3 +145,29 @@ def test_the_printers_only_where_printing_through_pandoc_works(folder, monkeypat
     assert api.render_printers() == [{"name": "P", "label": "P"}]
     monkeypatch.setattr("core.scope_api.render_can_print", lambda: False)
     assert api.render_printers() == []
+
+
+# --- a new mail of the note (core/mail.py) ---------------------------------------------------------
+
+def test_a_note_goes_into_a_mail_through_core_mail(folder, monkeypatch):
+    (folder / "Kurz.md").write_text("x")
+    api = ScopeApi(str(folder))
+    asked = []
+    monkeypatch.setattr("core.scope_api.render_mail_note",
+                        lambda source, attach_pdf: asked.append((source.name, attach_pdf)))
+    assert api.mail_file(str(folder / "Kurz.md")) == {"ok": True, "message": ""}
+    assert api.mail_file(str(folder / "Kurz.md"), True) == {"ok": True, "message": ""}
+    assert asked == [("Kurz.md", False), ("Kurz.md", True)]
+
+
+def test_what_went_wrong_with_the_mail_is_said(folder, monkeypatch):
+    from core.render import RenderError
+    (folder / "Kurz.md").write_text("x")
+    (folder / "Bild.png").write_bytes(b"png")
+    api = ScopeApi(str(folder))
+
+    def refuse(source, attach_pdf):
+        raise RenderError("A mail with the PDF attached needs Thunderbird")
+    monkeypatch.setattr("core.scope_api.render_mail_note", refuse)
+    assert api.mail_file(str(folder / "Kurz.md"), True)["message"].startswith("A mail with the PDF")
+    assert api.mail_file(str(folder / "Bild.png"))["ok"] is False

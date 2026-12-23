@@ -33,6 +33,11 @@ class _RenderJob(QRunnable):
                 core_render.print_markdown(self._source, self._printer)
                 self._signals.done.emit(True, "", "")  # printed: nothing to open
                 return
+            if self._fmt in core_render.MAILS:
+                from core import mail
+                mail.mail_note(self._source, attach_pdf=self._fmt == "email_pdf")
+                self._signals.done.emit(True, "", "")  # the mail program has it: nothing to open
+                return
             target = core_render.render(self._source, self._fmt)
         except core_render.RenderError as problem:
             self._signals.done.emit(False, "", str(problem))
@@ -74,6 +79,12 @@ class WindowRenderMixin:
             return
         self._save_current_document()  # made from the file: what was typed goes in
         source = Path(path)
+        if fmt in core_render.MAILS:
+            # a new mail in the mail program: nothing laid beside the note, the user sends it
+            self.bottom_toolbar.set_making(
+                self.tr("%1 goes into a new mail – one moment").replace("%1", source.name), fmt)
+            self._render_start(source, fmt)
+            return
         if not allowed_at(source.parent, "write"):
             self._render_tell(self.tr("You may not write in this folder."))
             return

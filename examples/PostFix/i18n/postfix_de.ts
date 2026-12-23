@@ -203,52 +203,67 @@
 <context>
     <name>BottomToolbar</name>
     <message>
-        <location filename="../ui_panels.py" line="772"/>
+        <location filename="../ui_panels.py" line="777"/>
         <source>Print</source>
         <translation>Drucken</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="766"/>
+        <location filename="../ui_panels.py" line="769"/>
         <source>PDF</source>
         <translation>PDF</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="766"/>
+        <location filename="../ui_panels.py" line="769"/>
         <source>Word document</source>
         <translation>Word-Dokument</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="766"/>
+        <location filename="../ui_panels.py" line="769"/>
         <source>PowerPoint</source>
         <translation>PowerPoint</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="767"/>
+        <location filename="../ui_panels.py" line="770"/>
         <source>Web page</source>
         <translation>Webseite</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="767"/>
+        <location filename="../ui_panels.py" line="770"/>
         <source>Slides</source>
         <translation>Folien</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="768"/>
+        <location filename="../ui_panels.py" line="771"/>
         <source>LibreOffice text</source>
         <translation>LibreOffice-Text</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="769"/>
+        <location filename="../ui_panels.py" line="772"/>
         <source>LibreOffice presentation</source>
         <translation>LibreOffice-Präsentation</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="772"/>
+        <location filename="../ui_panels.py" line="773"/>
+        <source>E-book (EPUB)</source>
+        <translation>E-Book (EPUB)</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="773"/>
+        <source>E-mail</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="774"/>
+        <source>E-mail with PDF</source>
+        <translation>E-Mail mit PDF</translation>
+    </message>
+    <message>
+        <location filename="../ui_panels.py" line="777"/>
         <source>Edit further as</source>
         <translation>Weiterbearbeiten als</translation>
     </message>
     <message>
-        <location filename="../ui_panels.py" line="773"/>
+        <location filename="../ui_panels.py" line="778"/>
         <source>Turn into</source>
         <translation>Verwandeln in</translation>
     </message>
@@ -461,42 +476,47 @@ Dein Name (freiwillig):</translation>
 <context>
     <name>WindowRenderMixin</name>
     <message>
-        <location filename="../window_render.py" line="73"/>
+        <location filename="../window_render.py" line="78"/>
         <source>Save the note first: it is made from its file.</source>
         <translation>Erst die Notiz speichern: erzeugt wird aus ihrer Datei.</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="78"/>
+        <location filename="../window_render.py" line="85"/>
+        <source>%1 goes into a new mail – one moment</source>
+        <translation>%1 kommt in eine neue E-Mail – einen Moment</translation>
+    </message>
+    <message>
+        <location filename="../window_render.py" line="89"/>
         <source>You may not write in this folder.</source>
         <translation>In diesem Ordner darfst du nichts schreiben.</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="84"/>
+        <location filename="../window_render.py" line="95"/>
         <source>%1 is being made – one moment</source>
         <translation>%1 wird erzeugt – einen Moment bitte</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="97"/>
+        <location filename="../window_render.py" line="108"/>
         <source>%1 is being printed – one moment</source>
         <translation>%1 wird gedruckt – einen Moment</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="120"/>
+        <location filename="../window_render.py" line="131"/>
         <source>Before it is made</source>
         <translation>Bevor es erzeugt wird</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="122"/>
+        <location filename="../window_render.py" line="133"/>
         <source>Make it anyway</source>
         <translation>Trotzdem erzeugen</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="123"/>
+        <location filename="../window_render.py" line="134"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../window_render.py" line="144"/>
+        <location filename="../window_render.py" line="155"/>
         <source>Not made</source>
         <translation>Nicht erzeugt</translation>
     </message>

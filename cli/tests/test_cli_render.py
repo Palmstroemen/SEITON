@@ -126,6 +126,13 @@ def test_offers_lists_what_fits(tmp_path, capsys, monkeypatch):
     assert capsys.readouterr().out.split() == ["pdf", "docx", "odt", "html", "slides", "pptx", "odp"]
 
 
+def test_offers_lists_only_files(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr("core.mail.can_mail", lambda which=None: True)
+    (tmp_path / "a.md").write_text("Hallo.\n", encoding="utf-8")
+    assert seiton_render.main(["--offers", str(tmp_path / "a.md")]) == 0
+    assert "email" not in capsys.readouterr().out.split()
+
+
 def test_toc_is_passed_on(built, monkeypatch):
     seen = []
     monkeypatch.setattr(seiton_render, "render",

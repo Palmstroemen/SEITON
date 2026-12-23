@@ -49,6 +49,7 @@ from core.render import FORMATS as RENDER_FORMATS, RenderError, built_state, for
 from core.render import offers_for as render_offers_for, render as render_markdown
 from core.render import can_print as render_can_print, print_markdown as render_print_markdown
 from core.printers import printers as render_printers
+from core.mail import mail_note as render_mail_note
 from core.render import rights_note_text as render_rights_note, target_for as render_target_for
 
 try:
@@ -2050,6 +2051,19 @@ class ScopeApi:
             return {"ok": False, "message": f"{Path(path).name} cannot be read here."}
         try:
             render_print_markdown(source, printer)
+        except RenderError as problem:
+            return {"ok": False, "message": str(problem)}
+        return {"ok": True, "message": ""}
+
+    def mail_file(self, path: str, attach_pdf: bool = False) -> Dict[str, Any]:
+        """Open a new mail of the Markdown file at path in the mail program: its text, or its PDF
+        attached: {ok, message}. Takes seconds (Pandoc): Scope calls it in a background thread.
+        Nothing is sent and nothing is laid beside the file."""
+        source = self._render_source(path)
+        if source is None:
+            return {"ok": False, "message": f"{Path(path).name} cannot be read here."}
+        try:
+            render_mail_note(source, attach_pdf=attach_pdf)
         except RenderError as problem:
             return {"ok": False, "message": str(problem)}
         return {"ok": True, "message": ""}

@@ -75,10 +75,10 @@ def panel(tmp_path):
         '  }\n'
         '  FilesPanel { objectName: "panel"; anchors.fill: parent; itemsModel: files; showFolders: true\n'
         '    currentPath: "/x"\n'
-        '    renderGroups: ({ "print": ["pdf"], "text": ["docx", "odt", "html"], "transform": ["slides", "pptx", "odp"] })\n'
+        '    renderGroups: ({ "print": ["pdf"], "text": ["docx", "odt", "html", "epub", "email", "email_pdf"], "transform": ["slides", "pptx", "odp"] })\n'
         '    printers: [{ "name": "Brother_HL", "label": "Büro" }]\n'
         '    onPrintRequested: function(path, printer) { parent.printed = parent.printed.concat([path + " " + printer]) }\n'
-        '    renderOffersFor: function(path) { return path === "/x/Bericht.md" ? ["pdf", "docx", "odt", "html", "odp"] : [] }\n'
+        '    renderOffersFor: function(path) { return path === "/x/Bericht.md" ? ["pdf", "docx", "odt", "html", "epub", "email", "email_pdf", "odp"] : [] }\n'
         '    onRenderRequested: function(path, fmt) { parent.asked = parent.asked.concat([path + " " + fmt]) } }\n'
         '}\n', encoding="utf-8")
     view = QQuickView()
@@ -112,7 +112,8 @@ def test_a_markdown_file_offers_what_fits(panel):
     _click(panel, _entry(panel, "Bericht.md"), Qt.RightButton)
     _click(panel, _make_into(panel))
     items = [i for i in _in(panel, "renderTextItem") if i.isVisible()]
-    assert [i.property("text") for i in items] == ["Word document", "LibreOffice text", "Web page"]
+    assert [i.property("text") for i in items] == ["Word document", "LibreOffice text", "Web page",
+                                                   "E-book (EPUB)", "E-mail", "E-mail with PDF"]
     _click(panel, items[1])
     assert _variant(panel.rootObject().property("asked")) == ["/x/Bericht.md odt"]
 
@@ -268,3 +269,31 @@ def test_the_window_puts_what_is_being_made_into_the_list():
     assert "applyEntries(fileItemsAll)" in start  # shown at once, before Pandoc is done
     done = main.split("function onRenderDone(", 1)[1].split("\n        }\n", 1)[0]
     assert done.count("updateFiles()") >= 1 and "if (ok)" not in done.split("updateFiles()")[0]
+
+
+def test_the_bridge_opens_a_mail_in_the_background_and_says_so(backend, tmp_path, monkeypatch):
+    source = tmp_path / "Bericht.md"
+    source.write_text("x")
+    asked = []
+    monkeypatch.setattr(backend._api, "mail_file",
+                        lambda path, attach: asked.append(attach) or {"ok": False, "message": "kein Mailer"})
+    done = []
+    backend.mailDone.connect(lambda *args: done.append(args))
+    backend.mailFile(str(source), True)
+    for _ in range(60):
+        if done:
+            break
+        QTest.qWait(50)
+    assert asked == [True] and done == [(str(source), False, "kein Mailer")]
+
+
+def test_the_window_sends_mails_to_the_mail_program_not_to_render():
+    main = (SCOPE_DIR / "main.qml").read_text(encoding="utf-8")
+    request = main.split("function requestRender(", 1)[1].split("\n    }\n", 1)[0]
+    assert request.index('startMail(path, fmt === "email_pdf")') < request.index("backend.renderNote(")
+    start = main.split("function startMail(", 1)[1].split("\n    }\n", 1)[0]
+    assert "backend.mailFile(path, attachPdf)" in start and "mailingJobs" in start
+    done = main.split("function onMailDone(", 1)[1].split("\n        }\n", 1)[0]
+    assert "mailingJobs" in done and "showReport(" in done
+    busy = main.split("readonly property string renderBusyText:", 1)[1].split("\n    }\n", 1)[0]
+    assert "mailingJobs" in busy

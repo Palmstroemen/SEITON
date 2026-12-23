@@ -755,9 +755,11 @@ def test_libreoffice_is_found_by_either_name():
 def test_the_offers_fall_into_print_edit_further_and_turn_into():
     # PostFix: a button each; Scope: a submenu each (decided 2026-12-10)
     assert render.OFFER_GROUPS == {"print": ("pdf",),
-                                   "text": ("docx", "odt", "html"),
+                                   "text": ("docx", "odt", "html", "epub", "email", "email_pdf"),
                                    "transform": ("slides", "pptx", "odp")}
-    assert set(render.FORMATS) == {f for group in render.OFFER_GROUPS.values() for f in group}
+    offered = {f for group in render.OFFER_GROUPS.values() for f in group}
+    assert set(render.FORMATS) | set(render.MAILS) == offered
+    assert not set(render.FORMATS) & set(render.MAILS)  # a mail lays no file beside the note
     assert render.group_offers(["pdf", "odt", "html", "slides"]) == {
         "print": ["pdf"], "text": ["odt", "html"], "transform": ["slides"]}
 
@@ -887,3 +889,33 @@ def test_printing_is_possible_where_pandoc_and_a_pdf_program_are():
     assert render.can_print(which=which_of("pandoc", "typst"))
     assert not render.can_print(which=which_of("pandoc"))
     assert not render.can_print(which=which_of("typst"))
+
+
+# --- EPUB from some 20 pages; a mail of the note (core/mail.py) -------------------------------
+
+def test_a_book_from_some_twenty_pages():
+    assert render.words("---\ntitle: a b c\n---\nEins zwei\ndrei\n") == 3
+    assert "epub" not in render.offers("# Roman\n\n" + "Ein langer Satz.\n" * 2600)
+    assert "epub" in render.offers("# Roman\n\n" + "Ein langer Satz.\n" * 2700)
+
+
+def test_the_book_carries_the_projects_stylesheet(tmp_path):
+    (tmp_path / "style.css").write_text("body { }")
+    assert render.style_args(tmp_path, "epub", None, tmp_path) == [f"--css={tmp_path / 'style.css'}"]
+
+
+def test_a_book_is_epub3(tmp_path):
+    assert "--to=epub3" in render.pandoc_command(tmp_path / "a.md", tmp_path / "a.epub", "epub")
+    assert render.target_for(tmp_path / "a.md", "epub") == tmp_path / "a.epub"
+
+
+def test_a_mail_where_a_mail_program_or_mailto_is():
+    assert "email" in render.offers("Hallo.\n", which=which_of("xdg-open"))
+    assert "email" in render.offers("Hallo.\n", which=which_of("thunderbird"))
+    assert "email" not in render.offers("Hallo.\n", which=which_of())
+
+
+def test_the_pdf_attached_needs_thunderbird_and_a_pdf_program():
+    assert "email_pdf" in render.offers("Hallo.\n", which=which_of("thunderbird", "typst"))
+    assert "email_pdf" not in render.offers("Hallo.\n", which=which_of("thunderbird"))
+    assert "email_pdf" not in render.offers("Hallo.\n", which=which_of("xdg-open", "typst"))

@@ -141,3 +141,15 @@ def test_each_format_turns_its_own_button(making, fmt, key, label):
     assert _button(making, key).toolTip() == "x is being made – one moment"
     making.set_making("")
     assert _button(making, key).toolTip() == label
+
+
+def test_a_book_and_mails_stand_with_editing_further(toolbar):
+    toolbar.set_offers_provider(lambda: ALL + ["epub", "email", "email_pdf"])
+    assert _offered(toolbar, "text") == ["Obsidian", "Word document", "LibreOffice text", "Web page",
+                                         "E-book (EPUB)", "E-mail", "E-mail with PDF"]
+    asked = []
+    toolbar.makeRequested.connect(asked.append)
+    _tiles(toolbar, "text")[-1].click()
+    assert asked == ["email_pdf"]
+    toolbar.set_making("Umzug.md goes into a new mail – one moment", "email_pdf")
+    assert toolbar._making_key == "text"  # its button turns

@@ -291,6 +291,7 @@ class Backend(QObject):
     renderDone = Signal(str, str, bool, str, str)
     # A note printed on a printer: the note, the printer, ok, what went wrong.
     printDone = Signal(str, str, bool, str)
+    mailDone = Signal(str, bool, str)  # source, ok, message
     # Filing by date moved files (catch-up at start and once a day): listings may be stale.
     filingDone = Signal()
     # FilesPanel views: tiles and list.
@@ -625,6 +626,14 @@ class Backend(QObject):
         if self._shutting_down:
             return
         self._render_pool.start(PrintTask(self, str(path or ""), str(printer or "")))
+
+    @Slot(str, bool)
+    def mailFile(self, path: str, attach_pdf: bool) -> None:
+        """Open a new mail of path (its text, or its PDF attached) in the background; mailDone
+        says how it went."""
+        if self._shutting_down:
+            return
+        self._render_pool.start(MailTask(self, str(path or ""), bool(attach_pdf)))
 
     @Slot(str, str)
     def renderFile(self, path: str, fmt: str) -> None:
@@ -1149,6 +1158,25 @@ class PrintTask(QRunnable):
         if not self._owner._shutting_down:
             self._owner.printDone.emit(self._path, self._printer, bool(result.get("ok")),
                                        str(result.get("message") or ""))
+
+
+class MailTask(QRunnable):
+    """Open a new mail of one Markdown file (ScopeApi.mail_file) and say how it went."""
+
+    def __init__(self, owner: Backend, path: str, attach_pdf: bool) -> None:
+        super().__init__()
+        self._owner = owner
+        self._path = path
+        self._attach_pdf = attach_pdf
+
+    def run(self) -> None:
+        try:
+            result = self._owner._api.mail_file(self._path, self._attach_pdf)
+        except Exception as problem:
+            result = {"ok": False, "message": str(problem)}
+        if not self._owner._shutting_down:
+            self._owner.mailDone.emit(self._path, bool(result.get("ok")),
+                                      str(result.get("message") or ""))
 
 
 class AclSummaryTask(QRunnable):

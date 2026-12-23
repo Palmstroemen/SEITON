@@ -86,7 +86,8 @@ def main(argv=None) -> int:
     if args.offers:
         for source in args.sources:
             try:
-                print("\n".join(offers_for(source)))
+                # what render builds; a mail of the note is the programs' (core/mail.py)
+                print("\n".join(fmt for fmt in offers_for(source) if fmt in FORMATS))
             except OSError as problem:
                 print(f"{COMMAND} render: {problem}", file=sys.stderr)
                 return 1

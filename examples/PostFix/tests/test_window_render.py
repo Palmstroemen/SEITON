@@ -146,3 +146,29 @@ def test_once_printed_nothing_opens(tmp_path):
     w = _Window(tmp_path / "Umzug.md")
     w._render_done(True, "", "")
     assert w.opened == [] and w.bottom_toolbar.making == [""]
+
+
+# --- a new mail: the note as its text, or its PDF attached (core/mail.py) -----------------------
+
+def test_a_mail_is_prepared_in_the_background_without_a_note_about_rights(tmp_path):
+    note = tmp_path / "Umzug.md"
+    note.write_text("x")
+    w = _Window(note, note="would ask")
+    w.make_into("email_pdf")
+    assert w.saved == 1 and w.started == [(note, "email_pdf")] and not w.asked
+    assert w.bottom_toolbar.making == ["Umzug.md goes into a new mail – one moment"]
+    assert w.bottom_toolbar.formats == ["email_pdf"]
+
+
+def test_the_job_hands_the_note_to_the_mail_program(tmp_path, monkeypatch):
+    from examples.PostFix.window_render import _RenderJob, _RenderSignals
+    note = tmp_path / "Umzug.md"
+    note.write_text("x")
+    asked, done = [], []
+    monkeypatch.setattr("core.mail.mail_note", lambda source, attach_pdf: asked.append((source, attach_pdf)))
+    signals = _RenderSignals()
+    signals.done.connect(lambda *args: done.append(args))
+    _RenderJob(note, "email", signals).run()
+    _RenderJob(note, "email_pdf", signals).run()
+    assert asked == [(note, False), (note, True)]
+    assert done == [(True, "", ""), (True, "", "")]  # nothing to open

@@ -1890,6 +1890,10 @@ ApplicationWindow {
     /// goes where more people read than its source, the note comes first; then it is built in
     /// the background (backend.renderDone).
     function requestRender(path, fmt) {
+        if (fmt === "email" || fmt === "email_pdf") {
+            startMail(path, fmt === "email_pdf")  // a new mail: nothing laid beside the note
+            return
+        }
         if (!hasBackend() || typeof backend.renderFile !== "function") return
         var note = typeof backend.renderNote === "function" ? String(backend.renderNote(path, fmt) || "") : ""
         if (note.length > 0) {
@@ -1906,12 +1910,15 @@ ApplicationWindow {
     /// What is being printed right now: {name, path, printer}. Paper stands in no list: the line
     /// at the bottom says so, in every folder.
     property var printingJobs: []
+    /// What is going into a new mail right now: {name, path}; the line at the bottom says so.
+    property var mailingJobs: []
     /// The printers a note can be printed on as Pandoc's PDF, asked once (lpstat takes a moment).
     property var renderPrinterList: (hasBackend() && typeof backend.renderPrinters === "function") ? backend.renderPrinters() : []
     readonly property string renderBusyText: {
         var here = PathUtils.normalizeFsPath(currentFilesPath())
         var away = renderingJobs.filter(function(job) { return job.dir !== here })
         if (printingJobs.length > 0) return qsTr("%1 is being printed – one moment").arg(printingJobs[0].name)
+        if (mailingJobs.length > 0) return qsTr("%1 goes into a new mail – one moment").arg(mailingJobs[0].name)
         if (away.length === 0) return ""
         if (away.length === 1) return qsTr("%1 is being made – one moment").arg(away[0].name)
         return qsTr("%1 is being made – one moment (and %2 more)").arg(away[0].name).arg(away.length - 1)
@@ -1922,6 +1929,7 @@ ApplicationWindow {
         if (fmt === "docx" || fmt === "odt") return "x-office-document"
         if (fmt === "pptx" || fmt === "odp" || fmt === "slides") return "x-office-presentation"
         if (fmt === "html") return "text-html"
+        if (fmt === "epub") return "application-epub+zip"
         return ""
     }
 
@@ -1950,6 +1958,12 @@ ApplicationWindow {
         if (!hasBackend() || typeof backend.printFile !== "function") return
         printingJobs = printingJobs.concat([{ name: PathUtils.basename(path), path: path, printer: printer }])
         backend.printFile(path, printer)
+    }
+
+    function startMail(path, attachPdf) {
+        if (!hasBackend() || typeof backend.mailFile !== "function") return
+        mailingJobs = mailingJobs.concat([{ name: PathUtils.basename(path), path: path }])
+        backend.mailFile(path, attachPdf)
     }
 
     function startRender(path, fmt) {
@@ -2491,6 +2505,14 @@ ApplicationWindow {
             }
             renderingJobs = left
             updateFiles()
+            if (!ok) showReport(String(message || ""))
+        }
+        function onMailDone(source, ok, message) {
+            var left = mailingJobs.slice()
+            for (var j = 0; j < left.length; j++) {
+                if (left[j].path === source) { left.splice(j, 1); break }
+            }
+            mailingJobs = left
             if (!ok) showReport(String(message || ""))
         }
         function onPrintDone(source, printer, ok, message) {

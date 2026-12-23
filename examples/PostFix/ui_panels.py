@@ -760,13 +760,18 @@ class BottomToolbar(QWidget):
         "odp": ["libreoffice-impress", "x-office-presentation"],
         "slides": ["x-office-presentation", "libreoffice-impress"],
         "html": ["text-html", "web-browser"],
+        "epub": ["application-epub+zip", "x-office-document"],
+        "email": ["mail-message-new", "internet-mail", "thunderbird"],
+        "email_pdf": ["mail-attachment", "mail-message-new", "thunderbird"],
     }
 
     def render_format_name(self, fmt: str) -> str:
         return {"pdf": self.tr("PDF"), "docx": self.tr("Word document"), "pptx": self.tr("PowerPoint"),
                 "html": self.tr("Web page"), "slides": self.tr("Slides"),
                 "odt": self.tr("LibreOffice text"),
-                "odp": self.tr("LibreOffice presentation")}.get(fmt, fmt)
+                "odp": self.tr("LibreOffice presentation"),
+                "epub": self.tr("E-book (EPUB)"), "email": self.tr("E-mail"),
+                "email_pdf": self.tr("E-mail with PDF")}.get(fmt, fmt)
 
     def _group_label(self, key: str) -> str:
         return {"print": self.tr("Print"), "text": self.tr("Edit further as"),

@@ -452,6 +452,9 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   | PDF, web page | always; a letter of ten lines wants out as a PDF too |
   | Word, LibreOffice text (ODT) | always (2026-12-10; before: from 50 lines): a short letter is finished there too |
   | Slides, PowerPoint, LibreOffice presentation (ODP) | 5 sections (`#` when there are several, else `##`); ODP only where LibreOffice is installed |
+  | E-book (EPUB) | some 20 pages (8000 words, about 400 to an A4 page; 2026-12-23) |
+  | E-mail | where Thunderbird or a mailto handler is |
+  | E-mail with PDF | where Thunderbird and a program for the PDF are |
   | Table of contents | 5 sections |
 
 - Shown in three groups (decided 2026-12-10, `OFFER_GROUPS`), PostFix a button each, Scope a
@@ -460,7 +463,7 @@ the way embryos offer only folders that fit: a short note is not offered as slid
     apart and gone once printed (`render.print_markdown`, `core/printers.py`); there is one PDF,
     Pandoc's. Without Pandoc PostFix prints its own way (Qt), as before.
   - **Edit further as** (text, elsewhere): Obsidian (PostFix: opens the note itself), Word,
-    LibreOffice text, web page. Later perhaps e-mail and EPUB.
+    LibreOffice text, web page, e-book (EPUB), e-mail, e-mail with PDF (2026-12-23).
   - **Turn into**: slides, PowerPoint, LibreOffice presentation. Later perhaps a table (Calc,
     Excel) from the note's tables, a calendar from its dates.
 - Compared 2026-12-10, the same note both ways: Pandoc with Typst sets it properly (justified,
@@ -476,7 +479,7 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   the rights questions they raise.
 
 ### 5) Built so far
-- `seiton render FILE --to pdf,docx,odt,pptx,odp,html,slides [--out] [--force] [--no-style] [--toc]`
+- `seiton render FILE --to pdf,docx,odt,pptx,odp,html,slides,epub [--out] [--force] [--no-style] [--toc]`
   (`core/render.py`, `cli/seiton_render.py`): beside the source by default; the built file carries
   `user.seiton.source` (relative); a file of the same name not built from this source is left
   alone. `--offers` lists what fits, `--again` builds what is out of date; before waiting it says
@@ -490,6 +493,13 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   cannot write, so it writes PowerPoint into a work folder (with `reference.pptx`) and LibreOffice
   turns it without a window (some 3 s), with a profile of its own there, so an open LibreOffice
   neither blocks it nor is touched.
+- E-mail (2026-12-23, `core/mail.py`, `render.MAILS`): a new mail opens in the mail program,
+  nothing is sent and nothing is laid beside the note. With Thunderbird the note is the mail's
+  formatted text (Pandoc's web page of it), or its PDF is attached and the text left to the user;
+  the files wait in `~/.cache/seiton/mail` (Thunderbird reads them after its command returned)
+  and go a day later. Without Thunderbird the system's mailto handler (webmail too) gets the note
+  as plain text; mailto carries no attachment, so "E-mail with PDF" is then not offered.
+- EPUB 3 by Pandoc, with the project's `style.css` carried inside the book.
 - The look: the nearest `.seiton/Style` above the source, as a whole (`reference.docx`,
   `reference.pptx`, `reference.odt`, `style.css` carried inside the page, `pdf.typ` / `pdf.tex`, `pandoc.yaml`).
 - The note about rights before building (see "Links across rights"), with no `ACLs.md` none.

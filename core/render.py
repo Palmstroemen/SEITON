@@ -45,7 +45,12 @@ FORMATS = {
     # Carried inside too: reveal.js (the slides' program) from a copy here, else fetched by Pandoc
     # while building - never at the projector, where there may be no network.
     "slides": (".slides.html", ["--to=revealjs", "--embed-resources"]),
+    # An e-book (EPUB 3), for reading on a reader or sending to a publisher (epubli and the like)
+    "epub": (".epub", ["--to=epub3"]),
 }
+# Offers that make no file beside the note: a new mail in the mail program (core/mail.py), with
+# the note as its text, or with the note's PDF attached.
+MAILS = ("email", "email_pdf")
 # The programs that set a PDF, the best first: typst is small and fast; pdflatex is fast too and
 # everywhere, but knows only the characters of Western text; lualatex and xelatex know every
 # Unicode character, but take long (lualatex some 17 s for a page with TeX Live 2021). So a PDF
@@ -71,12 +76,18 @@ OFFER_RULES = {
     "slides": {"sections": 5, "lines": 0},
     "pptx": {"sections": 5, "lines": 0},
     "odp": {"sections": 5, "lines": 0},
+    # A book from some 20 pages (2026-12-23): about 400 words to an A4 page
+    "epub": {"words": 8000},
+    "email": {},
+    "email_pdf": {},
 }
 # What a format needs beyond Pandoc to be offered at all: ODP is turned by LibreOffice.
-OFFER_NEEDS = {"odp": "office"}
+# A mail needs a mail program (or a mailto handler); a PDF attached, Thunderbird, which takes it,
+# and a program that sets the PDF.
+OFFER_NEEDS = {"odp": "office", "email": "mail", "email_pdf": "mail_attach"}
 # How the offers are shown (decided 2026-12-10; PostFix a button each, Scope a submenu each):
 # printed (on paper or as PDF), edited further as text elsewhere, turned into something else.
-OFFER_GROUPS = {"print": ("pdf",), "text": ("docx", "odt", "html"),
+OFFER_GROUPS = {"print": ("pdf",), "text": ("docx", "odt", "html", "epub", "email", "email_pdf"),
                 "transform": ("slides", "pptx", "odp")}
 OFFICE_PROGRAMS = ("soffice", "libreoffice")
 # How Pandoc reads the notes: its Markdown, with a list right below its line as Obsidian and
@@ -209,6 +220,8 @@ def style_args(style: Optional[Path], fmt: str, engine: Optional[str], work: Pat
         css = (style / "style.css").read_text(encoding="utf-8")
         header.write_text(f"<style>\n{css}\n</style>\n", encoding="utf-8")
         args.append(f"--include-in-header={header}")
+    if fmt == "epub" and (style / "style.css").is_file():
+        args.append(f"--css={style / 'style.css'}")  # carried inside the book
     if fmt == "pdf" and engine:
         head = style / ("pdf.typ" if engine == "typst" else "pdf.tex")
         if head.is_file():
@@ -251,6 +264,11 @@ def text_lines(text: str) -> int:
     return sum(1 for line in _body_lines(text) if line.strip())
 
 
+def words(text: str) -> int:
+    """How many words a note has, without its front matter."""
+    return sum(len(line.split()) for line in _body_lines(text))
+
+
 def sections(text: str) -> int:
     """How many sections a Markdown text has: its headings of the first level when there are
     several, else those of the second (below a title). Headings in code and in the front
@@ -276,8 +294,12 @@ def sections(text: str) -> int:
 def offers(text: str, which: Which = shutil.which) -> List[str]:
     """The formats that make sense for this text now (OFFER_RULES); they grow with it. A format
     whose program is missing here (OFFER_NEEDS) is not offered."""
-    have = {"sections": sections(text), "lines": text_lines(text)}
-    present = {"office": lambda: office_program(which=which) is not None}
+    from core import mail
+
+    have = {"sections": sections(text), "lines": text_lines(text), "words": words(text)}
+    present = {"office": lambda: office_program(which=which) is not None,
+               "mail": lambda: mail.can_mail(which=which),
+               "mail_attach": lambda: mail.can_attach(which=which) and pdf_engine(which=which) is not None}
     return [fmt for fmt, need in OFFER_RULES.items()
             if all(have[measure] >= least for measure, least in need.items())
             and (fmt not in OFFER_NEEDS or present[OFFER_NEEDS[fmt]]())]

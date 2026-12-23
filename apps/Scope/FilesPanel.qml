@@ -222,6 +222,9 @@ Rectangle { // Files panel
         if (fmt === "odp") return qsTr("LibreOffice presentation")
         if (fmt === "html") return qsTr("Web page")
         if (fmt === "slides") return qsTr("Slides")
+        if (fmt === "epub") return qsTr("E-book (EPUB)")
+        if (fmt === "email") return qsTr("E-mail")
+        if (fmt === "email_pdf") return qsTr("E-mail with PDF")
         return fmt
     }
     /// "← Bericht.md" behind a built file's name.
