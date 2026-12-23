@@ -462,10 +462,12 @@ the way embryos offer only folders that fit: a short note is not offered as slid
   - **Print**: the PDF (beside the note) and the printers. A printer gets the same PDF, made
     apart and gone once printed (`render.print_markdown`, `core/printers.py`); there is one PDF,
     Pandoc's. Without Pandoc PostFix prints its own way (Qt), as before.
-  - **Edit further as** (text, elsewhere): Obsidian (PostFix: opens the note itself), Word,
-    LibreOffice text, web page, e-book (EPUB), e-mail, e-mail with PDF (2026-12-23).
-  - **Turn into**: slides, PowerPoint, LibreOffice presentation. Later perhaps a table (Calc,
-    Excel) from the note's tables, a calendar from its dates.
+  - **Edit further as** (worked on elsewhere: written on, formatted): Obsidian (PostFix: opens
+    the note itself), Word, LibreOffice text, e-book (EPUB).
+  - **Turn into** (the text taken much as it is): web page, e-mail, e-mail with PDF (2026-12-23,
+    moved here from "Edit further as", which was full while a short note had nothing here),
+    slides, PowerPoint, LibreOffice presentation. Later perhaps a table (Calc, Excel) from the
+    note's tables, a calendar from its dates.
 - Compared 2026-12-10, the same note both ways: Pandoc with Typst sets it properly (justified,
   hyphenated, a book face, the project's look, tables and footnotes), Qt's `QTextDocument` knows
   only part of HTML. So Pandoc's PDF is the one.

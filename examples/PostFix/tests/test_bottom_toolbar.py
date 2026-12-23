@@ -71,8 +71,8 @@ def test_three_buttons_print_edit_further_turn_into(making):
     assert [_button(making, k).toolTip() for k in ("print", "text", "transform")] == \
         ["Print", "Edit further as", "Turn into"]
     assert _offered(making, "print") == ["PDF"]
-    assert _offered(making, "text") == ["Obsidian", "Word document", "LibreOffice text", "Web page"]
-    assert _offered(making, "transform") == ["Slides", "PowerPoint", "LibreOffice presentation"]
+    assert _offered(making, "text") == ["Obsidian", "Word document", "LibreOffice text"]
+    assert _offered(making, "transform") == ["Web page", "Slides", "PowerPoint", "LibreOffice presentation"]
 
 
 def test_the_printers_stand_beside_the_pdf(making):
@@ -112,13 +112,13 @@ def test_obsidian_opens_the_note_the_others_make_a_copy(making):
 def test_only_what_fits_the_note_now(toolbar):
     toolbar.set_offers_provider(lambda: ["pdf", "docx", "odt", "html"])
     assert [b._flyout_label for b in toolbar._primary_buttons] == ["print", "text", "transform"]
-    assert _offered(toolbar, "transform") == []
+    assert _offered(toolbar, "transform") == ["Web page"]  # no slides yet: a short note
 
 
 def test_a_tile_asks_for_its_format(making):
     asked = []
     making.makeRequested.connect(asked.append)
-    _tiles(making, "transform")[0].click()
+    _tiles(making, "transform")[1].click()
     assert asked == ["slides"]
 
 
@@ -143,13 +143,14 @@ def test_each_format_turns_its_own_button(making, fmt, key, label):
     assert _button(making, key).toolTip() == label
 
 
-def test_a_book_and_mails_stand_with_editing_further(toolbar):
-    toolbar.set_offers_provider(lambda: ALL + ["epub", "email", "email_pdf"])
-    assert _offered(toolbar, "text") == ["Obsidian", "Word document", "LibreOffice text", "Web page",
-                                         "E-book (EPUB)", "E-mail", "E-mail with PDF"]
+def test_the_book_is_edited_further_web_page_and_mails_are_turned_into(toolbar):
+    # 2026-12-23: worked on further (Word, the book) apart from taken much as it is
+    toolbar.set_offers_provider(lambda: ["pdf", "docx", "odt", "html", "epub", "email", "email_pdf"])
+    assert _offered(toolbar, "text") == ["Obsidian", "Word document", "LibreOffice text", "E-book (EPUB)"]
+    assert _offered(toolbar, "transform") == ["Web page", "E-mail", "E-mail with PDF"]
     asked = []
     toolbar.makeRequested.connect(asked.append)
-    _tiles(toolbar, "text")[-1].click()
+    _tiles(toolbar, "transform")[-1].click()
     assert asked == ["email_pdf"]
     toolbar.set_making("Umzug.md goes into a new mail – one moment", "email_pdf")
-    assert toolbar._making_key == "text"  # its button turns
+    assert toolbar._making_key == "transform"  # its button turns

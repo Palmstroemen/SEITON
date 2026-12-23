@@ -75,7 +75,7 @@ def panel(tmp_path):
         '  }\n'
         '  FilesPanel { objectName: "panel"; anchors.fill: parent; itemsModel: files; showFolders: true\n'
         '    currentPath: "/x"\n'
-        '    renderGroups: ({ "print": ["pdf"], "text": ["docx", "odt", "html", "epub", "email", "email_pdf"], "transform": ["slides", "pptx", "odp"] })\n'
+        '    renderGroups: ({ "print": ["pdf"], "text": ["docx", "odt", "epub"], "transform": ["html", "email", "email_pdf", "slides", "pptx", "odp"] })\n'
         '    printers: [{ "name": "Brother_HL", "label": "Büro" }]\n'
         '    onPrintRequested: function(path, printer) { parent.printed = parent.printed.concat([path + " " + printer]) }\n'
         '    renderOffersFor: function(path) { return path === "/x/Bericht.md" ? ["pdf", "docx", "odt", "html", "epub", "email", "email_pdf", "odp"] : [] }\n'
@@ -112,8 +112,7 @@ def test_a_markdown_file_offers_what_fits(panel):
     _click(panel, _entry(panel, "Bericht.md"), Qt.RightButton)
     _click(panel, _make_into(panel))
     items = [i for i in _in(panel, "renderTextItem") if i.isVisible()]
-    assert [i.property("text") for i in items] == ["Word document", "LibreOffice text", "Web page",
-                                                   "E-book (EPUB)", "E-mail", "E-mail with PDF"]
+    assert [i.property("text") for i in items] == ["Word document", "LibreOffice text", "E-book (EPUB)"]
     _click(panel, items[1])
     assert _variant(panel.rootObject().property("asked")) == ["/x/Bericht.md odt"]
 
@@ -122,8 +121,9 @@ def test_turning_into_has_its_own_submenu(panel):
     _click(panel, _entry(panel, "Bericht.md"), Qt.RightButton)
     _click(panel, _make_into(panel, "Turn into"))
     items = [i for i in _in(panel, "renderTransformItem") if i.isVisible()]
-    assert [i.property("text") for i in items] == ["LibreOffice presentation"]
-    _click(panel, items[0])
+    assert [i.property("text") for i in items] == ["Web page", "E-mail", "E-mail with PDF",
+                                                   "LibreOffice presentation"]
+    _click(panel, items[-1])
     assert _variant(panel.rootObject().property("asked")) == ["/x/Bericht.md odp"]
 
 

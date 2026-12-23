@@ -755,13 +755,13 @@ def test_libreoffice_is_found_by_either_name():
 def test_the_offers_fall_into_print_edit_further_and_turn_into():
     # PostFix: a button each; Scope: a submenu each (decided 2026-12-10)
     assert render.OFFER_GROUPS == {"print": ("pdf",),
-                                   "text": ("docx", "odt", "html", "epub", "email", "email_pdf"),
-                                   "transform": ("slides", "pptx", "odp")}
+                                   "text": ("docx", "odt", "epub"),
+                                   "transform": ("html", "email", "email_pdf", "slides", "pptx", "odp")}
     offered = {f for group in render.OFFER_GROUPS.values() for f in group}
     assert set(render.FORMATS) | set(render.MAILS) == offered
     assert not set(render.FORMATS) & set(render.MAILS)  # a mail lays no file beside the note
     assert render.group_offers(["pdf", "odt", "html", "slides"]) == {
-        "print": ["pdf"], "text": ["odt", "html"], "transform": ["slides"]}
+        "print": ["pdf"], "text": ["odt"], "transform": ["html", "slides"]}
 
 
 def test_the_conversion_uses_a_profile_of_its_own(tmp_path):

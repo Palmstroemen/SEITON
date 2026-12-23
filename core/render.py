@@ -86,9 +86,11 @@ OFFER_RULES = {
 # and a program that sets the PDF.
 OFFER_NEEDS = {"odp": "office", "email": "mail", "email_pdf": "mail_attach"}
 # How the offers are shown (decided 2026-12-10; PostFix a button each, Scope a submenu each):
-# printed (on paper or as PDF), edited further as text elsewhere, turned into something else.
-OFFER_GROUPS = {"print": ("pdf",), "text": ("docx", "odt", "html", "epub", "email", "email_pdf"),
-                "transform": ("slides", "pptx", "odp")}
+# printed (on paper or as PDF), edited further as text elsewhere (worked on: written on,
+# formatted), turned into something else, the text taken much as it is (2026-12-23: the web
+# page and the mails there, so a short note has something to turn into too).
+OFFER_GROUPS = {"print": ("pdf",), "text": ("docx", "odt", "epub"),
+                "transform": ("html", "email", "email_pdf", "slides", "pptx", "odp")}
 OFFICE_PROGRAMS = ("soffice", "libreoffice")
 # How Pandoc reads the notes: its Markdown, with a list right below its line as Obsidian and
 # PostFix write it ("It explains:\n- one"); Pandoc's own wants an empty line before it.
