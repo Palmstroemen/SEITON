@@ -57,9 +57,9 @@ from core.settings import Settings
 from daemon.lens_link import LensLink
 
 try:  # imported as apps.Scope.Scope (tests) or run as a script (python3 apps/Scope/Scope.py)
-    from .window_icon import seiton_icon
+    from .window_icon import refresh_menu_icon, scope_icon
 except ImportError:
-    from window_icon import seiton_icon
+    from window_icon import refresh_menu_icon, scope_icon
 
 
 class DropDebugFilter(QObject):
@@ -1393,7 +1393,9 @@ def main() -> int:
     api = ScopeApi(start_path_from(sys.argv[1:]))
     app = QGuiApplication(sys.argv)
     app.setDesktopFileName(CONFIG_DIR)  # the menu entry the installer writes (seiton.desktop)
-    app.setWindowIcon(seiton_icon("scope.svg"))  # the folder with the P (2026-12-23)
+    # the theme's folder with the P (2026-12-23), in the window and the menu entry
+    app.setWindowIcon(scope_icon())
+    refresh_menu_icon()
     engine = load_scope(api, app, action=start_action(sys.argv[1:]))
     if not engine.rootObjects():
         return 1

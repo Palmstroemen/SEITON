@@ -55,23 +55,80 @@ def test_suntree_shows_the_box():
     assert "setWindowIcon(seiton_icon())" in text
 
 
-FOLDER = QColor("#aab2c6")  # the folder's front (apps/Scope/Theme/icons/folder.svg)
+FOLDER = QColor("#aab2c6")  # the fallback's front (assets/brand/seiton-scope.svg)
+YELLOW = QColor("#e8c35a")  # a theme's folder, as Mint-Y-Sand's
+
+
+def _yellow_folder():
+    from PySide6.QtGui import QIcon, QPixmap
+    pixmap = QPixmap(256, 256)
+    pixmap.fill(YELLOW)
+    return QIcon(pixmap)
+
+
+def _has_p(image, size):
+    p = [image.pixelColor(x, y).value() for x in range(round(size * 0.55), round(size * 0.85))
+         for y in range(round(size * 0.45), round(size * 0.78))]
+    return min(p) < 90
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_scope_s_icon_is_the_folder_with_the_black_p(size):
-    image = seiton_icon("scope.svg").pixmap(size, size).toImage()
+def test_scope_s_icon_is_the_themes_folder_with_the_black_p(size):
+    from apps.Scope.window_icon import scope_icon
+    image = scope_icon(_yellow_folder()).pixmap(size, size).toImage()
     assert image.width() == size and image.height() == size
+    assert _near(image.pixelColor(round(size * 0.2), round(size * 0.3)), YELLOW, 12)
+    if size >= 22:  # at 16 the P is a few pixels, smoothed
+        assert _has_p(image, size)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_without_a_theme_folder_scope_svg(size, monkeypatch):
+    from apps.Scope import window_icon
+    monkeypatch.setattr(window_icon, "theme_folder", lambda: None)
+    image = window_icon.scope_icon().pixmap(size, size).toImage()
     assert image.pixelColor(0, 0).alpha() == 0  # no box: the corner is empty
     assert _near(image.pixelColor(round(size * 0.2), round(size * 0.6)), FOLDER, 12)
-    p = [image.pixelColor(x, y).value() for x in range(round(size * 0.55), round(size * 0.85))
-         for y in range(round(size * 0.45), round(size * 0.78))]
-    assert min(p) < 90  # the P
+    assert _has_p(image, size)
+
+
+def test_the_menu_icon_carries_the_themes_folder_and_the_p(tmp_path):
+    from PySide6.QtGui import QIcon
+    from apps.Scope.window_icon import refresh_menu_icon
+    icon = tmp_path / "hicolor" / "scalable" / "apps" / "seiton-scope.svg"
+    icon.parent.mkdir(parents=True)
+    icon.write_text("<svg>the blue one</svg>")
+    ran = []
+    assert refresh_menu_icon(icon, _yellow_folder(), run=lambda cmd, **k: ran.append(cmd),
+                             which=lambda name: "/usr/bin/" + name)
+    text = icon.read_text()
+    assert 'href="data:image/png;base64,' in text and ">P</text>" in text
+    assert ran == [["gtk-update-icon-cache", "-q", "-t", str(tmp_path / "hicolor")]]
+    rendered = QIcon(str(icon)).pixmap(64, 64).toImage()
+    assert _near(rendered.pixelColor(12, 20), YELLOW, 12) and _has_p(rendered, 64)
+    # the same again: nothing written, no cache renewed
+    assert not refresh_menu_icon(icon, _yellow_folder(), run=lambda cmd, **k: ran.append(cmd),
+                                 which=lambda name: "/usr/bin/" + name)
+    assert len(ran) == 1
+
+
+def test_no_menu_icon_where_seiton_is_not_installed(tmp_path):
+    from apps.Scope.window_icon import refresh_menu_icon
+    icon = tmp_path / "seiton-scope.svg"
+    assert not refresh_menu_icon(icon, _yellow_folder(), run=None, which=lambda name: None)
+    assert not icon.exists()
+
+
+def test_the_menu_icon_lies_where_the_installer_lays_it():
+    from apps.Scope.window_icon import menu_icon_path
+    assert menu_icon_path({"XDG_DATA_HOME": "/d"}) == Path("/d/icons/hicolor/scalable/apps/seiton-scope.svg")
+    assert menu_icon_path({"HOME": "/h"}) == Path("/h/.local/share/icons/hicolor/scalable/apps/seiton-scope.svg")
 
 
 def test_scope_shows_the_folder_and_the_headline_the_box():
-    """Scope's main() sets the folder, the Headline's the box (2026-12-23)."""
+    """Scope's main() sets the theme's folder and lays it into its menu entry, the Headline's the
+    box (2026-12-23)."""
     scope = (REPO / "apps" / "Scope" / "Scope.py").read_text(encoding="utf-8")
     headline = (REPO / "apps" / "Headline" / "Headline.py").read_text(encoding="utf-8")
-    assert 'app.setWindowIcon(seiton_icon("scope.svg"))' in scope
+    assert "app.setWindowIcon(scope_icon())" in scope and "refresh_menu_icon()" in scope
     assert "app.setWindowIcon(seiton_icon())" in headline
