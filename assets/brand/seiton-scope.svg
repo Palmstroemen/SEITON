@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Scope's icon: the folder of Scope's theme (apps/Scope/Theme/icons/folder.svg) with the
+       black, bold, italic P its projects carry (FolderItem.qml) - Scope is not the desktop's
+       file browser. -->
+  <g transform="translate(0 8)">
+    <path fill="#c0c6d8" d="M6 10a4 4 0 0 1 4-4h14l6 6h24a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V10z"/>
+    <path fill="#aab2c6" d="M6 16h52v22a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V16z"/>
+  </g>
+  <text x="43.5" y="48" text-anchor="middle" font-family="sans-serif" font-size="21"
+        font-weight="bold" font-style="italic" fill="#000000">P</text>
+</svg>

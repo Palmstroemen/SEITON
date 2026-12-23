@@ -1365,7 +1365,7 @@ def main() -> int:
     api = ScopeApi(start_path_from(sys.argv[1:]))
     app = QGuiApplication(sys.argv)
     app.setDesktopFileName(CONFIG_DIR)  # the menu entry the installer writes (seiton.desktop)
-    app.setWindowIcon(seiton_icon())  # SEITON's box, as SunTree
+    app.setWindowIcon(seiton_icon("scope.svg"))  # the folder with the P (2026-12-23)
     engine = load_scope(api, app, action=start_action(sys.argv[1:]))
     if not engine.rootObjects():
         return 1

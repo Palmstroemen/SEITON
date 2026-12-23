@@ -361,6 +361,9 @@ def launchers(places: Places, written: Written) -> None:
 def icons(places: Places, written: Written, run: Run) -> None:
     written.copy(places.repo / "assets" / "brand" / file_name("icon.svg"),
                  places.hicolor / "scalable" / "apps" / f"{APP_ID}.svg")
+    # Scope's own: the folder with the P (its menu entry, its taskbar button; 2026-12-23)
+    written.copy(places.repo / "assets" / "brand" / file_name("scope.svg"),
+                 places.hicolor / "scalable" / "apps" / f"{APP_ID}-scope.svg")
     for folder in ("emblems", "emblems-light"):
         for emblem in sorted((places.repo / "assets" / "icons" / folder).glob("emblem-seiton-*.svg")):
             written.copy(emblem, places.hicolor / "scalable" / "emblems" / emblem.name)
@@ -376,7 +379,7 @@ def menu_entry(places: Places, written: Written, run: Run) -> None:
         "GenericName=Project file browser\n"
         "Comment=A place for everything, everything in its place\n"
         f"Exec={_quoted(places.bin / APP_ID)} %f\n"
-        f"Icon={APP_ID}\n"
+        f"Icon={APP_ID}-scope\n"
         "Terminal=false\n"
         "Categories=Utility;FileManager;\n"
         "MimeType=inode/directory;\n"))
@@ -407,7 +410,8 @@ def cinnamon_applet(places: Places, written: Written, which: Which) -> None:
     script = (source / "applet.js").read_text(encoding="utf-8")
     written.text(target / "applet.js", script.replace("__LAUNCHER__", str(places.bin / HEADLINE)))
     written.copy(source / "metadata.json", target / "metadata.json")
-    written.copy(places.repo / "assets" / "brand" / file_name("icon-small.svg"), target / "icon.svg")
+    # SEITON's box with its letters: the Headline's sign (2026-12-23; Scope has the folder)
+    written.copy(places.repo / "assets" / "brand" / file_name("icon.svg"), target / "icon.svg")
 
 
 # --- the button in Cinnamon's panel, right after the start menu (2026-12-13) ------------------

@@ -1,6 +1,7 @@
-"""The window icon of Scope and SunTree: SEITON's bento box (assets/brand, made by
-scripts/make_brand_svgs.py), with its letters in every size: even where they cannot be read they
-make it known again."""
+"""Window icons from assets/brand. SEITON's bento box (made by scripts/make_brand_svgs.py), with
+its letters in every size - even where they cannot be read they make it known again - is the
+Headline's and SunTree's. Scope's is the folder with the projects' P ("scope.svg", 2026-12-23):
+in the taskbar Scope is told apart from the desktop's file browser and from the Headline."""
 
 from pathlib import Path
 

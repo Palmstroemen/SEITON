@@ -1,5 +1,6 @@
-"""The window icon of Scope and SunTree is SEITON's box (assets/brand, made by
-scripts/make_brand_svgs.py), with its letters in every size: even unreadable they make it known."""
+"""Window icons: SEITON's box (assets/brand, made by scripts/make_brand_svgs.py) with its letters
+in every size - even unreadable they make it known - for the Headline and SunTree; Scope's is the
+folder with the projects' P (2026-12-23)."""
 
 import os
 import sys
@@ -49,8 +50,28 @@ def test_every_size_has_the_letters(size):
     assert _darkest_inside_s(size) < 180  # the S, red alone is far lighter
 
 
-def test_scope_and_suntree_both_show_it():
-    for script in (SCOPE_DIR / "Scope.py", REPO / "examples" / "SunTree" / "SunTree.py"):
-        text = script.read_text(encoding="utf-8")
-        assert "setWindowIcon(seiton_icon())" in text, script
-        assert "folder.svg" not in text[text.index("def main"):], script
+def test_suntree_shows_the_box():
+    text = (REPO / "examples" / "SunTree" / "SunTree.py").read_text(encoding="utf-8")
+    assert "setWindowIcon(seiton_icon())" in text
+
+
+FOLDER = QColor("#aab2c6")  # the folder's front (apps/Scope/Theme/icons/folder.svg)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_scope_s_icon_is_the_folder_with_the_black_p(size):
+    image = seiton_icon("scope.svg").pixmap(size, size).toImage()
+    assert image.width() == size and image.height() == size
+    assert image.pixelColor(0, 0).alpha() == 0  # no box: the corner is empty
+    assert _near(image.pixelColor(round(size * 0.2), round(size * 0.6)), FOLDER, 12)
+    p = [image.pixelColor(x, y).value() for x in range(round(size * 0.55), round(size * 0.85))
+         for y in range(round(size * 0.45), round(size * 0.78))]
+    assert min(p) < 90  # the P
+
+
+def test_scope_shows_the_folder_and_the_headline_the_box():
+    """Scope's main() sets the folder, the Headline's the box (2026-12-23)."""
+    scope = (REPO / "apps" / "Scope" / "Scope.py").read_text(encoding="utf-8")
+    headline = (REPO / "apps" / "Headline" / "Headline.py").read_text(encoding="utf-8")
+    assert 'app.setWindowIcon(seiton_icon("scope.svg"))' in scope
+    assert "app.setWindowIcon(seiton_icon())" in headline

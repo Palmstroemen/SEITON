@@ -183,10 +183,16 @@ def test_the_icon_is_the_box(places):
     assert icon.read_bytes() == (REPO / "assets" / "brand" / "seiton-icon.svg").read_bytes()
 
 
+def test_scope_s_icon_is_the_folder_with_the_p(places):
+    _install(places)
+    icon = places.data / "icons" / "hicolor" / "scalable" / "apps" / "seiton-scope.svg"
+    assert icon.read_bytes() == (REPO / "assets" / "brand" / "seiton-scope.svg").read_bytes()
+
+
 def test_the_menu_entry(places):
     _install(places)
     entry = (places.applications / "seiton.desktop").read_text(encoding="utf-8")
-    assert "Name=SEITON\n" in entry and "Icon=seiton\n" in entry
+    assert "Name=SEITON\n" in entry and "Icon=seiton-scope\n" in entry  # Scope: the folder with the P
     assert f'Exec="{places.bin / "seiton"}" %f\n' in entry
     assert "Type=Application\n" in entry
 
@@ -291,6 +297,8 @@ def test_on_cinnamon_the_applet_comes_along(places):
     script = (applet / "applet.js").read_text(encoding="utf-8")
     assert f'const LAUNCHER = "{places.bin / "seiton-headline"}";' in script and "__LAUNCHER__" not in script
     assert (applet / "metadata.json").is_file() and (applet / "icon.svg").is_file()
+    # the Headline's sign is SEITON's box with its letters (Scope has the folder; 2026-12-23)
+    assert (applet / "icon.svg").read_bytes() == (REPO / "assets" / "brand" / "seiton-icon.svg").read_bytes()
 
 
 def test_without_cinnamon_no_applet(places):
