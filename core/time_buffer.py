@@ -26,15 +26,18 @@ _ACTIVE = re.compile(r"^aktiv: (.+)$")  # core.clock.BUFFER_NOTE
 
 
 def places(home: Union[str, Path]) -> Optional[Tuple[Path, Path]]:
-    """Where Puffer and Freizeit lie: in ~/Dokumente when it is a root, else in the first root
-    below the home; None without any."""
+    """Where Puffer and Freizeit lie: in the root where a Puffer project already is (it may have
+    been moved, 2026-12-26), else in ~/Dokumente when it is a root, else in the first root below
+    the home; None without any."""
     from core.scope_api import roots_below  # late: heavy
 
     home = Path(home)
     roots = roots_below(home)
     if not roots:
         return None
-    base = next((root for root in roots if root.name == DOCUMENTS), roots[0])
+    base = next((root for root in roots if is_project(root / BUFFER)), None)
+    if base is None:
+        base = next((root for root in roots if root.name == DOCUMENTS), roots[0])
     return base / BUFFER, base / LEISURE
 
 

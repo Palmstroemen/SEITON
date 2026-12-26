@@ -35,6 +35,30 @@ def test_else_in_the_first_root(tmp_path):
     assert tb.places(tmp_path / "leer") is None
 
 
+def test_an_existing_buffer_is_found_where_it_was_moved(tmp_path):
+    """Puffer and Freizeit moved from ~/Dokumente into ~/Projekte (2026-12-26): they are found
+    there, no new empty buffer is made in ~/Dokumente."""
+    _project(tmp_path / "Dokumente")
+    root = _project(tmp_path / "Projekte")
+    _project(root / "Puffer")
+    _project(root / "Freizeit")
+    assert tb.places(tmp_path) == (root / "Puffer", root / "Freizeit")
+
+
+def test_a_folder_named_puffer_that_is_no_project_does_not_count(tmp_path):
+    _project(tmp_path / "Dokumente")
+    (tmp_path / "Projekte" / "Puffer").mkdir(parents=True)
+    _project(tmp_path / "Projekte")
+    assert tb.places(tmp_path) == (tmp_path / "Dokumente" / "Puffer", tmp_path / "Dokumente" / "Freizeit")
+
+
+def test_where_the_buffer_was_found_freizeit_goes_too_when_it_is_missing(tmp_path):
+    _project(tmp_path / "Dokumente")
+    root = _project(tmp_path / "Projekte")
+    _project(root / "Puffer")
+    assert tb.places(tmp_path) == (root / "Puffer", root / "Freizeit")
+
+
 def test_both_become_projects_once(tmp_path):
     root = _project(tmp_path / "Dokumente")
     buffer, leisure = tb.places(tmp_path)

@@ -306,8 +306,9 @@ Built (2026-12-13):
   buffer at the end of the hold, not at the step that sees it; from a trace it goes when the
   trace goes stale. A buffered row has the note `aktiv: <project>`, offered first when moving.
 - **Launcher** (`cli/seiton_clock.py`): makes `Puffer` and `Freizeit` projects outside the
-  sandbox, in `~/Dokumente` when it is a root, else in the first root (`core/time_buffer.py`),
-  and gives the clock `--buffer` and `--hold`.
+  sandbox, in the root where a `Puffer` project already is (moved with the others, 2026-12-26),
+  else in `~/Dokumente` when it is a root, else in the first root (`core/time_buffer.py`), and
+  gives the clock `--buffer` and `--hold`.
 - **Time screen**: a tab *Buffer (n)* lists what waits, oldest first; each row with a choice
   (the project that was active first, then Freizeit and the projects worked on last) and
   *Move*: written into the project as `korrigiert`, note `aus dem Puffer`, then taken out of
