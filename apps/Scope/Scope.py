@@ -294,6 +294,9 @@ class Backend(QObject):
     mailDone = Signal(str, bool, str)  # source, ok, message
     # Filing by date moved files (catch-up at start and once a day): listings may be stale.
     filingDone = Signal()
+    # The folder the FilesPanel shows was changed by another program (a file named, made or
+    # deleted there): its list is to be read again.
+    shownFolderChanged = Signal(str)
     # FilesPanel views: tiles and list.
     FILES_VIEW_STYLES = ("largeIcon", "smallIcon")
     # List view columns right of the name (ids as in apps/Scope/js/FormatUtils.js).
@@ -338,6 +341,14 @@ class Backend(QObject):
         self._acl_generation = 0
         self._watcher = QFileSystemWatcher(self)
         self._watcher.fileChanged.connect(self._on_watched_file_changed)
+        self._watcher.directoryChanged.connect(self._on_watched_dir_changed)
+        # The folder the FilesPanel shows, and the names one sees in it (watchShownFolder).
+        self._shown_dir = ""
+        self._shown_names = None
+        self._shown_timer = QTimer(self)
+        self._shown_timer.setSingleShot(True)
+        self._shown_timer.setInterval(250)  # a program writing in several steps settles first
+        self._shown_timer.timeout.connect(self._check_shown_folder)
         self._watched_markdown_by_dir: dict[str, set[str]] = {}
         self._watch_refcount: dict[str, int] = {}
         self._thumb_refresh_timers: dict[str, QTimer] = {}
@@ -826,6 +837,50 @@ class Backend(QObject):
         # QFileSystemWatcher may auto-drop paths after a change; re-register.
         if changed_path not in self._watcher.files():
             self._watcher.addPath(changed_path)
+
+    @Slot(str)
+    def watchShownFolder(self, path: str) -> None:
+        """The FilesPanel shows path now: watched, so that what another program does there
+        (PostFix naming a note, a download, a shell) shows without a click in Scope."""
+        try:
+            resolved = str(Path(path).expanduser().resolve()) if path else ""
+        except OSError:
+            resolved = ""
+        if resolved != self._shown_dir:
+            if self._shown_dir and self._shown_dir in self._watcher.directories():
+                self._watcher.removePath(self._shown_dir)
+            self._shown_dir = resolved
+            if resolved and Path(resolved).is_dir():
+                self._watcher.addPath(resolved)
+        self._shown_names = self._visible_names(resolved)
+
+    @staticmethod
+    def _visible_names(folder: str):
+        """The names one sees in folder - not the hidden ones: Scope writes some while listing
+        (.TagsHere.json, .seiton), and listing again for them would never end."""
+        if not folder:
+            return None
+        try:
+            with os.scandir(folder) as entries:
+                return frozenset(entry.name for entry in entries if not entry.name.startswith("."))
+        except OSError:
+            return None
+
+    @Slot(str)
+    def _on_watched_dir_changed(self, changed_path: str) -> None:
+        if self._shown_dir and changed_path == self._shown_dir and not self._shutting_down:
+            self._shown_timer.start()
+
+    def _check_shown_folder(self) -> None:
+        folder = self._shown_dir
+        if not folder or self._shutting_down:
+            return
+        if Path(folder).is_dir() and folder not in self._watcher.directories():
+            self._watcher.addPath(folder)  # replaced folders drop out of the watch
+        names = self._visible_names(folder)
+        if names is not None and names != self._shown_names:
+            self._shown_names = names
+            self.shownFolderChanged.emit(folder)
 
     def _schedule_thumbnail_refresh(self, full_path: str) -> None:
         timer = self._thumb_refresh_timers.get(full_path)

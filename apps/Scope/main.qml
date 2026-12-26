@@ -2029,6 +2029,10 @@ ApplicationWindow {
             return
         }
         refreshTrash()
+        if (hasBackend() && typeof backend.watchShownFolder === "function") {
+            // What another program does there (PostFix naming a note) shows without a click.
+            backend.watchShownFolder(targetPath)
+        }
         if (hasBackend() && typeof backend.invalidateEntries === "function") {
             backend.invalidateEntries(targetPath)
         }
@@ -2493,6 +2497,12 @@ ApplicationWindow {
         }
         function onFilingDone() {
             updateFiles()
+        }
+        function onShownFolderChanged(path) {
+            if (PathUtils.normalizeFsPath(path) === PathUtils.normalizeFsPath(currentFilesPath())) {
+                updateFiles()
+                updateSubProjects()
+            }
         }
         function onRenderDone(source, fmt, ok, built, message) {
             // One build done: its job leaves (the first of that name: they finish in order),
