@@ -37,6 +37,17 @@ class FakeGsettings:
         return subprocess.CompletedProcess(argv, self.returncode, "", "")
 
 
+@pytest.fixture(autouse=True)
+def no_installed_themes(monkeypatch, tmp_path_factory):
+    """No theme folders at all: whether a theme is installed cannot be told, so it is set
+    (the tests below that need installed themes make their own)."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / "share"))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(home / "system"))
+    return home
+
+
 @pytest.fixture
 def gsettings(monkeypatch):
     fake = FakeGsettings()
@@ -235,3 +246,52 @@ def test_cinnamon_without_a_grouped_window_list_skips_the_taskbar(gsettings, mon
     assert backend.capture().taskbar is None
     result = backend.apply_dock(_taskbar(tmp_path, ["gimp.desktop"]), dry_run=False)
     assert result.ok and "skipped" in result.message
+
+
+# --- a Desk.md from another desktop (Designdocument Desk, 9) ---------------------------------
+
+def _install(home, *names, inside=""):
+    for name in names:
+        (home / "system" / "themes" / name / inside).mkdir(parents=True, exist_ok=True)
+
+
+def test_a_theme_that_is_not_installed_is_skipped_not_failed(gsettings, no_installed_themes, tmp_path):
+    """A KDE look-and-feel name in a Desk.md on Mint: gsettings would set it and GTK would
+    fall back to something ugly; it is skipped and the rest of the desk applies."""
+    _install(no_installed_themes, "Mint-Y-Aqua")
+    backend = build_backend("cinnamon")
+
+    result = backend.apply_theme(_config(tmp_path, themepreset="org.kde.breezedark.desktop"), dry_run=False)
+
+    assert result.ok is True and "not installed" in result.message
+    assert gsettings.calls == []
+    assert backend.apply_theme(_config(tmp_path, themepreset="Mint-Y-Aqua"), dry_run=False).ok
+    assert gsettings.calls[-1][-1] == "'Mint-Y-Aqua'"
+
+
+def test_themes_in_the_users_own_folder_count(gsettings, no_installed_themes, tmp_path):
+    _install(no_installed_themes, "Mint-Y-Aqua")
+    (no_installed_themes / ".themes" / "Mein Thema").mkdir(parents=True)
+
+    assert build_backend("cinnamon").apply_theme(_config(tmp_path, themepreset="Mein Thema"), dry_run=False).message \
+        == "theme applied"
+
+
+def test_gtks_built_in_themes_need_no_folder(gsettings, no_installed_themes, tmp_path):
+    _install(no_installed_themes, "Mint-Y-Aqua")
+
+    assert build_backend("gnome").apply_theme(_config(tmp_path, themepreset="Adwaita-dark"), dry_run=False).message \
+        == "theme applied"
+
+
+def test_a_panel_theme_needs_its_cinnamon_part(gsettings, no_installed_themes, tmp_path):
+    """Cinnamon themes are themes/<name>/cinnamon; a GTK-only theme of that name is not one."""
+    _install(no_installed_themes, "Linux Mint", inside="cinnamon")
+    _install(no_installed_themes, "Adwaita")
+    backend = build_backend("cinnamon")
+
+    assert backend.apply_panel_theme(_config(tmp_path, paneltheme="Linux Mint"), dry_run=False).message \
+        == "panel theme applied"
+    skipped = backend.apply_panel_theme(_config(tmp_path, paneltheme="Adwaita"), dry_run=False)
+    assert skipped.ok and "not installed" in skipped.message
+    assert len(gsettings.calls) == 1

@@ -84,14 +84,15 @@ Inherit: dynamic
 Notes:
 - `ThemePreset`: theme of the applications (GTK theme; KDE look-and-feel package).
 - `PanelTheme`: theme of taskbar, menus and notifications (Cinnamon "Desktop" theme,
-  `org.cinnamon.theme name`); visible even with many windows open. Plain GNOME has
-  none (skipped), KDE not yet.
+  `org.cinnamon.theme name`; KDE: the Plasma style, `breeze-dark`); visible even with many
+  windows open. Plain GNOME has none (skipped).
 - Values may contain spaces (`PanelTheme: Linux Mint`, paths); blank lines, notes and
   `<!-- comments -->` do not end the section (unlike the general config parser, which
   dropped every setting after such a line).
 - `WallpaperPreset`: a picture relative to the `Desk.md` (must stay inside its folder) or
   an absolute path; symbolic names are not implemented.
-- `WallpaperPath`: optional direct override (plain path; SEITON writes this one).
+- `WallpaperPath`: optional direct override (plain path; SEITON writes this one). On KDE
+  also a wallpaper package (a folder such as `/usr/share/wallpapers/Altai`).
 - `## Taskbar`: the programs pinned to the taskbar, a list of `.desktop` ids (Cinnamon
   adds `:flatpak` for Flatpak apps), in this order. Running programs are not touched.
   A heading without items means "nothing pinned"; no heading means "inherited" (see 4).
@@ -136,8 +137,15 @@ They call a backend interface, for example:
 - `apply_dock(config)`
 
 Backends (`core/desktop_backends/`), chosen from `XDG_CURRENT_DESKTOP`:
-- **KDE**: `lookandfeeltool -a <theme>`, `plasma-apply-wallpaperimage <path>`; reads the
-  KDE config files.
+- **KDE**: `lookandfeeltool -a <theme>` (look-and-feel package), `plasma-apply-desktoptheme
+  <name>` (Plasma style = panel theme), `plasma-apply-wallpaperimage <path or package>`.
+  Reads the KDE config files (`XDG_CONFIG_HOME`): `kdeglobals` `[KDE] LookAndFeelPackage`,
+  `plasmarc` `[Theme] name`, and the picture of the first desktop (the containment with an
+  `activityId`) in `plasma-org.kde.plasma.desktop-appletsrc`. Plasma writes only what
+  differs from its defaults, so on a Plasma never changed these are empty (Fedora 45,
+  Plasma 6.8.1); then the defaults count: `kdedefaults/package`, `kdedefaults/plasmarc` and
+  the `[Wallpaper] Image` of the look-and-feel package's `contents/defaults` (else Plasma's
+  `Next`). Without them the user's own desktop would never be kept (section 12).
 - **Cinnamon / GNOME** (`gnome.py`): `gsettings` on `org.cinnamon.desktop.*` resp.
   `org.gnome.desktop.*` — wallpaper `picture-uri` (GNOME also `picture-uri-dark`),
   theme = application theme `gtk-theme`, panel theme = `org.cinnamon.theme name`
@@ -166,6 +174,14 @@ no quotes or control characters).
 - `Inherit: not` in a local `Desk.md` stops the upward search (system default applies,
   also for the settings it leaves open).
 - Backend command failure: report structured error, keep app alive.
+- A theme that is not installed on this desktop (a `Desk.md` written on Mint, opened on
+  KDE) is skipped, not failed: the rest of the desk still applies. Looked for in the data
+  folders (`XDG_DATA_HOME`, `XDG_DATA_DIRS`): GTK themes in `themes/` and `~/.themes`
+  (GTK's built-in Adwaita and HighContrast need none), Cinnamon panel themes in
+  `themes/<name>/cinnamon`, KDE in `plasma/look-and-feel/` and `plasma/desktoptheme/`.
+  When none of those folders exists, nothing can be told and the theme is tried.
+  Separate values per desktop in one `Desk.md` (`## KDE` …) only when someone uses one
+  project on two desktops (decided 2026-11-30).
 - Partial apply failure: keep last successful profile marker unchanged.
 
 ## 10. Operational Controls (MVP)

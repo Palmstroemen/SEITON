@@ -7,6 +7,7 @@ before they reach a command.
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import shutil
@@ -14,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 from core.brand import getenv
-from typing import Optional, Sequence
+from typing import Iterable, Optional, Sequence
 from urllib.parse import unquote, urlparse
 
 from core.desk import DeskConfig
@@ -50,6 +51,32 @@ def plain_path(value: str) -> str:
 WALLPAPER_MISSING = "wallpaper skipped (file missing)"
 
 
+def data_dirs() -> list[Path]:
+    """Where desktops look for themes and wallpapers: XDG_DATA_HOME, then XDG_DATA_DIRS."""
+    home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    system = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    return [Path(home)] + [Path(part) for part in system.split(":") if part]
+
+
+def is_installed(name: str, places: Iterable[Path], inside: str = "") -> Optional[bool]:
+    """Whether a theme of this name is in one of the places (as places/name[/inside]).
+    None when none of the places exists: then nothing can be told and the theme is tried.
+    A Desk.md from another desktop (Mint's theme on KDE) names themes that are not there:
+    those are skipped, the rest of the desk still applies (Designdocument Desk, 9)."""
+    looked = False
+    for place in places:
+        if not place.is_dir():
+            continue
+        looked = True
+        if (place / name / inside if inside else place / name).is_dir():
+            return True
+    return False if looked else None
+
+
+def not_installed(label: str, name: str) -> BackendStepResult:
+    return BackendStepResult(ok=True, message=f"{label} skipped (not installed: {name})")
+
+
 class CommandDesktopBackend(DesktopBackend):
     timeout_key = "DESK_TIMEOUT_S"  # MYOS_DESK_TIMEOUT_S
 
@@ -79,7 +106,7 @@ class CommandDesktopBackend(DesktopBackend):
         base_dir = config.source_path.parent.resolve()
 
         def _validate(resolved: Path) -> tuple[str, str]:
-            if not resolved.exists() or not resolved.is_file():
+            if not resolved.exists() or not self._is_wallpaper(resolved):
                 # Gone (deleted, the project renamed, a Desk.md from another computer): the
                 # wallpaper is left as it is and the rest of the desk still applies.
                 return "", WALLPAPER_MISSING
@@ -118,6 +145,10 @@ class CommandDesktopBackend(DesktopBackend):
         except ValueError:
             return "", "wallpaper failed (preset escapes profile directory)"
         return _validate(resolved_rel)
+
+    def _is_wallpaper(self, path: Path) -> bool:
+        """A picture file; KDE also takes its wallpaper packages (folders)."""
+        return path.is_file()
 
     def _run_command(self, argv: Sequence[str], *, dry_run: bool, label: str) -> BackendStepResult:
         binary = str(argv[0]).strip()

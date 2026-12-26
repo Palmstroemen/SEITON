@@ -25,7 +25,8 @@ from typing import Optional, Tuple
 
 from core.desk import DeskConfig
 from core.desktop_backends.base import BackendStepResult, DesktopState
-from core.desktop_backends.command import WALLPAPER_MISSING, CommandDesktopBackend, is_safe_app_id, plain_path
+from core.desktop_backends.command import (WALLPAPER_MISSING, CommandDesktopBackend, data_dirs, is_installed,
+                                          is_safe_app_id, not_installed, plain_path)
 
 # flavor -> (wallpaper schema, wallpaper keys, theme schema, theme key)
 _SCHEMAS = {
@@ -38,6 +39,14 @@ _PANEL_SCHEMAS = {"cinnamon": ("org.cinnamon.theme", "name")}
 # flavor -> (schema, key) of the taskbar programs kept in gsettings
 _FAVORITE_SCHEMAS = {"gnome": ("org.gnome.shell", "favorite-apps")}
 _WINDOW_LIST = "grouped-window-list@cinnamon.org"
+# Built into GTK (resp. Cinnamon), with no folder of their own in themes/.
+_BUILT_IN_THEMES = {"Adwaita", "Adwaita-dark", "HighContrast", "HighContrastInverse"}
+_BUILT_IN_PANEL_THEMES = {"cinnamon"}
+
+
+def _theme_places() -> list[Path]:
+    """GTK themes: ~/.themes and themes/ in the data folders."""
+    return [Path.home() / ".themes"] + [place / "themes" for place in data_dirs()]
 _INSTANCE_RE = re.compile(r"^[0-9]{1,9}$")
 
 
@@ -108,6 +117,8 @@ class GnomeFamilyDesktopBackend(CommandDesktopBackend):
         preset, skipped = self._checked_theme(config)
         if skipped is not None:
             return skipped
+        if preset not in _BUILT_IN_THEMES and is_installed(preset, _theme_places()) is False:
+            return not_installed("theme", preset)
         argv = ["gsettings", "set", self._theme_schema, self._theme_key, _gvariant_string(preset)]
         return self._run_command(argv, dry_run=dry_run, label="theme")
 
@@ -117,6 +128,8 @@ class GnomeFamilyDesktopBackend(CommandDesktopBackend):
             return skipped
         if self._panel is None:
             return BackendStepResult(ok=True, message=f"panel theme skipped (not supported on {self.name})")
+        if name not in _BUILT_IN_PANEL_THEMES and is_installed(name, _theme_places(), inside="cinnamon") is False:
+            return not_installed("panel theme", name)
         argv = ["gsettings", "set", self._panel[0], self._panel[1], _gvariant_string(name)]
         return self._run_command(argv, dry_run=dry_run, label="panel theme")
 

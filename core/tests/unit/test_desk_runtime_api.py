@@ -12,6 +12,15 @@ from core.desk import DeskConfig
 from core.brand import META_DIR, env_name
 
 
+@pytest.fixture(autouse=True)
+def no_installed_themes(monkeypatch, tmp_path_factory):
+    """No data folders: whether a theme is installed cannot be told, so it is tried
+    (test_desktop_backend_kde.py looks at installed themes)."""
+    nowhere = tmp_path_factory.mktemp("nowhere") / "none"
+    monkeypatch.setenv("XDG_DATA_HOME", str(nowhere))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(nowhere))
+
+
 def _write_desk(path: Path, theme: str = "DemoTheme") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"# Desk\nThemePreset: {theme}\n", encoding="utf-8")
@@ -415,10 +424,11 @@ def test_kde_capture_reads_theme_and_wallpaper_as_plain_path(monkeypatch, tmp_pa
     config.mkdir()
     (config / "kdeglobals").write_text("[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n", encoding="utf-8")
     (config / "plasma-org.kde.plasma.desktop-appletsrc").write_text(
+        "[Containments][1]\nactivityId=6ea1e79b\nplugin=org.kde.plasma.folder\n\n"
         "[Containments][1][Wallpaper][org.kde.image][General]\nImage=file:///home/u/Bilder/Mein%20Garten.jpg\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
 
     assert KdeDesktopBackend().capture() == DesktopState(
         theme="org.kde.breezedark.desktop", wallpaper="/home/u/Bilder/Mein Garten.jpg"
@@ -426,10 +436,10 @@ def test_kde_capture_reads_theme_and_wallpaper_as_plain_path(monkeypatch, tmp_pa
 
 
 def test_kde_capture_tolerates_broken_or_missing_config(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
+    config = tmp_path / ".config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
     assert KdeDesktopBackend().capture() is None  # no KDE config at all
 
-    config = tmp_path / ".config"
     config.mkdir()
     (config / "kdeglobals").write_text("[KDE]\nLookAndFeelPackage=a\nLookAndFeelPackage=b\n[[broken\n", encoding="utf-8")
     assert KdeDesktopBackend().capture() is None
