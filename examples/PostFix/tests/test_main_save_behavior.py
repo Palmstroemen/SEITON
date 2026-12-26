@@ -17,12 +17,14 @@ class _DummyWindow:
     _on_editor_text_changed = PostFixWindow._on_editor_text_changed
     _set_clean_document_state = PostFixWindow._set_clean_document_state
     _reconcile_with_disk = PostFixWindow._reconcile_with_disk
+    _follow_if_renamed = PostFixWindow._follow_if_renamed
 
     def __init__(self, path: Path, content: str):
         self.editor = _DummyEditor(path, content)
         self._disk_text = path.read_text(encoding="utf-8") if path.exists() else None
         self._track_local_changes = True
         self._has_local_changes = False
+        self._naming_from_heading = False
         self._scope_sync_calls = 0
         self._schedule_calls = 0
 
@@ -87,6 +89,7 @@ class _TitleEditor:
 
 class _NameWindow:
     on_filename_edit_finished = PostFixWindow.on_filename_edit_finished
+    _rename_to = PostFixWindow._rename_to
 
     def __init__(self, path, typed):
         self.editor = _TitleEditor(path)

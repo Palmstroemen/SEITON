@@ -167,6 +167,30 @@ of lesson 7 back on closing:
 - Typed text is never dropped quietly: if neither the note nor a copy beside it can be written
   (no write right, the folder gone), closing asks first.
 
+## A Note's Name
+
+The name field at the top renames the note; its first heading (and `title:` in the front
+matter, where there is one) follows.
+
+A new note takes its name from its first heading (decided 2026-12-26). Scope makes
+"Neue Notiz.md" ("New Note.md") with that heading; what the heading becomes is the file's name:
+
+- Only while the note is new: its name and its first heading are still the ones Scope gave it
+  when the window opens.
+- After a pause in typing (a second), not with every letter; and as long as the note stays open
+  in that window, a later change of the heading follows - a pause in the middle of the heading
+  fixes no half name. Closing the window (or opening another note in it) names it with what
+  the heading says then; from then on the name stays, whatever the heading says.
+- Named in the name field, the heading no longer renames.
+- The same checks as the name field (write right, rules waiting for the name); a name already
+  taken or refused is said once and the old name stays. "/" in the heading becomes "-".
+
+Renamed elsewhere (Scope) while it is open, the note is followed under its new name: found in
+its folder by its device and inode (PostFix writes in place, so they stay) and by its text (an
+inode is given again at once: a note deleted elsewhere is never "found" in another file). The
+old name is not written again, and a note named so is named - its heading no longer renames it.
+Moved to another folder or deleted, what was typed is kept beside it as before.
+
 ## The Window's Place
 
 The window's size and place live in the note's front matter (`window_width_px`,

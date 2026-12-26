@@ -299,76 +299,86 @@ Dein Name (freiwillig):</translation>
     <name>PostFixWindow</name>
     <message>
         <location filename="../main.py" line="176"/>
-        <location filename="../main.py" line="476"/>
+        <location filename="../main.py" line="484"/>
         <source>PostFix</source>
         <translation>PostFix</translation>
     </message>
     <message>
         <location filename="../main.py" line="247"/>
-        <location filename="../main.py" line="497"/>
-        <location filename="../main.py" line="769"/>
+        <location filename="../main.py" line="505"/>
+        <location filename="../main.py" line="779"/>
         <source>Focus mode</source>
         <translation>Fokusmodus</translation>
     </message>
     <message>
-        <location filename="../main.py" line="458"/>
+        <location filename="../main.py" line="464"/>
         <source>This note is not UTF-8: it is shown, not saved.</source>
         <translation>Diese Notiz ist kein UTF-8: Sie wird gezeigt, aber nicht gespeichert.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="495"/>
+        <location filename="../main.py" line="503"/>
         <source>File name</source>
         <translation>Dateiname</translation>
     </message>
     <message>
-        <location filename="../main.py" line="604"/>
+        <location filename="../main.py" line="614"/>
         <source>You may not change this note.</source>
         <translation>Diese Notiz darfst du nicht ändern.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="616"/>
-        <location filename="../main.py" line="631"/>
-        <location filename="../main.py" line="725"/>
+        <location filename="../main.py" line="626"/>
+        <location filename="../main.py" line="641"/>
+        <location filename="../main.py" line="735"/>
         <source>Could not save: %1</source>
         <translation>Konnte nicht speichern: %1</translation>
     </message>
     <message>
-        <location filename="../main.py" line="640"/>
+        <location filename="../main.py" line="650"/>
         <source>The note was moved or deleted elsewhere. Your text is kept in: %1</source>
         <translation>Die Notiz wurde anderswo verschoben oder gelöscht. Dein Text liegt in: %1</translation>
     </message>
     <message>
-        <location filename="../main.py" line="690"/>
+        <location filename="../main.py" line="700"/>
         <source>The front matter of this note is no valid YAML: it is left as it is.</source>
         <translation>Das Front Matter dieser Notiz ist kein gültiges YAML: Es bleibt, wie es ist.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="729"/>
+        <location filename="../main.py" line="739"/>
         <source>Changed elsewhere at the same place. Your version is kept beside it: %1</source>
         <translation>An derselben Stelle anderswo geändert. Deine Fassung liegt daneben: %1</translation>
     </message>
     <message>
-        <location filename="../main.py" line="854"/>
+        <location filename="../main.py" line="901"/>
         <source>You may not rename this note.</source>
         <translation>Diese Notiz darfst du nicht umbenennen.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="860"/>
+        <location filename="../main.py" line="903"/>
         <source>Rules are waiting for this name. Choose another one.</source>
         <translation>Für diesen Namen warten schon Regeln. Wähle einen anderen.</translation>
     </message>
     <message>
-        <location filename="../main.py" line="908"/>
+        <location filename="../main.py" line="905"/>
+        <source>A note named %1 is there already.</source>
+        <translation>Eine Notiz namens %1 gibt es schon.</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="906"/>
+        <source>Could not rename this note to %1.</source>
+        <translation>Die Notiz ließ sich nicht in %1 umbenennen.</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="973"/>
         <source>Style: Auto</source>
         <translation>Stil: Auto</translation>
     </message>
     <message>
-        <location filename="../main.py" line="1152"/>
+        <location filename="../main.py" line="1221"/>
         <source>Not saved</source>
         <translation>Nicht gespeichert</translation>
     </message>
     <message>
-        <location filename="../main.py" line="1153"/>
+        <location filename="../main.py" line="1222"/>
         <source>This note could not be saved, nor a copy beside it. Close anyway and lose the changes?</source>
         <translation>Diese Notiz ließ sich nicht speichern, auch keine Kopie daneben. Trotzdem schließen und die Änderungen verlieren?</translation>
     </message>

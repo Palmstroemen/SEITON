@@ -270,9 +270,16 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
         self._save_timer.timeout.connect(self._save_current_document)
+        self._naming_from_heading = False
+        self._heading_name_said = None
+        self._heading_name_timer = QTimer(self)
+        self._heading_name_timer.setSingleShot(True)
+        self._heading_name_timer.setInterval(1000)
+        self._heading_name_timer.timeout.connect(self._name_from_heading)
         # The note as it was last read from or written to disk; a change from outside shows at
         # once and is merged with unsaved edits, never written over (live_file.py).
         self._disk_text = None
+        self._file_identity = None  # (device, inode) of the open note: found again when renamed elsewhere
         self._file_watcher = QFileSystemWatcher(self)
         self._file_watcher.fileChanged.connect(lambda _path: self._reload_timer.start())
         self._file_watcher.directoryChanged.connect(lambda _path: self._reload_timer.start())
@@ -466,6 +473,8 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self.set_language(ui_language)
         if auto_rename:
             self._center_window_on_screen()
+            # ... or by its first heading, while that is still the name Scope gave it.
+            self._naming_from_heading = self._first_heading_name() == open_path.stem
         self._sync_filename_field_from_path(select_all=auto_rename)
         self._sync_note_style_selector_from_document()
         self._set_clean_document_state()
@@ -568,6 +577,8 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
             return
         self._has_local_changes = True
         self._schedule_save()
+        if self._naming_from_heading:
+            self._heading_name_timer.start()
 
     def _on_source_text_replaced(self):
         """The text was changed on the Python side (a colour chip, the title, a tag): as typed,
@@ -583,6 +594,7 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
     def _save_current_document(self) -> bool:
         if not hasattr(self, "editor"):
             return False
+        self._follow_if_renamed()
         path = getattr(self.editor, "current_path", None)
         if not path:
             return False
@@ -657,6 +669,11 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         path = getattr(self.editor, "current_path", None)
         if watcher is None or not path:
             return
+        try:
+            info = Path(path).stat()
+            self._file_identity = (info.st_dev, info.st_ino)
+        except OSError:
+            pass  # gone: the identity known before stays, to find it again (_follow_if_renamed)
         old = watcher.files() + watcher.directories()
         if old:
             watcher.removePaths(old)
@@ -699,6 +716,7 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         """Take in a change from outside: shown at once without local edits, merged with
         them otherwise; on a conflict the file keeps the change from outside and the local
         version is kept beside it. True when the note changed from outside."""
+        self._follow_if_renamed()
         path = getattr(self.editor, "current_path", None)
         if not path or self._disk_text is None:
             return False
@@ -832,42 +850,83 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         current_path = getattr(self.editor, "current_path", None)
         if field is None or not current_path:
             return
-        original = Path(current_path)
         new_base = field.text().strip()
-        if not new_base:
-            self._sync_filename_field_from_path(select_all=True)
-            return
-        if "/" in new_base or "\\" in new_base or new_base in {".", ".."}:
-            self._sync_filename_field_from_path(select_all=True)
-            return
-        candidate = original.with_name(f"{new_base}{original.suffix}")
-        if candidate == original:
+        reason = self._rename_to(new_base)
+        if reason == "same":
             # The name as it was (the field only lost focus): the note stays as it is.
             self._sync_filename_field_from_path(select_all=False)
             return
-        if candidate.exists():
+        if reason is not None:
+            if reason in ("no_right", "rules"):
+                self._notify(self._rename_refusal(reason, new_base))
             self._sync_filename_field_from_path(select_all=True)
             return
+        self._naming_from_heading = False  # named by hand: the heading no longer renames
+        if hasattr(self.editor, "sync_title_from_filename"):
+            self.editor.sync_title_from_filename(new_base)
+        self._schedule_save()
+        self._sync_filename_field_from_path(select_all=False)
+
+    def _follow_if_renamed(self) -> bool:
+        """The open note renamed elsewhere (Scope) in its folder: the window goes on with it
+        under its new name - found by its identity (device and inode stay with a rename, and
+        PostFix writes in place) and its text (a rename does not change it; an inode is given
+        again at once to the next new file: a note deleted elsewhere is not "found" in
+        another). Else the old name would be written again on the next save, beside the
+        renamed file. Named so, it is named: no heading names it any more.
+        True when it followed."""
+        path = getattr(self.editor, "current_path", None)
+        identity = getattr(self, "_file_identity", None)
+        if not path or identity is None or Path(path).exists():
+            return False
+        try:
+            found = next((entry for entry in Path(path).parent.iterdir()
+                          if entry.is_file() and (entry.stat().st_dev, entry.stat().st_ino) == identity), None)
+        except OSError:
+            return False
+        try:
+            same_text = found is not None and found.read_text(encoding="utf-8") == self._disk_text
+        except (OSError, UnicodeDecodeError):
+            same_text = False
+        if not same_text:
+            return False  # moved elsewhere or deleted: kept beside on saving (_keep_beside)
+        old_key = self._editor_key()
+        self.editor.set_path(found)
+        self._naming_from_heading = False
+        self._heading_name_timer.stop()
+        self._reattach_editor(old_key)
+        self._watch_current_file()
+        self._sync_filename_field_from_path(select_all=False)
+        self._reload_tag_context()
+        self._reload_acl_context()
+        return True
+
+    def _rename_to(self, new_base: str):
+        """The open note renamed to new_base (in its folder, its suffix kept). None when done,
+        else why not: "same", "invalid", "taken", "no_right", "rules" or "failed"."""
+        original = Path(self.editor.current_path)
+        if not new_base or "/" in new_base or "\\" in new_base or new_base in {".", ".."}:
+            return "invalid"
+        candidate = original.with_name(f"{new_base}{original.suffix}")
+        if candidate == original:
+            return "same"
+        if candidate.exists():
+            return "taken"
         # Security: as in Scope - only who may write renames, and the note's rules go along
         # (refused where rules wait for the new name: they would add up).
         if not allowed_at(original, "write"):
-            self._notify(self.tr("You may not rename this note."))
-            self._sync_filename_field_from_path(select_all=True)
-            return
+            return "no_right"
         try:
             check_move_rules(original, candidate)
         except ACLEditError:
-            self._notify(self.tr("Rules are waiting for this name. Choose another one."))
-            self._sync_filename_field_from_path(select_all=True)
-            return
+            return "rules"
         except OSError:
             pass
         old_key = self._editor_key()
         try:
             original.rename(candidate)
         except OSError:
-            self._sync_filename_field_from_path(select_all=True)
-            return
+            return "failed"
         try:
             move_acl_rules(original, candidate, editor=acl_user_for(original))
         except (ACLEditError, OSError):
@@ -875,12 +934,61 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self.editor.set_path(candidate)
         self._reattach_editor(old_key)
         self._watch_current_file()
-        if hasattr(self.editor, "sync_title_from_filename"):
-            self.editor.sync_title_from_filename(new_base)
-        self._schedule_save()
         self._reload_tag_context()
         self._reload_acl_context()
-        self._sync_filename_field_from_path(select_all=False)
+        return None
+
+    def _rename_refusal(self, reason: str, name: str) -> str:
+        if reason == "no_right":
+            return self.tr("You may not rename this note.")
+        if reason == "rules":
+            return self.tr("Rules are waiting for this name. Choose another one.")
+        if reason == "taken":
+            return self.tr("A note named %1 is there already.").replace("%1", name)
+        return self.tr("Could not rename this note to %1.").replace("%1", name)
+
+    def _first_heading_name(self) -> str:
+        """The note's first heading (# ..., not in code) as a file name: "/" becomes "-";
+        "" when there is none or it is empty."""
+        body = self.editor.body() if hasattr(self.editor, "body") else self.editor.get_markdown()
+        fence = None
+        for line in body.splitlines():
+            mark = line.strip()[:3]
+            if mark in ("```", "~~~"):
+                fence = None if fence == mark else (fence or mark)
+                continue
+            if fence:
+                continue
+            found = re.match(r"^ {0,3}#[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", line)
+            if found:
+                name = re.sub(r"\s+", " ", found.group(1).replace("/", "-").replace("\\", "-")).strip()
+                name = name.lstrip(".").strip()
+                return name if name not in ("", ".", "..") else ""
+        return ""
+
+    def _name_from_heading(self):
+        """A new note (named "Neue Notiz"/"New Note" by Scope, its heading so too) takes the
+        name its first heading is given - after a pause, and as long as it is new in this
+        window: a later change of the heading follows (no half name from a pause in the middle
+        of typing). Left (closed, another note opened here) or named in the name field, the
+        name stays whatever the heading says."""
+        self._heading_name_timer.stop()
+        self._follow_if_renamed()
+        if not self._naming_from_heading or not getattr(self.editor, "current_path", None):
+            return
+        name = self._first_heading_name()
+        if not name or name == Path(self.editor.current_path).stem:
+            return
+        reason = self._rename_to(name)
+        if reason is None:
+            if self.editor.get_frontmatter_field("title") is not None:
+                self.editor.set_frontmatter_field("title", name)
+            self._schedule_save()
+            self._sync_filename_field_from_path(select_all=False)
+            return
+        if reason != "same" and (name, reason) != self._heading_name_said:
+            self._heading_name_said = (name, reason)  # said once, not at every pause
+            self._notify(self._rename_refusal(reason, name))
 
     def on_note_style_selected(self, _index: int):
         if self._syncing_note_style_combo:
@@ -1028,6 +1136,7 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self._save_window_place_quietly()
 
     def _save_window_place_quietly(self):
+        self._follow_if_renamed()
         path = getattr(self.editor, "current_path", None)
         if not path or getattr(self, "_not_utf8", False) or not Path(path).is_file():
             return
@@ -1104,6 +1213,8 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
 
     def open_note_in_place(self, path: Path):
         """Another note in this window (a link followed), saved and watched as the first."""
+        self._name_from_heading()
+        self._naming_from_heading = False
         self._save_current_document()
         self._sync_scope_tags_from_document()  # the note is left: its tags are final
         path = Path(path)
@@ -1133,6 +1244,8 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
                         on_leave=self._editor_left, background=self.editor.current_bg)
 
     def closeEvent(self, event):
+        self._name_from_heading()  # typed just before closing: named still
+        self._naming_from_heading = False
         self._save_current_document()
         self._scope_sync_timer.stop()
         self._sync_scope_tags_from_document()  # the note is left: its tags are final

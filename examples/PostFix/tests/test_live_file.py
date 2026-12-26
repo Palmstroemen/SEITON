@@ -71,6 +71,7 @@ class _Editor:
 class _Window:
     _save_current_document = PostFixWindow._save_current_document
     _reconcile_with_disk = PostFixWindow._reconcile_with_disk
+    _follow_if_renamed = PostFixWindow._follow_if_renamed
     _load_from_disk = PostFixWindow._load_from_disk
     _set_clean_document_state = PostFixWindow._set_clean_document_state
     _keep_beside = PostFixWindow._keep_beside
