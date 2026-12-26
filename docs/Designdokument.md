@@ -144,6 +144,82 @@ daemon (`daemon/`), never directly.
 - Front matter, colour definitions and the Obsidian-compatible tag colour registry are PostFix's:
   `examples/PostFix/Designdokument.md`.
 
+## Installation: where SEITON lives (stage 1 planned 2026-12-26, not built)
+
+SEITON is still a project under development, but it runs every day: the clock counts, the
+Headline is always on screen. So the installed program and the repository it is developed in
+part ways.
+
+### Why: the code runs from the repository
+
+The installer already puts most things where Linux expects them (XDG): the Python environment
+in `~/.local/share/seiton/venv`, the launchers in `~/.local/bin`, menu entries and icons in
+`~/.local/share`, settings in `~/.config/seiton`, state in `~/.local/state/seiton`. The code
+itself does not move: the launchers start it straight from the repository. That costs:
+
+- **Moving the repository breaks SEITON.** On 2026-12-26 the projects moved from `~/Dokumente`
+  to `~/Projekte`; every launcher still pointed at `~/Dokumente/SEITON`, and nothing would have
+  started at the next login until the installer ran again.
+- **Unfinished work goes into service.** Several sessions work on the repository at once. Each
+  restart of the Headline, the clock or Scope runs whatever the working tree holds at that
+  moment, half-done changes and red tests included.
+- **No known-good state.** There is no version to rely on and none to go back to.
+- **The clock's sandbox sees the repository.** It hides the home and brings back the code
+  (`core/sandbox.py`, "keep"). With the code inside a project that is the whole repository,
+  its `0_Admin` included, more than the clock needs.
+
+### Where it belongs
+
+Not in a visible `~/Programme` (a Windows habit): the home shows the person's work, a tool lies
+where it is not seen. That is seiton itself. `~/Projekte/SEITON` is a project being worked on;
+the installed SEITON is a tool.
+
+| What | For one person | For everyone (later) |
+|---|---|---|
+| Program | `~/.local/share/seiton/app/<version>/` | `/opt/seiton/` or a package under `/usr` |
+| Launchers | `~/.local/bin/` | `/usr/local/bin/` |
+| Python environment | `~/.local/share/seiton/venv/` | inside the package |
+| Settings, state | `~/.config/seiton/`, `~/.local/state/seiton/` | the same, per person |
+
+### Stage 1: an installed version beside the repository
+
+- **Installing copies a checked state.** `./install.sh` copies the code of a commit (a tag for a
+  release, otherwise `HEAD`) to `~/.local/share/seiton/app/<version>/`: `apps/`, `core/`,
+  `cli/`, `daemon/`, `examples/`, `assets/`, `templates/`, `installer/` (some 7 MB). Never the
+  working tree: uncommitted changes, `SEITON_Test`, `.git`, `docs/` and the tests stay behind.
+  `<version>` is the tag, else the date and the short commit (`2026-12-26-738372c`).
+- **The launchers point at the copy**, through a link `~/.local/share/seiton/app/current` that
+  is switched last, so a start never sees half a copy. Menu entries, autostart, the applet and
+  the clock's widget registration all go through the launchers and need no change.
+- **Updating is installing again.** The old version stays; going back is switching `current`
+  (`./install.sh --back`). The last three versions are kept, older ones are removed.
+- **Running programs are not touched.** After an update the installer says which programs run
+  the old version and restarts them only when asked, the clock first (it writes its stretch).
+- **Development mode.** `./install.sh --dev` makes the launchers start the repository, as today,
+  for trying out a change in the real desktop. The installer says which mode is in force, and
+  the setup page shows it beside the version.
+- **The sandbox keeps the copy**, no longer the repository: the clock sees its own code and
+  nothing of the project SEITON.
+
+### What has to be checked before building
+
+- **Nothing writes into the program's folder.** The compiled translations (`*.qm`) are in the
+  repository and are copied; nothing compiles at start. To be checked: caches, `__pycache__`
+  (written beside the code by Python: switched off or kept in `~/.cache/seiton`).
+- **Paths into the repository.** Code finds its files beside itself (`Path(__file__)`), which
+  works in the copy. Runtime code names `docs/` and `SEITON_Test` only in comments; the tests
+  stay in the repository and run there.
+- **The venv's requirements** come from the copied `installer/requirements*.txt`, so a version
+  brings the packages it was tested with.
+- **Templates** (`~/.seiton/Templates`) keep coming from the copy as today.
+
+### Later stages (not decided)
+
+- **Stage 2:** a Python package (`pyproject.toml`, entry points instead of launcher scripts);
+  `pip install` into SEITON's venv, `pip install -e` as development mode.
+- **Stage 3:** for other people a Flatpak or a `.deb`, system wide, updated by the package
+  manager.
+
 ## Contributor Guidance
 
 ### Where to Put New Logic
