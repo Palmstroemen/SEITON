@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import argparse
-import functools
 import logging
 import signal
 import sys
@@ -131,10 +130,19 @@ def drive_writers(drive: Path, projects_root: Path, *, language: str):
     """Writer and reader of the time files through the role's drive. Written without a helper
     file: the drive lets the person write their own file ({Self}.md), nothing beside it."""
     from core.role_drive import drive_path, drive_writer
-    writer = drive_writer(drive, projects_root, language=language,
-                          add=functools.partial(cw.tl.add_to_file, atomic=False))
+    writer = drive_writer(drive, projects_root, language=language, add=_add_where_the_project_is)
     spent = cw.spent_from(lambda project, person: drive_path(drive, projects_root, project, person))
     return writer, spent
+
+
+def _add_where_the_project_is(path: Path, person: str, stretch, *, language: str):
+    """Into the project's time file on the drive - only when the drive shows the project. A
+    project that is gone (moved, renamed) is not shown: the drive would fall back to the project
+    above it, and the row would land there in a folder of its own (2026-12-26). It waits instead
+    (FileNotFoundError: the clock keeps it pending), as file_writer does outside the sandbox."""
+    if not path.parent.is_dir():
+        raise FileNotFoundError(f"{path.parent}: no project there on the drive (moved or gone?)")
+    return cw.tl.add_to_file(path, person, stretch, language=language, atomic=False)
 
 
 def idle_time(lock_after_minutes: float, told: Path) -> IdleTime:

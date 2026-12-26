@@ -519,6 +519,11 @@ Built 16 November 2026 (step 4). The clock does not write the projects directly:
 6. **Written in place.** Through the drive the person may write their own file
    (`/0_Admin/Zeitaufwand/{Self}.md`), nothing beside it, so the clock writes the file itself
    anew instead of a helper file swapped in (review 2026-11-18, Z6).
+7. **A gone project waits.** When a project was moved or renamed, the drive does not show it,
+   and making its way would fall back to the project above it: the row landed there in a
+   folder `0_Admin/Zeitaufwand/<name>/` of its own (2026-12-26). The clock writes only where
+   the drive shows the project; otherwise the row stays pending, as outside the sandbox
+   (`daemon/clock_daemon.py`, `_add_where_the_project_is`).
 
    The projects root is hidden even where it lies inside the code (`SEITON_Test` in the
    repository): a kept folder would show it again.

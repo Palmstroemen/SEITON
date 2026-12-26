@@ -365,6 +365,28 @@ def test_through_the_drive_it_writes_only_the_persons_file(tmp_path):
     assert ck.tl.read(folder / "Oliver.md").stretches == [stretch]
 
 
+def test_a_project_gone_from_the_drive_waits_and_makes_no_folder(tmp_path):
+    """2026-12-26: SEITON was moved away from ~/Dokumente/BigNumbers/SEITON; the drive fell back
+    to BigNumbers and the clock made 0_Admin/Zeitaufwand/SEITON/ there, its row in the wrong
+    project. A project the drive does not show waits (OSError: pending) and nothing is made."""
+    from datetime import date
+    root = tmp_path / "Dokumente"
+    drive = tmp_path / "drive"
+    there = drive / "Projekte" / "BigNumbers"  # the project above: still on the drive
+    there.mkdir(parents=True)
+    writer, _spent = daemon.drive_writers(drive, root, language="de")
+    stretch = ck.tl.Stretch(day=date(2026, 12, 26), start=time(22, 38), duration=timedelta(minutes=9), kind="auto")
+    with pytest.raises(FileNotFoundError):
+        writer(root / "BigNumbers" / "SEITON", "oliver", stretch)
+    assert list(there.iterdir()) == []  # no SEITON folder born in BigNumbers
+    clock = ck.Clock(writer=writer, store=tmp_path / "c.json")
+    clock.pending.append(ck._to_json(root / "BigNumbers" / "SEITON", "oliver", stretch))
+    clock._retry()
+    assert len(clock.pending) == 1  # it waits until the project is reachable again
+    writer(root / "BigNumbers", "oliver", stretch)  # an existing project is written as before
+    assert ck.tl.read(there / "oliver.md").stretches == [stretch]
+
+
 # --- the trace of work (4.6) --------------------------------------------------------------------
 
 def test_a_step_books_to_a_fresh_trace_and_keeps_the_active_project(service):
