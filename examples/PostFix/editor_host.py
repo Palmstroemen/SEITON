@@ -280,6 +280,13 @@ class EditorHost(QObject):
         """A change from outside (the file, a merge): into the note's state, not reported back."""
         self._run(f"window.host.setDoc({json.dumps(note)}, {json.dumps(body)})")
 
+    def rename(self, old: str, new: str):
+        """The same note under a new name (renamed): its text, cursor and undo history go along -
+        shown anew it would be a note new to the editor, the cursor at its end."""
+        if old in self._tops:
+            self._tops[new] = self._tops.pop(old)
+        self._run(f"window.host.rename({json.dumps(old)}, {json.dumps(new)})")
+
     def drop(self, note: str):
         self._tops.pop(note, None)
         self._run(f"window.host.drop({json.dumps(note)})")

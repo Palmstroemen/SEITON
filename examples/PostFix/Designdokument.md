@@ -177,10 +177,13 @@ A new note takes its name from its first heading (decided 2026-12-26). Scope mak
 
 - Only while the note is new: its name and its first heading are still the ones Scope gave it
   when the window opens.
-- After a pause in typing (a second), not with every letter; and as long as the note stays open
-  in that window, a later change of the heading follows - a pause in the middle of the heading
-  fixes no half name. Closing the window (or opening another note in it) names it with what
-  the heading says then; from then on the name stays, whatever the heading says.
+- When the heading is done: Return at its end, or the next change outside it (text below) -
+  never a pause alone, never with every letter (decided 2026-12-27: a name fixed by a pause
+  ended the heading too early). As long as the note stays open in that window, a later change
+  of the heading follows, done again. Closing the window (or opening another note in it) names
+  it with what the heading says then; from then on the name stays, whatever the heading says.
+- Renamed, the note stays the same note to the editor (EditorHost.rename): its cursor and undo
+  history stay - shown anew, the cursor jumped to the end, out of the heading.
 - Named in the name field, the heading no longer renames.
 - The same checks as the name field (write right, rules waiting for the name); a name already
   taken or refused is said once and the old name stays. "/" in the heading becomes "-".

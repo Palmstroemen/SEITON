@@ -272,10 +272,8 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self._save_timer.timeout.connect(self._save_current_document)
         self._naming_from_heading = False
         self._heading_name_said = None
-        self._heading_name_timer = QTimer(self)
-        self._heading_name_timer.setSingleShot(True)
-        self._heading_name_timer.setInterval(1000)
-        self._heading_name_timer.timeout.connect(self._name_from_heading)
+        self._heading_typed = ""  # the first heading and the text at the last change
+        self._body_typed = ""     # (_on_editor_text_changed)
         # The note as it was last read from or written to disk; a change from outside shows at
         # once and is merged with unsaved edits, never written over (live_file.py).
         self._disk_text = None
@@ -474,7 +472,8 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         if auto_rename:
             self._center_window_on_screen()
             # ... or by its first heading, while that is still the name Scope gave it.
-            self._naming_from_heading = self._first_heading_name() == open_path.stem
+            self._heading_typed, self._body_typed = self._first_heading_name(), self.editor.body()
+            self._naming_from_heading = self._heading_typed == open_path.stem
         self._sync_filename_field_from_path(select_all=auto_rename)
         self._sync_note_style_selector_from_document()
         self._set_clean_document_state()
@@ -578,7 +577,16 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         self._has_local_changes = True
         self._schedule_save()
         if self._naming_from_heading:
-            self._heading_name_timer.start()
+            # The heading is done when the next change is outside it (Return at its end, text
+            # below): typed in it, it is still being typed - however long one pauses.
+            # Only the text counts: the front matter (the window's place) and a change reported
+            # twice change nothing in it.
+            heading, body = self._first_heading_name(), self.editor.body()
+            typed_in_heading = heading != self._heading_typed
+            done = not typed_in_heading and body != self._body_typed
+            self._heading_typed, self._body_typed = heading, body
+            if done:
+                self._name_from_heading()
 
     def _on_source_text_replaced(self):
         """The text was changed on the Python side (a colour chip, the title, a tag): as typed,
@@ -653,14 +661,15 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         return copy
 
     def _reattach_editor(self, old_key: str):
-        """The note has a new path (renamed, kept beside): the editor shows it under its new
-        key, else what is typed next is reported for the old one, and lost."""
+        """The note has a new path in its folder (renamed, kept beside): the editor knows it
+        under its new key, else what is typed next is reported for the old one, and lost. The
+        same note to the editor - its cursor and undo history stay: shown anew, the cursor
+        jumped to the end, out of the heading one was typing (a new note named by it)."""
         host = editor_host._shared
-        if host is None or host.owner() is not self.editor:
+        new_key = self._editor_key()
+        if host is None or new_key == old_key:
             return
-        host.drop(old_key)
-        host.attach(self.editor, self._editor_key(), self.editor.body(), Path(self.editor.current_path).parent,
-                    on_leave=self._editor_left, background=self.editor.current_bg)
+        host.rename(old_key, new_key)
 
     def _watch_current_file(self):
         """Watch the open note (and its folder: many programs replace a file instead of
@@ -893,7 +902,6 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
         old_key = self._editor_key()
         self.editor.set_path(found)
         self._naming_from_heading = False
-        self._heading_name_timer.stop()
         self._reattach_editor(old_key)
         self._watch_current_file()
         self._sync_filename_field_from_path(select_all=False)
@@ -968,11 +976,10 @@ class PostFixWindow(WindowLayoutMixin, WindowTagsMixin, WindowAclsMixin, WindowT
 
     def _name_from_heading(self):
         """A new note (named "Neue Notiz"/"New Note" by Scope, its heading so too) takes the
-        name its first heading is given - after a pause, and as long as it is new in this
-        window: a later change of the heading follows (no half name from a pause in the middle
-        of typing). Left (closed, another note opened here) or named in the name field, the
-        name stays whatever the heading says."""
-        self._heading_name_timer.stop()
+        name its first heading is given - when the heading is done (Return at its end, the next
+        change outside it; never a pause alone), and as long as it is new in this window: a
+        later change of the heading follows. Left (closed, another note opened here) or named
+        in the name field, the name stays whatever the heading says."""
         self._follow_if_renamed()
         if not self._naming_from_heading or not getattr(self.editor, "current_path", None):
             return

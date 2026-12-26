@@ -403,6 +403,11 @@ export function createHost(parent, { onChange = () => {}, onLink = () => {}, onS
     },
     getDoc: (id) => (id === current ? view.state.doc.toString() : states.has(id) ? states.get(id).doc.toString() : null),
     drop(id) { states.delete(id); if (id === current) current = null; },
+    // The same note under a new name (renamed): its text, cursor and undo history go along.
+    rename(oldId, newId) {
+      if (states.has(oldId)) { states.set(newId, states.get(oldId)); states.delete(oldId); }
+      if (current === oldId) current = newId;
+    },
     current: () => current,
     focus: () => view.focus(),
   };

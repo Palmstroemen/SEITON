@@ -168,3 +168,24 @@ def test_the_shade_while_the_editor_loads_shows_a_turning_spinner(app):
     finally:
         editor_host.undim()
         note.close()
+
+
+def test_a_renamed_note_keeps_its_cursor_and_undo(app, host, tmp_path):
+    """A note renamed (PostFix names a new note by its heading) is the same note to the editor:
+    the cursor stays where one types - never thrown to the end, out of the heading."""
+    changes = []
+    host.changed.connect(lambda note, text: changes.append((note, text)))
+    a = QWidget()
+    host.attach(a, "a.md", "# Ti\n\nText", tmp_path)
+    _wait(app, lambda: False, 0.2)
+    _js(app, host, "(h => h.view.dispatch({selection: {anchor: 4}}))(window.host)")  # after "# Ti"
+    _type(app, host, "tel")
+    host.rename("a.md", "b.md")
+    _wait(app, lambda: False, 0.2)
+    _type(app, host, "X")
+    assert _wait(app, lambda: changes and changes[-1][0] == "b.md")
+    assert changes[-1] == ("b.md", "# TitelX\n\nText")
+    _js(app, host, "PostFixEditor.undoOnce(window.host)")
+    assert _js(app, host, "window.host.getDoc('b.md')") == "# Titel\n\nText"
+    assert _js(app, host, "window.host.getDoc('a.md') === null") is True  # the old name is gone
+    host.drop("b.md")

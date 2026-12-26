@@ -1,6 +1,7 @@
 """A new note takes its name from its first heading: Scope makes "Neue Notiz.md" with "# Neue
-Notiz", and what the heading becomes is the file's name - after a short pause, not with every
-letter, and as long as the note is new in its window. A note named before (by its heading or
+Notiz", and what the heading becomes is the file's name - when the heading is done: Return at
+its end, or the next change outside it (never a pause alone, never with every letter), or the
+note left; and as long as the note is new in its window. A note named before (by its heading or
 in the name field, or opened again later) keeps its name whatever its heading says.
 
 The other way round stays as it was: a name typed into the name field becomes the heading."""
@@ -55,27 +56,35 @@ def _names(folder):
     return sorted(p.name for p in folder.glob("*.md"))
 
 
-def test_the_heading_of_a_new_note_names_it_after_a_pause(tmp_path, window):
+def test_a_pause_in_the_heading_names_nothing(tmp_path, window):
+    # The heading is typed until Return: a pause to think ends nothing.
     w = window(_new_note(tmp_path))
-    _type(w, "# Urlaub 2026\n\nPacken.\n")
-    _wait(0.2)
-    assert _names(tmp_path) == ["Neue Notiz.md"]  # not with every letter
+    _type(w, "# Urlaub\n\n")
     _wait(1.5)
+    assert _names(tmp_path) == ["Neue Notiz.md"]
+
+
+def test_return_after_the_heading_names_the_note(tmp_path, window):
+    w = window(_new_note(tmp_path))
+    _type(w, "# Urlaub 2026\n\n")
+    assert _names(tmp_path) == ["Neue Notiz.md"]  # not with every letter
+    _type(w, "# Urlaub 2026\n\n\n")  # Return at its end: the heading as it is, the text grows
     assert _names(tmp_path) == ["Urlaub 2026.md"]
     assert w.editor.current_path == tmp_path / "Urlaub 2026.md"
     assert w.file_name_edit.text() == "Urlaub 2026"
+    _type(w, "# Urlaub 2026\n\nPacken.\n")
     w.close()
     _wait(0.2)
     assert (tmp_path / "Urlaub 2026.md").read_text(encoding="utf-8").endswith("# Urlaub 2026\n\nPacken.\n")
 
 
 def test_while_new_in_its_window_the_name_follows_the_heading(tmp_path, window):
-    # A pause in the middle of the heading ("Urlaub", then " 2026") does not fix half a name.
+    # Back in the heading and done again: the name follows, as long as the note is new here.
     w = window(_new_note(tmp_path))
     _type(w, "# Urlaub\n\n")
-    w._name_from_heading()
-    _type(w, "# Urlaub 2026\n\n")
-    w._name_from_heading()
+    _type(w, "# Urlaub\n\nText")
+    _type(w, "# Urlaub 2026\n\nText")
+    _type(w, "# Urlaub 2026\n\nText.")
     assert _names(tmp_path) == ["Urlaub 2026.md"]
 
 
