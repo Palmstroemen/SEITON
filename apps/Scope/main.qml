@@ -572,6 +572,38 @@ ApplicationWindow {
         }
     }
 
+    /// Make path the CWD: a double click in the projects row, or on a folder of the path (also
+    /// where the path stands in the templates row, the projects row hidden; 2026-12-27).
+    function goToFolder(path) {
+        if (projectsBrowser && typeof projectsBrowser.resetPreview === "function") {
+            projectsBrowser.resetPreview()
+            projectsBrowser.scheduleContentHeightUpdate()
+        }
+        clearSearchAfterNavigate()
+        // With a lens on this is left of its frame (A3): the lens goes along,
+        // keeping its depth - into the project there (a folder inside one: its
+        // project), or onto the shelf of a folder of projects. It stays on until
+        // taken off (✕), also outside the projects.
+        if (lensOn) {
+            lensRequest("move_to", { "path": path })
+            setCwp(path, "lens.moveTo")
+            return
+        }
+        setCwp(path, "goToFolder")
+        commitCTD(path)
+    }
+
+    /// Whether a folder of the templates row's path is a place to go to: there on disk (a
+    /// suggestion is none yet), not SEITON's own folder, and not in the lens' frame (what the
+    /// lens looks at, A1).
+    function isPlaceInPath(path) {
+        var target = PathUtils.normalizeFsPath(path)
+        if (!hasBackend() || !backend.isDir(target)) return false
+        if (target.split("/").indexOf(settingsDirName) >= 0) return false
+        var framed = lensInProject ? PathUtils.normalizeFsPath(String(lensState.project_dir || "")) : ""
+        return framed.length === 0 || (target !== framed && target.indexOf(framed + "/") !== 0)
+    }
+
     /// Parent directory of path (for "cd .."). Returns "/" if path is root or single segment.
     function parentOfPath(path) {
         var p = String(path || "").trim()
@@ -3176,6 +3208,10 @@ ApplicationWindow {
             onNavigationRequested: function(path, gesture, source, meta) {
                 var target = String(path || "").trim()
                 if (target.length === 0) return
+                if (gesture === "double" && source === "pathbar" && isPlaceInPath(target)) {
+                    goToFolder(target)
+                    return
+                }
                 if (window.lensOn) {
                     // The lens gets sharper, or another department's lens is put on (A3).
                     lensRequest("look_at", { "path": target })
@@ -3384,22 +3420,7 @@ ApplicationWindow {
                     applyFolderActivation(targetPath)
                     clearSearchAfterNavigate()
                 } else {
-                    if (projectsBrowser && typeof projectsBrowser.resetPreview === "function") {
-                        projectsBrowser.resetPreview()
-                        projectsBrowser.scheduleContentHeightUpdate()
-                    }
-                    clearSearchAfterNavigate()
-                    // With a lens on this row is left of its frame (A3): the lens goes along,
-                    // keeping its depth - into the project there (a folder inside one: its
-                    // project), or onto the shelf of a folder of projects. It stays on until
-                    // taken off (✕), also outside the projects.
-                    if (window.lensOn) {
-                        lensRequest("move_to", { "path": targetPath })
-                        setCwp(targetPath, "lens.moveTo")
-                        return
-                    }
-                    setCwp(targetPath, "projectsBrowser.navigationRequested")
-                    commitCTD(targetPath)
+                    goToFolder(targetPath)
                 }
             }
             onNavigateToPathRequested: function(path) {
