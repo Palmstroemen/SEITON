@@ -50,7 +50,7 @@ from core.scope_api import ScopeApi, start_place  # noqa: E402  (start_place: sh
 from core.settings import Settings  # noqa: E402
 from daemon.lens_link import LensLink  # noqa: E402
 from apps.Headline.model import HeadlineModel  # noqa: E402
-from apps.Headline import caps_watch, idle_report, instance, last_place, popup_place, trace_report, widgets, x11_dock  # noqa: E402
+from apps.Headline import caps_watch, idle_report, instance, last_place, popup_place, scope_pair, trace_report, widgets, x11_dock  # noqa: E402
 from apps.Scope.Scope import ThemeIconProvider  # noqa: E402
 from apps.Scope.window_icon import seiton_icon  # noqa: E402
 
@@ -80,6 +80,8 @@ class HeadlineBackend(QObject):
         # How the tools start Scope and the time screen (tests put a recorder here).
         self._start = lambda command: subprocess.Popen(command, cwd=str(REPO_ROOT),
                                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # Two Scopes side by side (scope_pair.py); None where windows cannot be placed.
+        self._pair = scope_pair.on_this_desktop()
         # The button in Cinnamon's panel follows the place (tests put a recorder here).
         self._follow_place = cinnamon_panel.follow_place
         # The magnifier finds projects under every root by name (tests put another home here).
@@ -264,12 +266,16 @@ class HeadlineBackend(QObject):
     @Slot(str, result=bool)
     def openScope(self, action: str) -> bool:
         """Scope where one is, perhaps with a task (setup, search, clipboard; Scope.py --<task>).
-        A program of its own; the Headline does not wait for it."""
+        A program of its own; the Headline does not wait for it. Without a task a second one
+        stands beside the first, and with two there none starts (scope_pair.py)."""
         command = [sys.executable, str(REPO_ROOT / "apps" / "Scope" / "Scope.py"), self._model.cwd]
         if action in ("setup", "search", "clipboard"):
             command.append(f"--{action}")
         try:
-            self._start(command)
+            if self._pair is not None and len(command) == 3:
+                self._pair.open(lambda: self._start(command))
+            else:
+                self._start(command)
             return True
         except OSError:
             return False

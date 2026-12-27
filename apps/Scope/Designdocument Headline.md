@@ -242,6 +242,23 @@ registration names it (`icon`); a click opens the time screen. (Before, the Head
    desktop: a drag from Nemo onto the dock line, and onto the panel (a popup).
 5. Later: KDE's plasmoid; Wayland.
 
+### "Open in Scope": two side by side (2026-12-27)
+
+A second Scope used to open maximised right over the first and looked like the first brought to
+the front. Now (`apps/Headline/scope_pair.py`):
+
+- None runs: one starts. One runs: a second starts where the Headline is; the first takes the
+  left half of the screen, the new one the right, so files can be dragged across.
+- Two or more run: none starts. The two used last come to the front side by side, each on the
+  side it had, and stay in the folders they show. Two that already stand clear of each other (60 to
+  40, one on each screen) keep their sizes.
+- A file dragged out of Scope's window becomes the desktop's drag there (`FilesPanel.qml`,
+  `handOutFileDrag`): the other Scope moves it, other programs (Nemo, a mail) can take it too.
+  Before, Scope's drags ended at its own window. Within one window nothing changed.
+- Clipboard and Setup ("More settings in Scope") start a Scope of their own as before.
+- X11 only (EWMH messages to the window manager). Under Wayland no program may place another's
+  window: there each click starts one more, as before.
+
 ### Its own settings (decided 2026-11-18)
 
 The Headline is a program of its own and SEITON's visual component, always there: the master for

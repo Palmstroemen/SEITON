@@ -416,6 +416,25 @@ def test_scope_alone_opens_scope_here(started, world):
     assert ran[-1][-1] == str(world["studio"]) and ran[-1][-2].endswith("Scope.py")  # no task
 
 
+def test_scope_goes_through_the_pair_a_task_does_not(started, world):
+    # a second Scope beside the first (scope_pair.py); the clipboard and Setup start as before
+    backend = started["engine"]._backend
+    assert backend._pair is None  # offscreen: never the person's own windows
+    ran, opened = [], []
+
+    class Pair:
+        def open(self, start):
+            opened.append(start)
+    backend._start, backend._pair = ran.append, Pair()
+    try:
+        assert backend.openScope("") and ran == [] and len(opened) == 1
+        opened[0]()
+        assert ran[-1][-1] == str(world["studio"])
+        assert backend.openScope("clipboard") and ran[-1][-1] == "--clipboard" and len(opened) == 1
+    finally:
+        backend._pair = None
+
+
 def test_light_and_dark_switch_at_once(started):
     from core.settings import Settings
     before = Settings().get("General/darkTheme")

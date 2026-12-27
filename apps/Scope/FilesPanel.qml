@@ -381,8 +381,29 @@ Rectangle { // Files panel
         fileDragProxy.Drag.active = true
     }
 
+    /// Out of the window with it: from here on it is the desktop's drag, so another Scope beside
+    /// this one (the Headline's "Open in Scope", 2026-12-27) or another program can take it.
+    /// The one who takes it moves it; this list follows what changed in its folder.
+    function handOutFileDrag() {
+        var uris = DropUtils.payloadUris(fileDragProxy.dragPayload)
+        var picture = fileDragProxy.ghostSource
+        endFileDrag(false)
+        if (uris.length === 0) return
+        fileDragOut.Drag.imageSource = picture
+        fileDragOut.uris = uris
+        fileDragOut.Drag.active = true  // runs until dropped or given up
+        fileDragOut.Drag.active = false
+        fileDragOut.uris = []
+    }
+
     function moveFileDrag(scenePos) {
         if (!fileDragProxy.parent) return
+        var overlay = fileDragProxy.parent
+        if (fileDragProxy.Drag.active && (scenePos.x < 0 || scenePos.y < 0
+                || scenePos.x >= overlay.width || scenePos.y >= overlay.height)) {
+            handOutFileDrag()
+            return
+        }
         var p = fileDragProxy.parent.mapFromItem(null, scenePos.x, scenePos.y)
         fileDragProxy.x = p.x - fileDragProxy.Drag.hotSpot.x
         fileDragProxy.y = p.y - fileDragProxy.Drag.hotSpot.y
@@ -2322,5 +2343,16 @@ Rectangle { // Files panel
         Drag.dragType: Drag.Internal
         Drag.supportedActions: Qt.MoveAction
         Drag.mimeData: ({ "text/plain": fileDragProxy.dragPayload })
+    }
+
+    // The same drag once it left the window (handOutFileDrag): the desktop's own, with the files
+    // as every file manager gives them.
+    Item {
+        id: fileDragOut
+        property var uris: []
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+        Drag.proposedAction: Qt.MoveAction
+        Drag.mimeData: ({ "text/uri-list": fileDragOut.uris.join("\r\n") + "\r\n" })
     }
 }

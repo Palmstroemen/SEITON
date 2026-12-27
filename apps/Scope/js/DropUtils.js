@@ -1,5 +1,17 @@
 .pragma library
 
+/// What Scope's own drag carries (one path, or several as a list) as other programs read it:
+/// file:// addresses, their letters encoded (a # or % in a name).
+function payloadUris(payload) {
+    var text = String(payload || "")
+    var paths = text.indexOf("__SCOPE_PATHS__") === 0
+        ? JSON.parse(text.slice("__SCOPE_PATHS__".length))
+        : (text.length > 0 ? [text] : [])
+    return paths.map(function(path) {
+        return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+    })
+}
+
 /// Text payload of a DropArea drop: plain text, the Scope drag source's
 /// dragPayload (internal drags carry no mime text), or dropped URLs.
 function payloadText(drop) {
