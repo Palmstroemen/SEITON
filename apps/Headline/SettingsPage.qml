@@ -125,6 +125,16 @@ Item {
             onChosen: function(value) { page.keep("General/darkTheme", value === "dark") }
         }
         Item { width: 1; height: 8 }
+        Text {
+            // Which SEITON runs: an installed version or the repository (docs/Designdokument.md,
+            // "Installation: where SEITON lives").
+            objectName: "settingsVersion"
+            property var info: typeof headline !== "undefined" && headline.versionInfo ? headline.versionInfo() : ({})
+            text: info.mode === "installed" ? qsTr("Version %1").arg(info.version)
+                                            : qsTr("Development mode: runs from the repository")
+            color: page.theme.textMuted || page.theme.setupMuted || "#9aa0ad"
+            font.pixelSize: page.baseFont - 2
+        }
         Row {
             spacing: 6
             anchors.right: parent.right

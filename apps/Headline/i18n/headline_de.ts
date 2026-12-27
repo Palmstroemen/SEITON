@@ -147,11 +147,21 @@
     </message>
     <message>
         <location filename="../SettingsPage.qml" line="133"/>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <location filename="../SettingsPage.qml" line="134"/>
+        <source>Development mode: runs from the repository</source>
+        <translation>Entwicklungsmodus: läuft aus dem Repository</translation>
+    </message>
+    <message>
+        <location filename="../SettingsPage.qml" line="143"/>
         <source>More settings in Scope</source>
         <translation>Weitere Einstellungen in Scope</translation>
     </message>
     <message>
-        <location filename="../SettingsPage.qml" line="144"/>
+        <location filename="../SettingsPage.qml" line="154"/>
         <source>Done</source>
         <translation>Fertig</translation>
     </message>
@@ -195,12 +205,12 @@
 <context>
     <name>main</name>
     <message>
-        <location filename="../main.qml" line="251"/>
+        <location filename="../main.qml" line="258"/>
         <source>Could not move: %1</source>
         <translation>Nicht verschoben: %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="316"/>
+        <location filename="../main.qml" line="323"/>
         <source>%1 is not running - a click opens it</source>
         <translation>%1 läuft nicht – ein Klick öffnet sie</translation>
     </message>

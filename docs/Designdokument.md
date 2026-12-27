@@ -144,7 +144,7 @@ daemon (`daemon/`), never directly.
 - Front matter, colour definitions and the Obsidian-compatible tag colour registry are PostFix's:
   `examples/PostFix/Designdokument.md`.
 
-## Installation: where SEITON lives (stage 1 planned 2026-12-26, not built)
+## Installation: where SEITON lives (stage 1 built 2026-12-27)
 
 SEITON is still a project under development, but it runs every day: the clock counts, the
 Headline is always on screen. So the installed program and the repository it is developed in
@@ -199,13 +199,20 @@ the installed SEITON is a tool.
   for trying out a change in the real desktop. The installer says which mode is in force, and
   the setup page shows it beside the version.
 - **The sandbox keeps the copy**, no longer the repository: the clock sees its own code and
-  nothing of the project SEITON.
+  nothing of the project SEITON. No change was needed: `cli/seiton_clock.py` keeps the folder of
+  its own file, resolved through `current` to the version.
 
-### What has to be checked before building
+Built in `installer/seiton_install.py` (tests: `installer/tests/test_install_versions.py`);
+which SEITON runs, `core/installed.py`, shown on the Headline's settings page. On 2026-12-27 a
+test that answered every question with yes stopped the real clock and the Headline through the
+restart step: every installer test now runs behind a guard (`installer/tests/conftest.py`) that
+never lets it see, stop or start a real program.
+
+### What was checked before building
 
 - **Nothing writes into the program's folder.** The compiled translations (`*.qm`) are in the
-  repository and are copied; nothing compiles at start. To be checked: caches, `__pycache__`
-  (written beside the code by Python: switched off or kept in `~/.cache/seiton`).
+  repository and are copied; nothing compiles at start. Python's `__pycache__` is laid down
+  with the version (`compileall` at install time), so no program writes it later.
 - **Paths into the repository.** Code finds its files beside itself (`Path(__file__)`), which
   works in the copy. Runtime code names `docs/` and `SEITON_Test` only in comments; the tests
   stay in the repository and run there.

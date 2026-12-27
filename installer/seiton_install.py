@@ -8,9 +8,15 @@
     ./install.sh --clock         also the time tracking at login (its clock)
     ./install.sh --render        also Pandoc and LaTeX: Markdown as PDF, Word, slides
     ./install.sh --yes           ask nothing: system packages yes, extras only as given
+    ./install.sh --dev           development mode: the launchers start this repository
+    ./install.sh --back          the version installed before this one, again
     ./install.sh --uninstall     take away what it wrote; settings and templates stay
 
 What it does:
+0. A version: the committed code (never the working tree, without tests) is copied to
+   ~/.local/share/seiton/app/<version>/ and put in force through the link app/current; the last
+   three stay. Running programs of the old version are named; the clock and the Headline are
+   restarted when asked (docs/Designdokument.md, "Installation: where SEITON lives").
 1. System packages through the distribution's package manager (apt, dnf, zypper, pacman):
    libfuse 2 for the lens, Qt's xcb-cursor, pdftoppm, xdg-utils. Only the missing ones, after
    asking, with sudo.
@@ -35,6 +41,7 @@ Standard library only: it runs before the venv exists.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import os
 import shutil
 import subprocess
@@ -48,6 +55,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from core.brand import CONFIG_DIR, META_DIR, NAME, file_name  # noqa: E402
+from core.installed import VERSION_FILE  # noqa: E402  (a version's name and commit)
 
 APP_ID = CONFIG_DIR  # seiton: the menu entry, the icon, the main launcher
 
@@ -90,9 +98,18 @@ INSTALL = {
 HEADLINE = file_name("headline")
 HEADLINE_APPLET = "seiton-headline@seiton"
 
+# The installed versions (docs/Designdokument.md, "Installation: where SEITON lives", stage 1):
+# what of the repository a version holds, what never goes along, how many stay.
+APP_PARTS = ("apps", "assets", "cli", "core", "daemon", "examples", "installer", "scripts", "templates")
+LEFT_BEHIND = ("tests", "__pycache__")  # folder names never copied
+KEEP_VERSIONS = 3
+CURRENT = "current"  # the link to the version in force; the launchers go through it
+HISTORY = "versions.txt"  # the versions in the order they were put in force
+
 Run = Callable[..., int]
 Ask = Callable[[str], bool]
 Which = Callable[[str], Optional[str]]
+Git = Callable[..., Optional[str]]
 
 
 @dataclass(frozen=True)
@@ -101,6 +118,9 @@ class Places:
     home: Path
     data: Path  # XDG_DATA_HOME
     config: Path  # SEITON's settings folder, below XDG_CONFIG_HOME
+    # Where the programs run from: the installed version's link (app/current), None in the
+    # development mode - then the repository itself (docs/Designdokument.md, "Installation").
+    code: Optional[Path] = None
 
     @classmethod
     def from_env(cls, repo: Path = REPO, env: Mapping[str, str] = os.environ) -> "Places":
@@ -120,6 +140,20 @@ class Places:
     @property
     def python(self) -> Path:
         return self.venv / "bin" / "python"
+
+    @property
+    def runs_from(self) -> Path:
+        """The folder the launchers, the previews and the templates take the code from."""
+        return self.code if self.code is not None else self.repo
+
+    @property
+    def versions(self) -> Path:
+        """The installed versions, one folder each, and the link current to the one in force."""
+        return self.own / "app"
+
+    @property
+    def current(self) -> Path:
+        return self.versions / CURRENT
 
     @property
     def manifest(self) -> Path:
@@ -150,6 +184,7 @@ class Options:
     clock: bool = False  # the time tracking's clock at login
     render: bool = False  # Pandoc and LaTeX for seiton render
     system_packages: bool = True
+    dev: bool = False  # the launchers start the repository, no version is laid down
 
 
 def run_command(command: List, quiet: bool = False) -> int:
@@ -229,6 +264,154 @@ def _quoted(path: Path) -> str:
 
 def _launcher(places: Places, script: Path) -> str:
     return f'#!/bin/sh\n# {NAME} (installer/seiton_install.py)\nexec {_quoted(places.python)} {_quoted(script)} "$@"\n'
+
+
+# --- the installed versions -------------------------------------------------------------------
+
+def git_output(repo: Path, *args: str) -> Optional[str]:
+    """What git says in repo (stripped), None when it fails or there is no git."""
+    try:
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+@dataclass(frozen=True)
+class Version:
+    name: str  # the tag, else the commit's day and its short id: 2026-12-27-aa0ec41
+    commit: str  # the full commit, "" when the repository is no git folder
+    dirty: bool = False  # the working tree holds changes to what a version holds: they stay behind
+
+
+def version_of(repo: Path, git: Git = git_output) -> Version:
+    """The version a copy of repo's HEAD would be. Without git (a downloaded folder): its day."""
+    commit = git(repo, "rev-parse", "HEAD")
+    if not commit:
+        from datetime import date
+        return Version(name=f"{date.today().isoformat()}-unversioned", commit="")
+    tag = git(repo, "describe", "--tags", "--exact-match", "HEAD")
+    day = git(repo, "show", "-s", "--format=%cs", "HEAD") or "0000-00-00"
+    name = tag if tag and _plain_name(tag) else f"{day}-{commit[:7]}"
+    dirty = bool(git(repo, "status", "--porcelain", "--", *APP_PARTS))
+    return Version(name=name, commit=commit, dirty=dirty)
+
+
+def _plain_name(name: str) -> bool:
+    # Security: a version names a folder; nothing that leaves it or hides it.
+    return bool(name) and "/" not in name and "\\" not in name and not name.startswith(".") and name != CURRENT
+
+
+def _left_behind(path: str) -> bool:
+    return any(part in LEFT_BEHIND for part in Path(path).parts)
+
+
+def lay_down(places: Places, version: Version, git: Git = git_output) -> Path:
+    """The version's folder below places.versions: the committed code of APP_PARTS, never the
+    working tree, without the tests. Made beside it and renamed, so it is whole or not there;
+    one already there (the same commit installed again) is kept."""
+    import io
+    import json
+    import tarfile
+    if not _plain_name(version.name):
+        raise ValueError(f"not a version name: {version.name!r}")
+    folder = places.versions / version.name
+    if (folder / VERSION_FILE).is_file():
+        return folder
+    staging = places.versions / f".{version.name}.new"
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    if version.commit:
+        present = set((git(places.repo, "ls-tree", "--name-only", version.commit) or "").splitlines())
+        parts = [part for part in APP_PARTS if part in present]
+        done = subprocess.run(["git", "-C", str(places.repo), "archive", "--format=tar", version.commit, "--", *parts],
+                              capture_output=True, check=False)
+        if done.returncode != 0:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise SystemExit(f"Could not take version {version.name} from git: {done.stderr.decode().strip()}")
+        with tarfile.open(fileobj=io.BytesIO(done.stdout), mode="r:") as tar:
+            for member in tar.getmembers():
+                name = Path(member.name)
+                # Security: only plain files and folders that stay inside the version.
+                if name.is_absolute() or ".." in name.parts or not (member.isfile() or member.isdir()):
+                    continue
+                if _left_behind(member.name):
+                    continue
+                target = staging / name
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(tar.extractfile(member).read())
+                if member.mode & 0o111:
+                    target.chmod(0o755)
+    else:
+        for part in APP_PARTS:
+            if (places.repo / part).is_dir():
+                shutil.copytree(places.repo / part, staging / part, symlinks=False,
+                                ignore=shutil.ignore_patterns(*LEFT_BEHIND))
+    (staging / VERSION_FILE).write_text(json.dumps({"version": version.name, "commit": version.commit}) + "\n",
+                                        encoding="utf-8")
+    shutil.rmtree(folder, ignore_errors=True)
+    staging.rename(folder)
+    return folder
+
+
+def compile_version(places: Places, folder: Path, run: Run) -> None:
+    """Python's compiled files laid down with the version: no program writes into it later
+    (the clock sees it read-only in its sandbox)."""
+    run([str(places.python), "-m", "compileall", "-q", str(folder)], quiet=True)
+
+
+def history(places: Places) -> List[str]:
+    path = places.versions / HISTORY
+    if not path.is_file():
+        return []
+    return [line for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def current_version(places: Places) -> Optional[str]:
+    """The version in force, None when none is (never installed, or the development mode)."""
+    try:
+        return os.readlink(places.current)
+    except OSError:
+        return None
+
+
+def switch_to(places: Places, name: str) -> None:
+    """Put a version in force: the link current points to it, swapped in at once, so a program
+    started meanwhile sees the old version or the new, never half of one."""
+    if not (places.versions / name / VERSION_FILE).is_file():
+        raise SystemExit(f"No installed version {name}.")
+    link = places.versions / f".{CURRENT}.new"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    link.symlink_to(name)  # relative: the folder may move with XDG_DATA_HOME
+    os.replace(link, places.current)
+    order = [entry for entry in history(places) if entry != name] + [name]
+    (places.versions / HISTORY).write_text("".join(f"{entry}\n" for entry in order), encoding="utf-8")
+    prune(places)
+
+
+def prune(places: Places) -> None:
+    """Of the versions put in force, the last KEEP_VERSIONS stay (and the one in force)."""
+    order = history(places)
+    keep = set(order[-KEEP_VERSIONS:]) | {current_version(places)}
+    for name in order:
+        if name not in keep:
+            shutil.rmtree(places.versions / name, ignore_errors=True)
+    left = [name for name in order if name in keep]
+    (places.versions / HISTORY).write_text("".join(f"{entry}\n" for entry in left), encoding="utf-8")
+
+
+def previous_version(places: Places) -> Optional[str]:
+    """The version put in force before the one in force, if it is still there."""
+    now = current_version(places)
+    order = [name for name in history(places) if (places.versions / name / VERSION_FILE).is_file()]
+    if now not in order:
+        return order[-1] if order else None
+    index = order.index(now)
+    return order[index - 1] if index > 0 else None
 
 
 def system_packages(places: Places, options: Options, run: Run, ask: Ask, which: Which) -> None:
@@ -336,36 +519,36 @@ def python_packages(places: Places, run: Run) -> None:
         if run([sys.executable, "-m", "venv", "--clear", str(places.venv)]) != 0:
             raise SystemExit(f"Could not make the venv {places.venv} (python3-venv missing?)")
     run([str(places.python), "-m", "pip", "install", "--upgrade", "pip"])
-    if run([str(places.python), "-m", "pip", "install", "-r", str(places.repo / "installer" / "requirements.txt")]) != 0:
+    if run([str(places.python), "-m", "pip", "install", "-r", str(places.runs_from / "installer" / "requirements.txt")]) != 0:
         raise SystemExit("Installing the Python packages failed.")
     if run([str(places.python), "-m", "pip", "install", "--no-deps", "-r",
-            str(places.repo / "installer" / "requirements-nodeps.txt")]) != 0:
+            str(places.runs_from / "installer" / "requirements-nodeps.txt")]) != 0:
         raise SystemExit("Installing the Python packages failed.")
 
 
 def launchers(places: Places, written: Written) -> None:
     # The one command (cli/seiton.py): alone it starts Scope, seiton ls & co. run the tools.
-    written.text(places.bin / APP_ID, _launcher(places, places.repo / "cli" / "seiton.py"), executable=True)
-    written.text(places.bin / HEADLINE, _launcher(places, places.repo / "apps" / "Headline" / "Headline.py"),
+    written.text(places.bin / APP_ID, _launcher(places, places.runs_from / "cli" / "seiton.py"), executable=True)
+    written.text(places.bin / HEADLINE, _launcher(places, places.runs_from / "apps" / "Headline" / "Headline.py"),
                  executable=True)
     # The time tracking: its screen, and the clock (started in its sandbox, cli/seiton_clock.py).
-    written.text(places.bin / file_name("time"), _launcher(places, places.repo / "apps" / "Time" / "TimeScreen.py"),
+    written.text(places.bin / file_name("time"), _launcher(places, places.runs_from / "apps" / "Time" / "TimeScreen.py"),
                  executable=True)
-    written.text(places.bin / file_name("clock"), _launcher(places, places.repo / "cli" / "seiton_clock.py"),
+    written.text(places.bin / file_name("clock"), _launcher(places, places.runs_from / "cli" / "seiton_clock.py"),
                  executable=True)
-    postfix = places.repo / "examples" / "PostFix" / "cli.py"
+    postfix = places.runs_from / "examples" / "PostFix" / "cli.py"
     if postfix.is_file():  # "postfix" alone is a mail server's command
         written.text(places.bin / file_name("postfix"), _launcher(places, postfix), executable=True)
 
 
 def icons(places: Places, written: Written, run: Run) -> None:
-    written.copy(places.repo / "assets" / "brand" / file_name("icon.svg"),
+    written.copy(places.runs_from / "assets" / "brand" / file_name("icon.svg"),
                  places.hicolor / "scalable" / "apps" / f"{APP_ID}.svg")
     # Scope's own: the folder with the P (its menu entry, its taskbar button; 2026-12-23)
-    written.copy(places.repo / "assets" / "brand" / file_name("scope.svg"),
+    written.copy(places.runs_from / "assets" / "brand" / file_name("scope.svg"),
                  places.hicolor / "scalable" / "apps" / f"{APP_ID}-scope.svg")
     for folder in ("emblems", "emblems-light"):
-        for emblem in sorted((places.repo / "assets" / "icons" / folder).glob("emblem-seiton-*.svg")):
+        for emblem in sorted((places.runs_from / "assets" / "icons" / folder).glob("emblem-seiton-*.svg")):
             written.copy(emblem, places.hicolor / "scalable" / "emblems" / emblem.name)
     if shutil.which("gtk-update-icon-cache"):
         run(["gtk-update-icon-cache", "-q", "-t", str(places.hicolor)], quiet=True)
@@ -405,13 +588,13 @@ def cinnamon_applet(places: Places, written: Written, which: Which) -> None:
     panel_button puts it into the panel."""
     if not which("cinnamon"):
         return
-    source = places.repo / "apps" / "Headline" / "cinnamon" / HEADLINE_APPLET
+    source = places.runs_from / "apps" / "Headline" / "cinnamon" / HEADLINE_APPLET
     target = places.data / "cinnamon" / "applets" / HEADLINE_APPLET
     script = (source / "applet.js").read_text(encoding="utf-8")
     written.text(target / "applet.js", script.replace("__LAUNCHER__", str(places.bin / HEADLINE)))
     written.copy(source / "metadata.json", target / "metadata.json")
     # SEITON's box with its letters: the Headline's sign (2026-12-23; Scope has the folder)
-    written.copy(places.repo / "assets" / "brand" / file_name("icon.svg"), target / "icon.svg")
+    written.copy(places.runs_from / "assets" / "brand" / file_name("icon.svg"), target / "icon.svg")
 
 
 # --- the button in Cinnamon's panel, right after the start menu (2026-12-13) ------------------
@@ -485,7 +668,7 @@ def headline_at_login(places: Places, written: Written) -> None:
 
 def templates(places: Places) -> None:
     """The shipped templates, each one only when one has none of that name (it is one's own)."""
-    source = places.repo / "templates"
+    source = places.runs_from / "templates"
     for template in sorted(p for p in source.iterdir() if p.is_dir()):
         target = places.templates / template.name
         if target.exists():
@@ -494,12 +677,12 @@ def templates(places: Places) -> None:
 
 
 def suntree(places: Places, run: Run) -> None:
-    run([str(places.python), str(places.repo / "examples" / "SunTree" / "install_autostart.py"), str(places.home)])
+    run([str(places.python), str(places.runs_from / "examples" / "SunTree" / "install_autostart.py"), str(places.home)])
 
 
 def thumbnailer(places: Places, written: Written) -> None:
-    template = (places.repo / "installer" / file_name("md.thumbnailer")).read_text(encoding="utf-8")
-    script = places.repo / "scripts" / "seiton_md_thumbnailer.py"
+    template = (places.runs_from / "installer" / file_name("md.thumbnailer")).read_text(encoding="utf-8")
+    script = places.runs_from / "scripts" / "seiton_md_thumbnailer.py"
     exec_line = next(line for line in template.splitlines() if line.startswith("Exec="))
     # Quoted: the file browsers split Exec like a shell (g_shell_parse_argv).
     entry = (template.replace("TryExec=python3", f"TryExec={places.python}")
@@ -525,7 +708,8 @@ def _read_manifest(places: Places) -> List[str]:
 
 
 def install(places: Places, options: Options, run: Run = run_command, ask: Ask = ask_user,
-            which: Which = shutil.which) -> None:
+            which: Which = shutil.which, git: Git = git_output,
+            programs: Optional["Programs"] = None, ask_restart: Optional[Ask] = None) -> None:
     written = Written()
     # The settings under the former name come over before anything writes the new folder (D5).
     from core.name_migration import take_over_old_config
@@ -533,8 +717,24 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
     print(f"{NAME}: system packages ...")
     system_packages(places, options, run, ask, which)
     render_tools(places, options, run, ask, which)
+    before = current_version(places)
+    if options.dev:
+        print(f"{NAME}: development mode - the launchers start the repository {places.repo}")
+        places = dataclasses.replace(places, code=None)
+        version = None
+    else:
+        version = version_of(places.repo, git)
+        print(f"{NAME}: version {version.name} to {places.versions} ...")
+        if version.dirty:
+            print("  (changes not committed stay behind; to try them: ./install.sh --dev)")
+        folder = lay_down(places, version, git)
+        places = dataclasses.replace(places, code=folder)  # the packages the version names
     print(f"{NAME}: Python packages in {places.venv} ...")
     python_packages(places, run)
+    if version is not None:
+        compile_version(places, places.code, run)
+        switch_to(places, version.name)
+        places = dataclasses.replace(places, code=places.current)
     print(f"{NAME}: launchers, icon, menu entry ...")
     launchers(places, written)
     icons(places, written, run)
@@ -555,9 +755,122 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
     if options.clock:
         clock_at_login(places, written)
     _write_manifest(places, written)
-    print(f"\n{NAME} is installed. Start it from the menu or with: {places.bin / APP_ID}")
+    after = None if options.dev else current_version(places)
+    print(f"\n{NAME} is installed ({after or 'development mode'}). Start it from the menu or with: {places.bin / APP_ID}")
+    if after != before:
+        restart_running(places, programs or Programs(), ask_restart or ask, which)
     if str(places.bin) not in os.environ.get("PATH", "").split(os.pathsep):
         print(f"(Add {places.bin} to PATH to start it by name: seiton, seiton help.)")
+
+
+def back(places: Places, ask: Ask = ask_user, which: Which = shutil.which,
+         programs: Optional["Programs"] = None) -> int:
+    """./install.sh --back: the version put in force before this one is in force again."""
+    name = previous_version(places)
+    if name is None:
+        print("No earlier version to go back to.")
+        return 1
+    switch_to(places, name)
+    written = Written()
+    launchers(dataclasses.replace(places, code=places.current), written)  # out of --dev, too
+    _write_manifest(places, written)
+    print(f"{NAME}: back to version {name}.")
+    restart_running(places, programs or Programs(), ask, which)
+    return 0
+
+
+# --- the programs that run the old version -----------------------------------------------------
+
+# A program by the script its launcher starts; restarted by the installer only the two that run
+# all day (the clock first: it writes its running stretch when it ends).
+SCRIPTS = (("cli/seiton_clock.py", "clock"), ("apps/Headline/Headline.py", "headline"),
+           ("apps/Time/TimeScreen.py", "time"), ("cli/seiton.py", APP_ID), ("examples/PostFix/cli.py", "postfix"))
+RESTARTED = ("clock", "headline")
+
+
+def find_programs(proc: Path, uid: Optional[int] = None) -> List[Tuple[int, str]]:
+    """(pid, program) of the SEITON programs in proc: a python running one of SCRIPTS."""
+    uid = os.getuid() if uid is None else uid
+    found = []
+    for entry in proc.iterdir() if proc.is_dir() else ():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if entry.stat().st_uid != uid:
+                continue
+            args = (entry / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if len(args) < 2 or "python" not in Path(args[0].decode(errors="replace")).name:
+            continue
+        script = args[1].decode(errors="replace")
+        for tail, program in SCRIPTS:
+            if script.endswith("/" + tail):
+                found.append((int(entry.name), program))
+                break
+    return found
+
+
+class Programs:
+    """The running SEITON programs and starting and stopping them (replaced in the tests)."""
+
+    def __init__(self, proc: Path = Path("/proc")) -> None:
+        self.proc = proc
+
+    def running(self) -> List[Tuple[int, str]]:
+        """(pid, program) of the SEITON programs running for this user."""
+        return find_programs(self.proc)
+
+    def stop(self, pid: int, wait: float = 15.0) -> bool:
+        import signal
+        import time
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            return True
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                return True
+            time.sleep(0.2)
+        return False
+
+    def start(self, launcher: Path, which: Which) -> None:
+        if which("systemd-run"):
+            # Started by the user's service manager: not a child of the installer's terminal.
+            keep = ("DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+                    "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "LANG")
+            env = [f"-E{key}={os.environ[key]}" for key in keep if os.environ.get(key)]
+            subprocess.run(["systemd-run", "--user", "--collect", "--quiet", *env, str(launcher)], check=False)
+        else:
+            subprocess.Popen([str(launcher)], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def restart_running(places: Places, programs: Programs, ask: Ask, which: Which) -> None:
+    """After a new version is in force: the running programs still run the old one. Said; the
+    clock and the Headline restarted only when asked, the clock first."""
+    running = programs.running()
+    if not running:
+        return
+    names = sorted({program for _pid, program in running})
+    print(f"Still running the old version: {', '.join(names)}.")
+    again = [program for program in RESTARTED if program in names]
+    others = [program for program in names if program not in RESTARTED]
+    if others:
+        print(f"  Close and open again: {', '.join(others)}.")
+    if not again or not ask(f"Restart {' and '.join(again)} now with the new version?"):
+        if again:
+            print(f"  They take the new version at their next start (at the latest at the next login).")
+        return
+    for program in again:  # RESTARTED's order: the clock first
+        pids = [pid for pid, name in running if name == program]
+        if all(programs.stop(pid) for pid in pids):
+            programs.start(places.bin / file_name(program), which)
+        else:
+            print(f"  {program} did not end; left as it is.")
 
 
 def wanted_at_login(flag: bool, question: str, entry: Path, ask: Ask) -> bool:
@@ -580,6 +893,7 @@ def uninstall(places: Places, run: Run = run_command, which: Which = shutil.whic
     if places.python.exists():
         run([str(places.python), str(places.repo / "examples" / "SunTree" / "install_autostart.py"), "--remove"], quiet=True)
     shutil.rmtree(places.venv, ignore_errors=True)
+    shutil.rmtree(places.versions, ignore_errors=True)
     shutil.rmtree(places.own / "reveal.js", ignore_errors=True)
     places.manifest.unlink(missing_ok=True)
     print(f"{NAME} is uninstalled. Settings ({places.config}) and templates ({places.templates}) stay.")
@@ -596,11 +910,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--no-system-packages", action="store_true", help="leave the system packages alone")
     parser.add_argument("--yes", action="store_true", help="ask nothing")
     parser.add_argument("--uninstall", action="store_true", help="take away what was installed")
+    parser.add_argument("--dev", action="store_true",
+                        help="development mode: the launchers start this repository, no version is laid down")
+    parser.add_argument("--back", action="store_true", help="the version installed before this one, again")
     args = parser.parse_args(argv)
     places = Places.from_env()
     if args.uninstall:
         uninstall(places)
         return 0
+    if args.back:
+        return back(places, ask=(lambda question: False) if args.yes else ask_user)
     ask = (lambda question: True) if args.yes else ask_user
     ask_extra = (lambda question: False) if args.yes else ask_user
     autostart = places.config.parent / "autostart"
@@ -619,7 +938,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                                     and ask_extra("Also making PDF, Word and slides from Markdown "
                                                   "(Pandoc and LaTeX, some hundred MB)?"))
     install(places, Options(suntree=suntree_wanted, render=render_wanted, thumbnailer=previews_wanted, headline=headline_wanted, clock=clock_wanted,
-                            system_packages=not args.no_system_packages), ask=ask)
+                            system_packages=not args.no_system_packages, dev=args.dev),
+            ask=ask, ask_restart=ask_extra)
     return 0
 
 

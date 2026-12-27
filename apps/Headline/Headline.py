@@ -154,6 +154,12 @@ class HeadlineBackend(QObject):
     def _read_dock() -> str:
         return str(Settings().get("Headline/dock"))
 
+    @Slot(result="QVariantMap")
+    def versionInfo(self) -> dict:
+        """Which SEITON runs: {"mode": "installed" or "development", "version", "commit"}."""
+        from core.installed import describe
+        return describe()
+
     @Slot(result=str)
     def placeMode(self) -> str:
         """Where the Headline lives: "top" (the line), "taskbar" (only the panel) or "both"."""

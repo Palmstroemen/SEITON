@@ -54,6 +54,11 @@ SEITON/
 the system Python is refused on newer distributions (PEP 668). The tutorial's example data also
 needs `reportlab` in that venv (`pip install reportlab`); without it its tests are skipped.
 
+`./install.sh` lays down the committed state as a version (`~/.local/share/seiton/app/<version>/`,
+docs/Designdokument.md, "Installation: where SEITON lives"): what is not committed does not run
+in the real desktop. To try a change there, `./install.sh --dev` makes the launchers start the
+repository; `./install.sh` again goes back to a version, `./install.sh --back` to the one before.
+
 ### Run Tests
 
 ```bash

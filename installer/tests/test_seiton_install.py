@@ -57,10 +57,20 @@ def places(tmp_path):
     return inst.Places.from_env(REPO, env)
 
 
+class NoPrograms(inst.Programs):
+    """No SEITON program runs: the tests never see or stop the real ones."""
+
+    def running(self):
+        return []
+
+
 def _install(places, runner=None, **options):
+    # The development mode: these tests are about what is written, from the repository itself;
+    # laying down a version is tested in test_install_versions.py.
+    options.setdefault("dev", True)
     runner = runner or Runner(installed=inst.PACKAGES["apt"])
     inst.install(places, inst.Options(**options), run=runner, ask=lambda question: False,
-                 which=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None)
+                 which=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None, programs=NoPrograms())
     return runner
 
 
@@ -271,10 +281,11 @@ def test_markdown_previews_in_the_file_browsers(places):
 # --- the Headline (apps/Scope/Designdocument Headline.md) ---------------------------------------
 
 def _install_on_cinnamon(places, **options):
+    options.setdefault("dev", True)
     runner = Runner(installed=inst.PACKAGES["apt"])
     found = {"apt-get": "/usr/bin/apt-get", "cinnamon": "/usr/bin/cinnamon"}
     inst.install(places, inst.Options(**options), run=runner, ask=lambda question: False,
-                 which=found.get)
+                 which=found.get, programs=NoPrograms())
     return runner
 
 
@@ -637,3 +648,10 @@ def test_uninstall_takes_the_button_out_of_the_panel(places, _no_real_desktop):
     inst.uninstall(places, run=Runner(), which={"cinnamon": "/usr/bin/cinnamon"}.get)
     applets = _no_real_desktop["org.cinnamon enabled-applets"]
     assert "seiton-headline" not in applets and "'panel1:left:1:separator@cinnamon.org:78'" in applets
+
+
+def test_no_test_reaches_the_real_programs():
+    """The guard in conftest.py: the real programs are never seen (2026-12-27)."""
+    assert inst.Programs().running() == []
+    with pytest.raises(AssertionError):
+        inst.Programs().stop(1)
