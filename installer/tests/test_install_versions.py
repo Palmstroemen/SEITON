@@ -15,6 +15,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from installer import seiton_install as inst  # noqa: E402
 
+REPO = Path(__file__).resolve().parents[2]
+REAL_BUILD = inst.pip_build  # before the guard (conftest.py) puts its stand-in in
+
 FILES = {
     "cli/seiton.py": "print('seiton')\n", "cli/seiton_clock.py": "", "apps/Headline/Headline.py": "",
     "apps/Time/TimeScreen.py": "", "examples/PostFix/cli.py": "", "core/thing.py": "X = 1\n",
@@ -23,6 +26,9 @@ FILES = {
     "scripts/seiton_md_thumbnailer.py": "", "templates/Firma/.gitkeep": "",
     "docs/Designdokument.md": "# doc\n", "assets/brand/seiton-icon.svg": "<svg/>",
     "assets/brand/seiton-scope.svg": "<svg/>", "assets/icons/emblems/emblem-seiton-x.svg": "<svg/>", "SEITON_Test/Projekte/a.md": "", "README.md": "",
+    "cli/entry.py": "", "daemon/__init__.py": "",
+    # what makes it a package (stage 2): the repository's own files
+    **{name: (REPO / name).read_text() for name in inst.PACKAGE_FILES},
 }
 
 
@@ -164,10 +170,10 @@ def test_installing_puts_the_version_in_force_and_the_launchers_start_it(repo, p
     name = inst.current_version(places)
     assert name == inst.version_of(repo).name
     assert (places.current / "cli" / "seiton.py").is_file()
-    for launcher, script in (("seiton", "cli/seiton.py"), ("seiton-clock", "cli/seiton_clock.py"),
-                             ("seiton-headline", "apps/Headline/Headline.py")):
+    for launcher in ("seiton", "seiton-clock", "seiton-headline", "seiton-time", "seiton-postfix"):
         text = (places.bin / launcher).read_text()
-        assert f'"{places.current / script}"' in text  # through the link: a switch needs no new launchers
+        # the version's entry point, through the link: a switch needs no new launchers
+        assert f'exec "{places.current / "bin" / launcher}" "$@"' in text
         assert str(repo) not in text
     # the packages the version names, compiled once laid down
     requirements = [c for c in runner.commands if "-r" in c]
@@ -176,9 +182,11 @@ def test_installing_puts_the_version_in_force_and_the_launchers_start_it(repo, p
 
 
 def test_the_development_mode_starts_the_repository(repo, places):
-    _install(places, dev=True)
-    assert str(repo / "cli" / "seiton.py") in (places.bin / "seiton").read_text()
+    runner = _install(places, dev=True)
+    assert f'exec "{places.venv / "bin" / "seiton"}" "$@"' in (places.bin / "seiton").read_text()
     assert inst.current_version(places) is None and not places.versions.exists()
+    editable = [c for c in runner.commands if "--editable" in c]
+    assert editable and editable[0][-1] == str(repo) and "--no-deps" in editable[0]
 
 
 def test_an_update_keeps_three_versions_and_back_goes_to_the_one_before(repo, places):
@@ -207,8 +215,13 @@ def test_back_leaves_the_development_mode(repo, places):
     _commit(repo, day="2026-12-28T10:00:00")
     _install(places)
     _install(places, dev=True)
-    inst.back(places, ask=lambda q: False, which=lambda n: None, programs=FakePrograms())
-    assert f'"{places.current / "cli" / "seiton.py"}"' in (places.bin / "seiton").read_text()
+    places.site_packages.mkdir(parents=True, exist_ok=True)
+    (places.site_packages / "__editable__.seiton-0.2.0.pth").write_text("")  # what pip install -e left
+    runner = Runner()
+    inst.back(places, ask=lambda q: False, which=lambda n: None, programs=FakePrograms(), run=runner)
+    assert f'exec "{places.current / "bin" / "seiton"}" "$@"' in (places.bin / "seiton").read_text()
+    assert any(c[1:5] == ["-m", "pip", "uninstall", "--quiet"] for c in runner.commands)
+    assert (places.site_packages / inst.VERSION_PATH).read_text() == f"{places.current}\n"
 
 
 def test_the_switch_is_one_step(repo, places):
@@ -222,6 +235,101 @@ def test_uninstalling_takes_the_versions(repo, places):
     _install(places)
     inst.uninstall(places, run=Runner(), which=lambda name: None)
     assert not places.versions.exists()
+
+
+# --- stage 2: the version is SEITON's package -----------------------------------------------
+
+def test_a_version_is_the_package_built_by_pip(repo, places):
+    """The real build (pip install --target, with this python): the modules and everything
+    MANIFEST.in carries, the entry points in bin, without tests, docs and test data."""
+    version = inst.version_of(repo)
+    folder = inst.lay_down(places, version, build=lambda python, source, target:
+                           REAL_BUILD(Path(sys.executable), source, target))
+    for point in inst.ENTRY_POINTS.values():
+        script = folder / "bin" / point
+        assert script.is_file() and "from cli.entry import" in script.read_text()
+    for name in ("cli/seiton.py", "apps/Headline/Headline.py", "templates/Firma/.gitkeep",
+                 "assets/brand/seiton-icon.svg", "installer/requirements.txt"):
+        assert (folder / name).is_file(), name
+    assert not list(folder.rglob("tests")) and not (folder / "docs").exists()
+    assert not (folder / "SEITON_Test").exists()
+    assert not list(places.versions.glob(".*.source"))  # the build's scratch is gone
+
+
+def test_the_repository_s_files_all_go_into_the_package():
+    """Every file of the parts as git has it, nothing left behind by MANIFEST.in."""
+    places = inst.Places(repo=REPO, home=Path("/nonexistent"), data=Path("/nonexistent"), config=Path("/nonexistent"))
+    files = (inst.git_output(REPO, "ls-files", "--", *inst.APP_PARTS) or "").splitlines()
+    wanted = {name for name in files if not inst._left_behind(name)}
+    import tempfile
+    with tempfile.TemporaryDirectory() as scratch:
+        source, target = Path(scratch) / "source", Path(scratch) / "target"
+        source.mkdir()
+        for name in [*wanted, *inst.PACKAGE_FILES]:
+            if (REPO / name).is_file():
+                (source / name).parent.mkdir(parents=True, exist_ok=True)
+                (source / name).write_bytes((REPO / name).read_bytes())
+        REAL_BUILD(Path(sys.executable), source, target)
+        built = {str(path.relative_to(target)) for path in target.rglob("*") if path.is_file()
+                 and "__pycache__" not in path.parts and path.parts[len(target.parts)] != "bin"
+                 and not path.parts[len(target.parts)].endswith(".dist-info")}
+    present = {name for name in wanted if (REPO / name).is_file()}
+    assert present - built == set()
+
+
+def test_a_commit_without_the_package_files_is_no_version(repo, places):
+    for name in inst.PACKAGE_FILES:
+        (repo / name).unlink()
+    _commit(repo, day="2026-12-28T10:00:00")
+    with pytest.raises(SystemExit, match="no package yet"):
+        inst.lay_down(places, inst.version_of(repo))
+    assert not [p for p in places.versions.iterdir() if p.name.startswith(".")]
+
+
+def test_the_version_in_force_is_on_the_venv_s_path(repo, places):
+    """A path file puts app/current on the venv's path: the entry points import cli.entry from
+    the version in force, and a switch of current switches them too."""
+    _install(places)
+    assert (places.site_packages / inst.VERSION_PATH).read_text() == f"{places.current}\n"
+
+
+def test_the_development_mode_takes_the_version_off_the_path_first(repo, places):
+    """Else pip install -e would take the installed version for the one to replace."""
+    _install(places)
+    seen = []
+
+    class Watching(Runner):
+        def __call__(self, command, quiet=False):
+            if "--editable" in command:
+                seen.append((places.site_packages / inst.VERSION_PATH).exists())
+            return super().__call__(command, quiet)
+
+    inst.install(places, inst.Options(system_packages=False, dev=True), run=Watching(), ask=lambda q: False,
+                 which=lambda name: None, programs=FakePrograms())
+    assert seen == [False]
+
+
+def test_a_version_after_the_development_mode_uninstalls_the_editable_repository_first(repo, places):
+    places.site_packages.mkdir(parents=True)
+    (places.site_packages / "__editable__.seiton-0.2.0.pth").write_text("")
+    (places.site_packages / inst.VERSION_PATH).write_text("stale\n")
+    seen = []
+
+    class Watching(Runner):
+        def __call__(self, command, quiet=False):
+            if "uninstall" in command:
+                seen.append((places.site_packages / inst.VERSION_PATH).exists())
+            return super().__call__(command, quiet)
+
+    inst.install(places, inst.Options(system_packages=False), run=Watching(), ask=lambda q: False,
+                 which=lambda name: None, programs=FakePrograms())
+    assert seen == [False]  # without the path file pip sees only the editable repository
+    assert (places.site_packages / inst.VERSION_PATH).read_text() == f"{places.current}\n"
+
+
+def test_the_venv_gets_a_setuptools_for_the_development_mode(repo, places):
+    runner = _install(places)
+    assert any(c[1:4] == ["-m", "pip", "install"] and "setuptools>=70.1" in c for c in runner.commands)
 
 
 # --- the programs that still run the old version --------------------------------------------
@@ -259,3 +367,15 @@ def test_the_running_programs_are_found_by_their_script(tmp_path):
         (proc / str(pid)).mkdir(parents=True)
         (proc / str(pid) / "cmdline").write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
     assert sorted(inst.find_programs(proc)) == [(101, "clock"), (102, "headline")]
+
+
+def test_the_running_programs_are_found_by_their_entry_point(tmp_path):
+    """Started through a launcher (stage 2): python runs app/<version>/bin/<entry point>."""
+    proc = tmp_path / "proc"
+    for pid, args in ((201, ["/v/bin/python", "/d/seiton/app/current/bin/seiton-clock"]),
+                      (202, ["/v/bin/python3", "/d/seiton/venv/bin/seiton-headline", "--panel"]),
+                      (203, ["/v/bin/python", "/d/seiton/app/current/bin/seiton"]),
+                      (204, ["/v/bin/python", "/elsewhere/seiton-clock"])):
+        (proc / str(pid)).mkdir(parents=True)
+        (proc / str(pid) / "cmdline").write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
+    assert sorted(inst.find_programs(proc)) == [(201, "clock"), (202, "headline"), (203, "seiton")]

@@ -1,0 +1,15 @@
+# What the package carries besides the modules: everything of the parts (QML, icons,
+# translations, templates with their .seiton folders and .gitkeep). The tests stay behind.
+graft apps
+graft assets
+graft cli
+graft core
+graft daemon
+graft examples
+graft installer
+graft scripts
+graft templates
+prune */tests
+prune */*/tests
+prune */*/*/tests
+global-exclude __pycache__ *.py[cod]

@@ -29,6 +29,10 @@ env/
 
 # Build/test artifacts
 *.log
+# SEITON's package (setup.cfg): what building it leaves
+*.egg-info/
+/build/
+/dist/
 
 # Exclude large/outdated assets
 Template.tar.gz

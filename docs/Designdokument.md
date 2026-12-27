@@ -144,7 +144,7 @@ daemon (`daemon/`), never directly.
 - Front matter, colour definitions and the Obsidian-compatible tag colour registry are PostFix's:
   `examples/PostFix/Designdokument.md`.
 
-## Installation: where SEITON lives (stage 1 built 2026-12-27)
+## Installation: where SEITON lives (stages 1 and 2 built 2026-12-27)
 
 SEITON is still a project under development, but it runs every day: the clock counts, the
 Headline is always on screen. So the installed program and the repository it is developed in
@@ -220,10 +220,46 @@ never lets it see, stop or start a real program.
   brings the packages it was tested with.
 - **Templates** (`~/.seiton/Templates`) keep coming from the copy as today.
 
+### Stage 2: the version is SEITON's package
+
+- **A package of its own.** `setup.cfg` (with `pyproject.toml` for the build system) makes
+  SEITON a Python package; `MANIFEST.in` carries everything of the parts beside the modules
+  (QML, icons, translations, the templates with their `.seiton` folders and `.gitkeep`), the
+  tests stay behind. A test builds the repository and checks that every committed file of the
+  parts is in the package. The metadata stays in `setup.cfg` so that it builds with the
+  setuptools of Ubuntu 22.04 (59) as well, which knows no `[project]` table.
+- **The names stay.** `core`, `cli`, `apps`, `daemon` and the rest stay top-level names as in
+  the repository: they live in SEITON's own venv only and collide with nothing there. A
+  package `seiton.*` would have meant changing every import across the repository while
+  several sessions work on it (decided 2026-12-27).
+- **Entry points instead of launcher scripts.** `seiton`, `seiton-headline`, `seiton-time`,
+  `seiton-clock` and `seiton-postfix` are the package's console scripts (`cli/entry.py`). Each
+  runs its script as a script (`runpy`, its folder first on the path, its file as `argv[0]`),
+  so the programs find their neighbours and their files as before and needed no change. The
+  launchers in `~/.local/bin` stay, one line each: `exec app/current/bin/<entry point>`.
+- **A wheel per version** (decided 2026-12-27). The installer builds the package from the
+  commit with `pip install --no-deps --no-build-isolation --target app/<version>/`: the modules,
+  the files and `bin/` with the entry points. The packages it needs stay in the one venv (690 MB,
+  mostly PySide6), so `current`, the three versions and `--back` work as in stage 1. A path file
+  in the venv (`seiton-app.pth`) puts `app/current` on Python's path; switching `current`
+  switches the code the entry points import. A commit without the package files is no version.
+- **Development mode is `pip install -e`.** `./install.sh --dev` installs the repository
+  editable into the venv, the launchers start the venv's entry points. The path file goes first:
+  with it pip would take the installed version for the one to replace and remove its files.
+  The way back (a version, `--back`) uninstalls the editable repository, path file away first.
+- **setuptools 70.1 or later in the venv**, brought up to date before building: older ones
+  build no wheel without the package `wheel`, and install editable only from 64 on.
+- **Running programs are found by their entry point** too (`python …/bin/seiton-clock`).
+- **Unchanged:** the clock's sandbox keeps the version's folder (it starts its daemon by path with
+  `PYTHONPATH`), the thumbnailer and SunTree are started by path from the version.
+
+Built in `installer/seiton_install.py`, `setup.cfg`, `pyproject.toml`, `MANIFEST.in`,
+`cli/entry.py` (tests: `installer/tests/test_install_versions.py`, `cli/tests/test_entry.py`).
+Every installer test builds with a stand-in for pip (`installer/tests/conftest.py`); two build for
+real, into a temporary folder.
+
 ### Later stages (not decided)
 
-- **Stage 2:** a Python package (`pyproject.toml`, entry points instead of launcher scripts);
-  `pip install` into SEITON's venv, `pip install -e` as development mode.
 - **Stage 3:** for other people a Flatpak or a `.deb`, system wide, updated by the package
   manager.
 

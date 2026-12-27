@@ -112,7 +112,7 @@ def test_the_venv_gets_what_the_programs_import():
 def test_only_missing_packages_are_installed_after_asking(places):
     runner = Runner(installed=[p for p in inst.PACKAGES["apt"] if p != "libfuse2"])
     asked = []
-    inst.install(places, inst.Options(), run=runner, ask=lambda q: asked.append(q) or True,
+    inst.install(places, inst.Options(dev=True), run=runner, ask=lambda q: asked.append(q) or True,
                  which=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None)
     install_line = [c for c in runner.commands if c[:3] == ["sudo", "apt-get", "install"]]
     assert install_line == [["sudo", "apt-get", "install", "-y", "libfuse2"]]
@@ -169,11 +169,12 @@ def test_qt_is_pinned_to_one_minor_version():
 # --- launchers, icon, menu ------------------------------------------------------------------
 
 def test_the_launcher_is_the_one_command_with_the_venv(places):
-    """seiton alone starts Scope, seiton ls & co. the tools (cli/seiton.py)."""
+    """seiton alone starts Scope, seiton ls & co. the tools (cli/seiton.py), through its entry
+    point; in the development mode the venv's (pip install -e)."""
     _install(places)
     launcher = places.bin / "seiton"
     text = launcher.read_text(encoding="utf-8")
-    assert str(places.venv / "bin" / "python") in text and str(REPO / "cli" / "seiton.py") in text
+    assert f'exec "{places.venv / "bin" / "seiton"}" "$@"' in text
     assert launcher.stat().st_mode & stat.S_IXUSR
 
 
@@ -183,7 +184,7 @@ def test_no_launcher_per_tool_but_postfix_gets_one(places):
     assert not list(places.bin.glob("my*"))
     assert not (places.bin / "seiton-ls").exists()
     # "postfix" is a mail server's command: ours carries the name
-    assert str(REPO / "examples" / "PostFix" / "cli.py") in (places.bin / "seiton-postfix").read_text(encoding="utf-8")
+    assert str(places.venv / "bin" / "seiton-postfix") in (places.bin / "seiton-postfix").read_text(encoding="utf-8")
     assert not (places.bin / "postfix").exists()
 
 
@@ -293,7 +294,7 @@ def test_the_headline_gets_a_launcher(places):
     _install(places)
     launcher = places.bin / "seiton-headline"
     assert launcher.is_file() and os.access(launcher, os.X_OK)
-    assert str(REPO / "apps" / "Headline" / "Headline.py") in launcher.read_text(encoding="utf-8")
+    assert str(places.venv / "bin" / "seiton-headline") in launcher.read_text(encoding="utf-8")
 
 
 def test_a_menu_entry_opens_the_panel_to_pin_to_any_taskbar(places):
@@ -347,10 +348,10 @@ def test_the_applet_is_valid_javascript():
 
 def test_the_time_screen_and_the_clock_get_launchers(places):
     _install(places)
-    for name, script in (("seiton-time", "apps/Time/TimeScreen.py"), ("seiton-clock", "cli/seiton_clock.py")):
+    for name in ("seiton-time", "seiton-clock"):
         launcher = places.bin / name
         assert launcher.is_file() and os.access(launcher, os.X_OK)
-        assert str(REPO / script) in launcher.read_text(encoding="utf-8")
+        assert str(places.venv / "bin" / name) in launcher.read_text(encoding="utf-8")
 
 
 def test_the_clock_registers_as_the_headlines_widget(places, monkeypatch):
@@ -476,7 +477,7 @@ def test_every_manager_knows_what_render_needs():
 def _render_install(places, runner, render=True, asked=None, pandoc_says=None, monkeypatch=None):
     if pandoc_says is not None:
         monkeypatch.setattr(inst, "pandoc_problem", lambda: pandoc_says)
-    inst.install(places, inst.Options(render=render), run=runner,
+    inst.install(places, inst.Options(render=render, dev=True), run=runner,
                  ask=lambda q: (asked.append(q) if asked is not None else None) or True,
                  which=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None)
 
@@ -513,7 +514,7 @@ def test_without_libreoffice_it_says_what_odp_needs(places, monkeypatch, capsys)
 def test_with_libreoffice_nothing_is_said_of_it(places, monkeypatch, capsys):
     runner = Runner(installed=inst.PACKAGES["apt"] + inst.RENDER_PACKAGES["apt"])
     monkeypatch.setattr(inst, "pandoc_problem", lambda: "")
-    inst.install(places, inst.Options(render=True), run=runner, ask=lambda q: True,
+    inst.install(places, inst.Options(render=True, dev=True), run=runner, ask=lambda q: True,
                  which=lambda name: f"/usr/bin/{name}" if name in ("apt-get", "soffice") else None)
     assert "LibreOffice" not in capsys.readouterr().out
 

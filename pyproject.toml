@@ -1,0 +1,6 @@
+# SEITON as a Python package (docs/Designdokument.md, "Installation: where SEITON lives",
+# stage 2). The metadata lies in setup.cfg: it builds with the setuptools of Ubuntu 22.04 (59)
+# as well as with a new one, without fetching anything.
+[build-system]
+requires = ["setuptools>=59"]
+build-backend = "setuptools.build_meta"
