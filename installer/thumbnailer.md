@@ -27,6 +27,7 @@ Supported style values (aliases in German/English are accepted):
 - `core/thumbnailer/markdown_thumbnailer.py` - renderer
 - `scripts/seiton_md_thumbnailer.py` - renderer script (entry point)
 - `installer/seiton-md.thumbnailer` - thumbnailer template
+- `installer/seiton-md-system.thumbnailer` - the same for `/usr/local` (sandboxed file browsers)
 - `installer/seiton_install.py` - writes it (every `./install.sh`)
 - `installer/install-thumbnailer.sh` - older local helper with the system's Python
 
@@ -42,6 +43,10 @@ This writes `~/.local/share/thumbnailers/seiton-md.thumbnailer` with the Python 
 venv (which has Pillow). `./install.sh --no-thumbnailer` installs without the previews and
 takes away those of an earlier install. If none show, close all windows of the file browser
 (Nemo: `nemo -q`) and open it again.
+
+Where the file browser starts thumbnailers in a sandbox (GNOME, Linux Mint 27), they go to
+`/usr/local` instead, after asking, with sudo
+(`core/Dokumentation/Markdown Thumbnailing.md`, "File browsers with a sandbox").
 
 ## Remove
 

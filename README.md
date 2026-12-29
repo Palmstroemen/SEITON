@@ -111,7 +111,8 @@ cd SEITON
 It installs the missing system packages (after asking, with sudo), puts SEITON's Python packages
 into a venv of its own (`~/.local/share/seiton/venv`), adds SEITON to the menu, the launchers
 `seiton` (with its commands: `seiton help`) and `seiton-postfix` to `~/.local/bin`, the templates to
-`~/.seiton/Templates` and Markdown previews to the file browsers (`--no-thumbnailer`: without them). It asks whether SunTree, the Headline and the clock of the time tracking should start at
+`~/.seiton/Templates` and Markdown previews to the file browsers (`--no-thumbnailer`: without them;
+on GNOME and Linux Mint 27 they need sudo once). It asks whether SunTree, the Headline and the clock of the time tracking should start at
 login and whether Pandoc and LaTeX should
 come for making PDF, Word and slides from Markdown (`--suntree`, `--headline`, `--clock`,
 `--render`; `--yes` asks nothing).

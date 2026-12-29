@@ -7,9 +7,14 @@ takes exactly that and leaves settings and templates.
 The tests never touch the real home: every place lies in tmp_path, commands are recorded, not run.
 """
 
+import dataclasses
 import os
+import shutil
 import stat
+import struct
+import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
@@ -54,7 +59,7 @@ def no_network(monkeypatch):
 def places(tmp_path):
     env = {"HOME": str(tmp_path / "home"), "XDG_DATA_HOME": str(tmp_path / "data"),
            "XDG_CONFIG_HOME": str(tmp_path / "config")}
-    return inst.Places.from_env(REPO, env)
+    return dataclasses.replace(inst.Places.from_env(REPO, env), system=tmp_path / "usr-local")
 
 
 class NoPrograms(inst.Programs):
@@ -310,6 +315,138 @@ def test_the_previews_come_without_a_question(monkeypatch, arguments, wanted):
     inst.main(arguments)
     assert seen[0].thumbnailer is wanted
     assert not any("preview" in question for question in asked)
+
+
+# Mint 27, GNOME: the file browser starts thumbnailers in a sandbox without the home folder.
+
+class Sudo(Runner):
+    """Carries out what the installer does with sudo, below the test's own /usr/local."""
+
+    def __init__(self, pillow=True, works=True):
+        super().__init__(installed=inst.PACKAGES["apt"])
+        self.pillow, self.works = pillow, works
+
+    def __call__(self, command, quiet=False):
+        code = super().__call__(command, quiet)
+        if command[:2] == [inst.SYSTEM_PYTHON, "-I"]:
+            return 0 if self.pillow else 1
+        if command[0] == "sudo" and not self.works:
+            return 1
+        if command[:2] == ["sudo", "install"]:
+            Path(command[-1]).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(command[-2], command[-1])
+        if command[:2] == ["sudo", "rm"]:
+            for path in map(Path, command[4:]):
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+        return code
+
+    @property
+    def sudo(self):
+        return [c for c in self.commands if c[0] == "sudo"]
+
+
+@pytest.fixture
+def sandbox(monkeypatch):
+    monkeypatch.setattr(inst, "sandboxed_browsers", lambda which: ["nemo"])
+
+
+def _previews(places, runner, answer=True, **options):
+    asked = []
+    inst.install(places, inst.Options(dev=True, **options), run=runner,
+                 ask=lambda question: asked.append(question) or answer,
+                 which=lambda name: "/usr/bin/apt-get" if name == "apt-get" else None, programs=NoPrograms())
+    return [q for q in asked if "sandbox" in q]
+
+
+def _entries(places):
+    return ((places.data / "thumbnailers" / "seiton-md.thumbnailer").is_file(),
+            (places.system / "share" / "thumbnailers" / "seiton-md.thumbnailer").is_file())
+
+
+@pytest.mark.parametrize("browser, library, content, wanted", [
+    ("nemo", "libcinnamon-desktop.so.4", b"..bwrap..", ["nemo"]),
+    ("nemo", "libcinnamon-desktop.so.4", b"....", []),
+    ("nautilus", "libgnome-desktop-4.so.2", b"..bwrap..", ["nautilus"]),
+    ("nemo", "libgnome-desktop-3.so.19", b"..bwrap..", [])])  # Mint 21.3: there, but Nemo's is another
+def test_a_sandbox_is_told_by_the_file_browsers_library(tmp_path, browser, library, content, wanted):
+    (tmp_path / library).write_bytes(content)
+    assert inst.sandboxed_browsers(lambda name: name if name == browser else None, (str(tmp_path),)) == wanted
+
+
+def test_for_a_sandboxed_browser_the_previews_go_to_the_system(places, sandbox):
+    own = places.data / "thumbnailers" / "seiton-md.thumbnailer"
+    own.parent.mkdir(parents=True)
+    own.write_text("of an earlier install")  # would win over the system's
+    assert len(_previews(places, Sudo())) == 1
+    assert _entries(places) == (False, True)
+
+
+def test_the_system_entry_names_where_the_files_lie():
+    text = (REPO / "installer" / "seiton-md-system.thumbnailer").read_text(encoding="utf-8")
+    script = inst._system_code(inst.Places.from_env(REPO)) / "scripts" / "seiton_md_thumbnailer.py"
+    assert f"Exec={inst.SYSTEM_PYTHON} {script} %i %o %s" in text
+
+
+def test_the_files_in_the_system_suffice_for_a_preview(places, sandbox, tmp_path):
+    _previews(places, Sudo())
+    note, picture = tmp_path / "n.md", tmp_path / "n.png"
+    note.write_text("# Einkauf\nMilch\n")
+    script = inst._system_code(places) / "scripts" / "seiton_md_thumbnailer.py"
+    subprocess.run([sys.executable, str(script), str(note), str(picture), "128"], check=True, cwd=tmp_path,
+                   env={"PATH": "/usr/bin", "HOME": "/nonexistent"})
+    assert picture.read_bytes().startswith(b"\x89PNG")
+
+
+def test_an_update_needs_sudo_only_when_the_renderer_changed(places, sandbox):
+    _previews(places, Sudo())
+    again = Sudo()
+    assert _previews(places, again) == [] and again.sudo == []
+    (inst._system_code(places) / "core" / "brand.py").write_text("old")
+    changed = Sudo()
+    assert len(_previews(places, changed)) == 1 and len(changed.sudo) == 1
+
+
+def test_the_systems_pillow_comes_along(places, sandbox):
+    runner = Sudo(pillow=False)
+    _previews(places, runner)
+    assert runner.sudo[0][-1] == "python3-pil"
+
+
+@pytest.mark.parametrize("runner, answer, options", [
+    (Sudo(), False, {}), (Sudo(works=False), True, {}), (Sudo(), True, {"system_packages": False})])
+def test_without_sudo_the_entry_in_the_home_stays(places, sandbox, runner, answer, options):
+    """Other file browsers without a sandbox still take it."""
+    _previews(places, runner, answer, **options)
+    assert _entries(places) == (True, False)
+
+
+def test_uninstall_and_no_thumbnailer_clear_the_system_too(places, sandbox):
+    for away in (lambda run: inst.uninstall(places, run=run, which=lambda name: None),
+                 lambda run: _previews(places, run, thumbnailer=False)):
+        _previews(places, Sudo())
+        away(Sudo())
+        assert _entries(places) == (False, False) and not inst._system_code(places).exists()
+    nothing = Sudo()
+    inst.uninstall(places, run=nothing, which=lambda name: None)
+    assert nothing.sudo == []
+
+
+def _failed(places, uri):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    folder = places.cache / "thumbnails" / "fail" / "gnome-thumbnail-factory"
+    folder.mkdir(parents=True, exist_ok=True)
+    mark = folder / f"{abs(hash(uri))}.png"
+    mark.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"tEXt", b"Thumb::URI\0" + uri.encode()) + chunk(b"IEND", b""))
+    return mark
+
+
+def test_previews_that_failed_before_are_tried_again(places):
+    note, other = _failed(places, "file:///home/o/Notiz%20A.md"), _failed(places, "file:///home/o/a.docx")
+    broken = other.parent / "broken.png"
+    broken.write_bytes(b"")
+    _install(places)
+    assert not note.exists() and other.exists() and broken.exists()
 
 
 # --- the Headline (apps/Scope/Designdocument Headline.md) ---------------------------------------

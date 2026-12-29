@@ -5,6 +5,7 @@ start it through the link current, the last three stay, --back goes to the one b
 folder made here."""
 
 import json
+import dataclasses
 import os
 import subprocess
 import sys
@@ -24,6 +25,8 @@ FILES = {
     "core/tests/test_thing.py": "", "apps/Headline/tests/test_x.py": "",
     "installer/requirements.txt": "", "installer/requirements-nodeps.txt": "",
     "installer/seiton-md.thumbnailer": (REPO / "installer" / "seiton-md.thumbnailer").read_text(),
+    "installer/seiton-md-system.thumbnailer": "", "core/__init__.py": "", "core/brand.py": "",
+    "core/thumbnailer/__init__.py": "",
     "scripts/seiton_md_thumbnailer.py": "", "templates/Firma/.gitkeep": "",
     "docs/Designdokument.md": "# doc\n", "assets/brand/seiton-icon.svg": "<svg/>",
     "assets/brand/seiton-scope.svg": "<svg/>", "assets/icons/emblems/emblem-seiton-x.svg": "<svg/>", "SEITON_Test/Projekte/a.md": "", "README.md": "",
@@ -60,7 +63,7 @@ def repo(tmp_path):
 def places(tmp_path, repo):
     env = {"HOME": str(tmp_path / "home"), "XDG_DATA_HOME": str(tmp_path / "data"),
            "XDG_CONFIG_HOME": str(tmp_path / "config")}
-    return inst.Places.from_env(repo, env)
+    return dataclasses.replace(inst.Places.from_env(repo, env), system=tmp_path / "usr-local")
 
 
 class Runner:

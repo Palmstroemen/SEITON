@@ -24,6 +24,23 @@ Installed user-local to:
 it for `./install.sh --uninstall` and removes definitions under the former name
 (`myos-md.thumbnailer`, `myos-markdown.thumbnailer`), which would render every preview twice.
 
+**File browsers with a sandbox** (GNOME's Nautilus, Nemo since Cinnamon 6.8 / Linux Mint 27) start
+thumbnailers in bubblewrap, which shows `/usr` but not the home folder: the venv and the version
+are not there. The installer tells them by their library (`bwrap` in `libcinnamon-desktop` or
+`libgnome-desktop`) and then, after asking, with sudo:
+- puts the renderer and what it imports into `/usr/local/lib/seiton-md-thumbnailer` and
+  `installer/seiton-md-system.thumbnailer` into `/usr/local/share/thumbnailers`; it runs with the
+  system's Python and Pillow (`python3-pil`, installed when missing)
+- takes the entry in the home away: it would win over the system's and fail
+- on an update asks only when the renderer has changed
+
+Without sudo the entry in the home stays, for file browsers without a sandbox. Every install also
+clears the marks of failed Markdown previews (`~/.cache/thumbnails/fail`): the file browsers would
+not try those files again.
+
+In the sandbox the renderer sees a copy of the file in `/tmp`: a file in `.seiton` is not known as
+such there and is drawn as a note, not as a config card.
+
 ## Rendering Rules
 
 - square PNG output (`size x size`)

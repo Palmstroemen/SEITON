@@ -28,13 +28,15 @@ What it does:
 4. The templates to ~/.seiton/Templates; a template one has already is kept.
 5. The Headline: its launcher, a menu entry that opens its panel (to pin to a taskbar), on
    Cinnamon its applet; on request the Headline at login.
-6. On request SunTree at login and Markdown previews in the file browsers.
+6. Markdown previews in the file browsers. Where these start thumbnailers in a sandbox without the
+   home folder (GNOME, Cinnamon since 6.8), they go to /usr/local, after asking, with sudo.
+   On request SunTree at login.
 7. On request what `seiton render` needs (a Markdown file as PDF, Word, slides): Pandoc and a
    LaTeX with lualatex, through the package manager; reveal.js for slides without network, from
    npm, checked. A Pandoc too old (Mint 21.3 ships 2.9) is said, with where to get a new one.
 
 Everything written outside the venv is listed in ~/.local/share/seiton/installed.txt; uninstalling
-takes exactly that, the venv, and SunTree's login entry.
+takes exactly that, the venv, SunTree's login entry and the previews in /usr/local.
 
 Standard library only: it runs before the venv exists.
 """
@@ -43,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import glob
 import os
 import shutil
 import subprocess
@@ -78,6 +81,13 @@ RENDER_PACKAGES = {
     "zypper": ["pandoc", "texlive-collection-latexrecommended", "texlive-collection-luatex"],
     "pacman": ["pandoc-cli", "texlive-latexrecommended", "texlive-luatex"],
 }
+# The previews in a sandboxed file browser run with the system's Python: its Pillow.
+PILLOW = {"apt": "python3-pil", "dnf": "python3-pillow", "zypper": "python3-Pillow", "pacman": "python-pillow"}
+SYSTEM_PYTHON = "/usr/bin/python3"
+# File browser -> the library that starts its thumbnailers. Newer ones start them in a sandbox
+# (bubblewrap) that shows /usr but not the home folder: GNOME's, Cinnamon's since 6.8 (Mint 27).
+PREVIEW_LIBRARIES = {"nemo": "libcinnamon-desktop.so*", "nautilus": "libgnome-desktop-[34].so*"}
+LIBRARY_FOLDERS = ("/usr/lib", "/usr/lib64", "/usr/lib/*-linux-gnu*")
 # reveal.js, the slides' program, carried inside every slide deck so it shows without network
 # (core/render.py). Pandoc 3.14 and newer want 6, older ones (Ubuntu 24.04's 3.1) 5: both, from
 # npm, each checked against the checksum npm publishes. MIT licence, some 2.4 MB each.
@@ -133,13 +143,16 @@ class Places:
     # Where the programs run from: the installed version's link (app/current), None in the
     # development mode - then the repository itself (docs/Designdokument.md, "Installation").
     code: Optional[Path] = None
+    cache: Optional[Path] = None  # XDG_CACHE_HOME
+    system: Path = Path("/usr/local")  # for the previews of sandboxed file browsers
 
     @classmethod
     def from_env(cls, repo: Path = REPO, env: Mapping[str, str] = os.environ) -> "Places":
         home = Path(env.get("HOME") or Path.home())
         data = Path(env.get("XDG_DATA_HOME") or home / ".local" / "share")
         config = Path(env.get("XDG_CONFIG_HOME") or home / ".config") / CONFIG_DIR
-        return cls(Path(repo), home, data, config)
+        cache = Path(env.get("XDG_CACHE_HOME") or home / ".cache")
+        return cls(Path(repo), home, data, config, cache=cache)
 
     @property
     def own(self) -> Path:
@@ -763,23 +776,106 @@ def suntree(places: Places, run: Run) -> None:
     run([str(places.python), str(places.runs_from / "examples" / "SunTree" / "install_autostart.py"), str(places.home)])
 
 
-def thumbnailer(places: Places, written: Written) -> None:
-    template = (places.runs_from / "installer" / file_name("md.thumbnailer")).read_text(encoding="utf-8")
-    script = places.runs_from / "scripts" / "seiton_md_thumbnailer.py"
-    exec_line = next(line for line in template.splitlines() if line.startswith("Exec="))
-    # Quoted: the file browsers split Exec like a shell (g_shell_parse_argv).
-    entry = (template.replace("TryExec=python3", f"TryExec={places.python}")
-             .replace(exec_line, f"Exec={_quoted(places.python)} {_quoted(script)} %i %o %s"))
+def sandboxed_browsers(which: Which, folders: Tuple[str, ...] = LIBRARY_FOLDERS) -> List[str]:
+    """The file browsers here that start thumbnailers in a sandbox, where the home folder is missing.
+    Told by the library itself: no version number says it reliably across distributions."""
+    def in_sandbox(pattern: str) -> bool:
+        files = {Path(f).resolve() for folder in folders for f in glob.glob(f"{folder}/{pattern}")}
+        return any(b"bwrap" in file.read_bytes() for file in files if file.is_file())
+    return [browser for browser, pattern in PREVIEW_LIBRARIES.items() if which(browser) and in_sandbox(pattern)]
+
+
+def _system_entry(places: Places) -> Path:
+    return places.system / "share" / "thumbnailers" / file_name("md.thumbnailer")
+
+
+def _system_code(places: Places) -> Path:
+    return places.system / "lib" / "seiton-md-thumbnailer"
+
+
+def _system_files(places: Places) -> List[Tuple[Path, Path]]:
+    """(source, target) of the previews below /usr/local: the renderer and what it imports, the
+    entry last (it names the others)."""
+    code = places.runs_from
+    parts = [code / "scripts" / "seiton_md_thumbnailer.py", code / "core" / "__init__.py", code / "core" / "brand.py",
+             *sorted((code / "core" / "thumbnailer").glob("*.py"))]
+    return [*((part, _system_code(places) / part.relative_to(code)) for part in parts),
+            (code / "installer" / file_name("md-system.thumbnailer"), _system_entry(places))]
+
+
+def system_thumbnailer(places: Places, options: Options, run: Run, ask: Ask, which: Which) -> bool:
+    """The previews for sandboxed file browsers, below /usr/local with sudo, after asking; whether
+    they are there. An update asks only when the renderer has changed."""
+    there = _system_entry(places).is_file()
+    changed = [(source, target) for source, target in _system_files(places)
+               if not target.is_file() or target.read_bytes() != source.read_bytes()]
+    pillow = run([SYSTEM_PYTHON, "-I", "-c", "from PIL import ImageFont"], quiet=True) == 0
+    if not changed and pillow:
+        return True
+    if not options.system_packages:
+        print(f"The Markdown previews need files in {places.system} here (sudo): ./install.sh without --no-system-packages.")
+        return there
+    commands = [["sudo", "install", "-D", "-m", "644", str(source), str(target)] for source, target in changed]
+    manager = package_manager(which)
+    if not pillow and manager:
+        commands.insert(0, [*INSTALL[manager], PILLOW[manager]])
+    if not ask(f"This system's file browser starts previews in a sandbox that cannot see your home folder.\n"
+               f"Put the Markdown previews into {places.system} for it (with sudo)?"):
+        print("Not installed; the file browser shows no current Markdown previews. Later: ./install.sh")
+        return there
+    if not all(run(command) == 0 for command in commands):
+        print("Setting up the Markdown previews failed; the file browser may show none.")
+    return _system_entry(places).is_file()
+
+
+def no_system_thumbnailer(places: Places, run: Run) -> None:
+    """Takes the previews below /usr/local away again; nothing there, no sudo."""
+    ours = [path for path in (_system_entry(places), _system_code(places)) if path.exists()]
+    if ours:
+        print(f"Removing the Markdown previews from {places.system} (sudo) ...")
+        if run(["sudo", "rm", "-rf", "--", *map(str, ours)]) != 0:
+            print(f"That failed. Later: sudo rm -rf {' '.join(map(str, ours))}")
+
+
+def forget_failed_previews(places: Places) -> None:
+    """The file browsers never try a preview again that failed once, until the file changes:
+    the marks of Markdown files go (the PNG names its file in the text Thumb::URI)."""
+    key = b"tEXtThumb::URI\0"
+    for mark in (places.cache or places.home / ".cache").glob("thumbnails/fail/*/*.png"):
+        try:
+            data = mark.read_bytes()
+            at = data.find(key)
+            if at < 4:
+                continue
+            end = at + 4 + int.from_bytes(data[at - 4:at], "big")
+            if data[at + len(key):end].lower().endswith((b".md", b".markdown")):
+                mark.unlink()
+        except OSError:
+            continue
+
+
+def thumbnailer(places: Places, written: Written, options: Options, run: Run, ask: Ask, which: Which) -> None:
     folder = places.data / "thumbnailers"
-    written.text(folder / file_name("md.thumbnailer"), entry)
+    own = folder / file_name("md.thumbnailer")
+    if sandboxed_browsers(which) and system_thumbnailer(places, options, run, ask, which):
+        own.unlink(missing_ok=True)  # it would win over the system's and fail in the sandbox
+    else:
+        template = (places.runs_from / "installer" / file_name("md.thumbnailer")).read_text(encoding="utf-8")
+        script = places.runs_from / "scripts" / "seiton_md_thumbnailer.py"
+        exec_line = next(line for line in template.splitlines() if line.startswith("Exec="))
+        # Quoted: the file browsers split Exec like a shell (g_shell_parse_argv).
+        written.text(own, template.replace("TryExec=python3", f"TryExec={places.python}")
+                     .replace(exec_line, f"Exec={_quoted(places.python)} {_quoted(script)} %i %o %s"))
     # The same definition under the former name (MyOS) would render every preview twice.
     for former in ("myos-md.thumbnailer", "myos-markdown.thumbnailer"):
         (folder / former).unlink(missing_ok=True)
+    forget_failed_previews(places)
 
 
-def no_thumbnailer(places: Places) -> None:
+def no_thumbnailer(places: Places, run: Run) -> None:
     """--no-thumbnailer: the previews of an earlier install go."""
     (places.data / "thumbnailers" / file_name("md.thumbnailer")).unlink(missing_ok=True)
+    no_system_thumbnailer(places, run)
 
 
 def _write_manifest(places: Places, written: Written) -> None:
@@ -840,9 +936,9 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
     if options.suntree:
         suntree(places, run)
     if options.thumbnailer:
-        thumbnailer(places, written)
+        thumbnailer(places, written, options, run, ask, which)
     else:
-        no_thumbnailer(places)
+        no_thumbnailer(places, run)
     if options.headline or options.clock:
         # The clock learns the active project from the Headline only (Time.md 4.1): a clock
         # without it would run and count nothing (review 2026-11-18, O1).
@@ -989,6 +1085,7 @@ def wanted_at_login(flag: bool, question: str, entry: Path, ask: Ask) -> bool:
 
 def uninstall(places: Places, run: Run = run_command, which: Which = shutil.which) -> None:
     panel_button_away(which)
+    no_system_thumbnailer(places, run)
     for line in _read_manifest(places):
         path = Path(line)
         if path.is_file() or path.is_symlink():
