@@ -1,6 +1,7 @@
 # Scope as a complete file browser – plan
 
-Status: plan, 2026-12-29. Nothing of it is built yet; the user decides after reading.
+Status: plan, 2026-12-29. Nothing of it is built yet. The open questions were decided by
+the user on 2026-12-29 (see "Decided" in each step).
 
 Guideline: as simple as Nautilus. More appears only where one uses it.
 
@@ -88,9 +89,10 @@ tags along, ACL rules not along, project copy, conflicts, cancel leaves no half 
 across file systems with a tmpfs or a second temp dir); undo per kind; clipboard formats
 read and written (offscreen Qt); keys in QML tests as today in `apps/Scope/tests`.
 
-Open for the user:
-1. Copying a whole project: new project (proposal), or a plain folder without `.seiton`?
-2. Undo per window (proposal) or one list for all Scope windows?
+Decided (2026-12-29):
+1. Copying a whole project gives a new project with a new identity; trash, time log and
+   recent list are not copied.
+2. Undo is per Scope window.
 
 ## Step 2 – Properties
 
@@ -112,8 +114,8 @@ On drives without Linux rights (FAT, exFAT, NTFS, network shares) the folded par
 Tests: the facts from `scope_api` (new `entry_properties(path)`), chmod on a temp file,
 the FAT case with a fake `statvfs`/mount type.
 
-Open for the user:
-3. Should the Linux rights be changeable at all, or only shown?
+Decided (2026-12-29):
+3. The Linux rights can be changed in the dialog (by the owner, never as root).
 
 ## Step 3 – Drives
 
@@ -141,8 +143,8 @@ GIO is missing.
 Tests: the drive list and actions against a fake volume monitor (GIO objects stubbed);
 one optional real test with a loop device is left out of the normal run.
 
-Open for the user:
-4. Show network places in the same section as USB drives (proposal), or separately?
+Decided (2026-12-29):
+4. Network places are shown in the same "Drives" section as USB drives.
 
 ## Step 4 – The rest, each on its own when wanted
 
