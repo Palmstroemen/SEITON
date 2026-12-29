@@ -42,7 +42,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtCore import QMimeDatabase
 
-from core.brand import CONFIG_DIR, file_name, getenv
+from core.brand import CONFIG_DIR, getenv
 from core.color_schemes import (
     has_own_colors,
     load_scheme,
@@ -117,7 +117,9 @@ class Thumbnailer(QObject):
         self._cache_root = cache_home / "myos-scope" / "thumbnails"  # the old name: the cache stays
         self._freedesktop_cache = cache_home / "thumbnails"
         self._pdftoppm = shutil.which("pdftoppm")
-        self._md_thumbnailer = Path(__file__).resolve().parents[2] / "core" / "bin" / file_name("md-thumbnailer")
+        # The same renderer the file browsers use (installer: thumbnailer); scripts/ lies next to
+        # apps/ in the repository and in the installed app.
+        self._md_thumbnailer = Path(__file__).resolve().parents[2] / "scripts" / "seiton_md_thumbnailer.py"
         self._size_px = 256
 
     def request_thumbnail(self, file_path: Path) -> str:
