@@ -34,6 +34,7 @@ from core.project_unmake import ProjectHasOwnSettings, can_unmake, unmake_projec
 from core.xray import xray_listing
 from core import trash
 from core.scope_transfer import Transfers
+from core.scope_properties import Properties
 from core.project import find_config_in_parents
 from core.acl_enforcement import ACLCheckRequest, ACLCheckResult, ACLEnforcementService, configured_mode
 from core.desk import DeskConfig
@@ -367,7 +368,7 @@ class FileEntryWithOptionalEmbryo(FileEntry, total=False):
     folderSizeBytes: int
 
 
-class ScopeApi(Transfers):
+class ScopeApi(Transfers, Properties):
     FOLDER_TYPE_NORMAL = 0
     FOLDER_TYPE_BORN = 1
     FOLDER_TYPE_EMBRYO = 2

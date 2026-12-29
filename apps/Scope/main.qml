@@ -2353,6 +2353,19 @@ ApplicationWindow {
     }
 
     /// Enter: one folder is opened, files are opened each with its program.
+    /// The properties dialog of one entry (step 2 of "Designdocument File browser.md").
+    function openProperties(path) {
+        if (path) propertiesDialog.openFor(String(path))
+    }
+
+    function openAclRoleDialog(path, key, name, rights) {
+        aclRoleDialog.openFor(path, key, name, rights)
+    }
+
+    function openAclPersonDialog(path, key) {
+        aclPersonDialog.openFor(path, key)
+    }
+
     function openSelection() {
         var picked = selectedEntryPaths || []
         if (picked.length === 1 && hasBackend() && backend.isDir(picked[0])) {
@@ -2374,6 +2387,14 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.Paste]; enabled: window.fileKeysFree; onActivated: fileOps.paste(false) }
     Shortcut { sequences: ["Ctrl+Shift+V"]; enabled: window.fileKeysFree; onActivated: fileOps.paste(true) }
     Shortcut { sequences: ["Ctrl+D"]; enabled: window.fileKeysFree; onActivated: fileOps.duplicateSelection() }
+    Shortcut {
+        sequences: ["Alt+Return", "Alt+Enter"]
+        enabled: window.fileKeysFree
+        onActivated: {
+            var picked = window.selectedEntryPaths || []
+            if (picked.length > 0) window.openProperties(picked[picked.length - 1])
+        }
+    }
     Shortcut { sequences: [StandardKey.Undo]; enabled: window.fileKeysFree; onActivated: fileOps.undo() }
     Shortcut {
         sequences: [StandardKey.Delete]
@@ -2892,14 +2913,22 @@ ApplicationWindow {
     AclRoleDialog {
         id: aclRoleDialog
         window: window
-        onRightsChanged: window.requestAclSummary()
+        onRightsChanged: {
+            window.requestAclSummary()
+            if (propertiesDialog.opened) propertiesDialog.reload()
+        }
     }
 
     AclPersonDialog {
         id: aclPersonDialog
         window: window
-        onMembershipChanged: window.requestAclSummary()
+        onMembershipChanged: {
+            window.requestAclSummary()
+            if (propertiesDialog.opened) propertiesDialog.reload()
+        }
     }
+
+    PropertiesDialog { id: propertiesDialog; window: window }
 
     BatchRenameDialog { id: batchRenameDialog; window: window }
 
@@ -3729,6 +3758,7 @@ ApplicationWindow {
             onCopyRequested: function(cut) { fileOps.copySelection(cut) }
             onPasteRequested: function(again) { fileOps.paste(again) }
             onDuplicateRequested: fileOps.duplicateSelection()
+            onPropertiesRequested: function(path) { window.openProperties(path) }
             onUndoRequested: fileOps.undo()
             onNavigationRequested: function(path, gesture, source) {
                 if (gesture !== "double" || source !== "filesPanel") return

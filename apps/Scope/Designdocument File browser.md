@@ -119,9 +119,29 @@ Decided (2026-12-29):
    recent list are not copied.
 2. Undo is per Scope window.
 
-## Step 2 – Properties
+## Step 2 – Properties (built 2026-12-29)
 
-A dialog from the context menu and Alt+Enter.
+A dialog from the context menu of the file list ("Properties") and Alt+Enter.
+
+As built:
+- `core/entry_properties.py`: the facts without Qt (type via `xdg-mime`, size, created via
+  `stat %W`, modified, owner, group, rwx bits, the drive's file system from
+  `/proc/self/mountinfo`, the default program from `xdg-mime query default` and its
+  `.desktop` name), and `folder_contents` (bytes, files, folders; like `du -x`, stoppable).
+- `core/scope_properties.py` (mixin of `ScopeApi`): `entry_properties(path)` adds the
+  project, the folder tags and who may do what (`ACLView.principals`, the user's own rights,
+  `canEdit`); shown only where the folder may be listed, the ACL part only to those who may
+  read `ACLs.md`. `set_linux_mode(path, mode)` changes the nine rwx bits (setuid/setgid/
+  sticky stay): only the owner, only where the ACLs allow writing, never on a link or a drive
+  without Linux rights; a drive that silently ignores the chmod is reported as such.
+- `Dialogs/PropertiesDialog.qml`: groups get "Change …" (`AclRoleDialog`) on folders only
+  (their rights are per folder), persons everywhere (`AclPersonDialog`, whole project).
+  A folder is counted in the background (`Backend.requestPropertiesSize`,
+  `propertiesSizeReady`); closing the dialog stops the count.
+- The default program is shown; "Open with …" opens `OpenWithDialog` for this one time.
+  Setting a new system default (`xdg-mime default`) is left for later: it needs a list of
+  programs to choose from, which `OpenWithDialog` (a command line) does not have.
+- Not yet: properties from the folder tree's menu, and of several entries at once.
 
 At the top, what SEITON says: who may do what here (read from the ACLs, with buttons to
 `AclRoleDialog` / `AclPersonDialog` for those who may change rights), the project it

@@ -13,3 +13,4 @@ TrashDialog 1.0 TrashDialog.qml
 ProjectRemoveDialog 1.0 ProjectRemoveDialog.qml
 RenderNoteDialog 1.0 RenderNoteDialog.qml
 TransferConflictDialog 1.0 TransferConflictDialog.qml
+PropertiesDialog 1.0 PropertiesDialog.qml

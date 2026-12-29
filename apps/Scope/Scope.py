@@ -43,6 +43,7 @@ from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtCore import QMimeDatabase
 
 from core.brand import CONFIG_DIR, getenv
+from core.entry_properties import folder_contents
 from core.color_schemes import (
     has_own_colors,
     load_scheme,
@@ -305,6 +306,8 @@ class Backend(QObject):
     # all, bytes done, bytes in all) and (id, result).
     transferProgress = Signal(int, int, int, "qlonglong", "qlonglong")
     transferDone = Signal(int, "QVariantMap")
+    # (path, {bytes, files, folders, complete}) for the properties dialog of a folder.
+    propertiesSizeReady = Signal(str, "QVariantMap")
     # FilesPanel views: tiles and list.
     FILES_VIEW_STYLES = ("largeIcon", "smallIcon")
     # List view columns right of the name (ids as in apps/Scope/js/FormatUtils.js).
@@ -340,6 +343,7 @@ class Backend(QObject):
         self._sizes_pool = QThreadPool(self)
         self._sizes_pool.setMaxThreadCount(1)
         self._sizes_generation = 0
+        self._properties_generation = 0
         # ACL panel: computed in the background, newest request wins (like folder sizes).
         self._acl_pool = QThreadPool(self)
         self._acl_pool.setMaxThreadCount(1)
@@ -437,6 +441,32 @@ class Backend(QObject):
     def startTransfer(self, kind: str, args) -> int:
         """kind: clip_copy, clip_cut, paste, copy, move, duplicate; 0 when refused."""
         return self._transfers.start(str(kind or ""), dict(args or {}))
+
+    @Slot(str, result="QVariantMap")
+    def entryProperties(self, path: str) -> dict:
+        """The properties dialog's facts (ScopeApi.entry_properties)."""
+        return self._api.entry_properties(str(path or ""))
+
+    @Slot(str, int, result="QVariantMap")
+    def setLinuxMode(self, path: str, mode: int) -> dict:
+        """Change the rwx bits as the owner (ScopeApi.set_linux_mode)."""
+        return self._api.set_linux_mode(str(path or ""), int(mode))
+
+    @Slot(str)
+    def requestPropertiesSize(self, path: str) -> None:
+        """Count what a folder holds in the background (propertiesSizeReady); replaces a
+        count still running."""
+        self._properties_generation += 1
+        if self._shutting_down or not path:
+            return
+        self._sizes_pool.start(PropertiesSizeTask(self, str(path), self._properties_generation))
+
+    @Slot()
+    def cancelPropertiesSize(self) -> None:
+        self._properties_generation += 1
+
+    def _properties_task_current(self, generation: int) -> bool:
+        return not self._shutting_down and generation == self._properties_generation
 
     @Slot(result=bool)
     def ctrlHeld(self) -> bool:
@@ -1294,6 +1324,25 @@ class MailTask(QRunnable):
         if not self._owner._shutting_down:
             self._owner.mailDone.emit(self._path, bool(result.get("ok")),
                                       str(result.get("message") or ""))
+
+
+class PropertiesSizeTask(QRunnable):
+    """What a folder holds, for its properties dialog (core.entry_properties.folder_contents)."""
+
+    def __init__(self, owner: Backend, path: str, generation: int) -> None:
+        super().__init__()
+        self._owner = owner
+        self._path = path
+        self._generation = generation
+
+    def run(self) -> None:
+        current = lambda: self._owner._properties_task_current(self._generation)  # noqa: E731
+        try:
+            found = folder_contents(Path(self._path), current)
+        except Exception:
+            return
+        if current():
+            self._owner.propertiesSizeReady.emit(self._path, found)
 
 
 class AclSummaryTask(QRunnable):

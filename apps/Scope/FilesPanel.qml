@@ -348,6 +348,7 @@ Rectangle { // Files panel
     signal copyRequested(bool cut)
     signal pasteRequested(bool again)
     signal duplicateRequested()
+    signal propertiesRequested(string path)
     signal undoRequested()
     signal openRequested(string path)
     signal openWithRequested(string path)
@@ -2408,6 +2409,13 @@ Rectangle { // Files panel
             text: qsTr("Move into New Folder")
             enabled: root.contextTargetSelection.length > 1
             onTriggered: root.moveSelectedIntoNewFolderRequested(root.contextTargetRealSelection)  // no suggestions (F10)
+        }
+        MenuSeparator {}
+        MenuItem {
+            objectName: "propertiesItem"
+            text: qsTr("Properties")
+            enabled: root.contextTargetPath.length > 0 && !root.contextTargetIsEmbryo
+            onTriggered: root.propertiesRequested(root.contextTargetPath)
         }
     }
 
