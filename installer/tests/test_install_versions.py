@@ -177,7 +177,7 @@ def test_installing_puts_the_version_in_force_and_the_launchers_start_it(repo, p
     for launcher in ("seiton", "seiton-clock", "seiton-headline", "seiton-time", "seiton-postfix"):
         text = (places.bin / launcher).read_text()
         # the version's entry point, through the link: a switch needs no new launchers
-        assert f'exec "{places.current / "bin" / launcher}" "$@"' in text
+        assert f'app="{places.current}"\n' in text and f'exec "$app/bin/{launcher}" "$@"' in text
         assert str(repo) not in text
     # the packages the version names, compiled once laid down
     requirements = [c for c in runner.commands if "-r" in c]
@@ -208,6 +208,45 @@ def test_an_update_keeps_three_versions_and_back_goes_to_the_one_before(repo, pl
     assert (places.current / "core" / "thing.py").read_text() == "X = 5\n"
 
 
+def test_a_launcher_starts_the_real_version_folder(repo, places):
+    """Not the link: the running program then says which version it is (versions_in_use)."""
+    _install(places)
+    name = inst.current_version(places)
+    entry = places.current / "bin" / "seiton-headline"
+    entry.parent.mkdir(exist_ok=True)
+    entry.write_text('#!/bin/sh\necho "$0|$1|$2"\n')
+    entry.chmod(0o755)
+    said = subprocess.run([str(places.bin / "seiton-headline"), "--panel", "a b"], capture_output=True, text=True)
+    real = os.path.realpath(places.versions / name)
+    assert said.stdout == f"{real}/bin/seiton-headline|--panel|a b\n" and said.returncode == 0
+
+
+def _process(proc, pid, args, cwd="/"):
+    (proc / str(pid)).mkdir(parents=True)
+    (proc / str(pid) / "cmdline").write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
+    (proc / str(pid) / "cwd").symlink_to(cwd)
+
+
+def test_a_version_a_program_runs_from_stays_until_it_ends(places, tmp_path):
+    # 2026-12-29: the Headline ran since the login, three updates later its folder was gone
+    # and light / dark had no effect: the colours were no longer there.
+    for name in ("v1", "v2", "v3", "v4", "v5", "v6"):
+        (places.versions / name).mkdir(parents=True)
+        (places.versions / name / inst.VERSION_FILE).write_text("{}")
+    (places.versions / inst.HISTORY).write_text("v1\nv2\nv3\nv4\nv5\nv6\n")
+    places.current.symlink_to("v6")
+    proc = tmp_path / "proc"
+    _process(proc, 11, ["/v/bin/python", f"{places.versions}/v1/bin/seiton-headline"])
+    _process(proc, 12, ["/v/bin/python", "-m", "daemon"], cwd=places.versions / "v2")
+    _process(proc, 13, ["/usr/bin/less", "/elsewhere/v3/README.md"])
+    assert inst.versions_in_use(places, proc) == {"v1", "v2"}
+    inst.prune(places, proc)
+    assert inst.history(places) == ["v1", "v2", "v4", "v5", "v6"]
+    assert (places.versions / "v1").is_dir() and not (places.versions / "v3").exists()
+    inst.prune(places, tmp_path / "no-proc")  # both ended
+    assert inst.history(places) == ["v4", "v5", "v6"] and not (places.versions / "v1").exists()
+
+
 def test_back_without_an_earlier_version(repo, places):
     _install(places)
     assert inst.back(places, ask=lambda q: False, which=lambda n: None, programs=FakePrograms()) == 1
@@ -223,7 +262,7 @@ def test_back_leaves_the_development_mode(repo, places):
     (places.site_packages / "__editable__.seiton-0.2.0.pth").write_text("")  # what pip install -e left
     runner = Runner()
     inst.back(places, ask=lambda q: False, which=lambda n: None, programs=FakePrograms(), run=runner)
-    assert f'exec "{places.current / "bin" / "seiton"}" "$@"' in (places.bin / "seiton").read_text()
+    assert f'app="{places.current}"\n' in (places.bin / "seiton").read_text()
     assert any(c[1:5] == ["-m", "pip", "uninstall", "--quiet"] for c in runner.commands)
     assert (places.site_packages / inst.VERSION_PATH).read_text() == f"{places.current}\n"
 

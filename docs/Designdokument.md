@@ -192,7 +192,10 @@ the installed SEITON is a tool.
   is switched last, so a start never sees half a copy. Menu entries, autostart, the applet and
   the clock's widget registration all go through the launchers and need no change.
 - **Updating is installing again.** The old version stays; going back is switching `current`
-  (`./install.sh --back`). The last three versions are kept, older ones are removed.
+  (`./install.sh --back`). The last three versions are kept, older ones are removed - but none
+  a program still runs from (2026-12-29): it reads files of its version later on, too. The
+  launchers follow `current` before they start, so a process names its version; an old one goes
+  at the next install after its programs ended.
 - **Running programs are not touched.** After an update the installer says which programs run
   the old version and restarts them only when asked, the clock first (it writes its stretch).
 - **Development mode.** `./install.sh --dev` makes the launchers start the repository, as today,
@@ -236,7 +239,7 @@ never lets it see, stop or start a real program.
   `seiton-clock` and `seiton-postfix` are the package's console scripts (`cli/entry.py`). Each
   runs its script as a script (`runpy`, its folder first on the path, its file as `argv[0]`),
   so the programs find their neighbours and their files as before and needed no change. The
-  launchers in `~/.local/bin` stay, one line each: `exec app/current/bin/<entry point>`.
+  launchers in `~/.local/bin` stay: they follow `app/current` and start `bin/<entry point>` there.
 - **A wheel per version** (decided 2026-12-27). The installer builds the package from the
   commit with `pip install --no-deps --no-build-isolation --target app/<version>/`: the modules,
   the files and `bin/` with the entry points. The packages it needs stay in the one venv (690 MB,

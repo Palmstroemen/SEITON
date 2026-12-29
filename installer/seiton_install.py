@@ -15,8 +15,9 @@
 What it does:
 0. A version: SEITON's package (setup.cfg) is built from the committed code (never the working
    tree, without tests) into ~/.local/share/seiton/app/<version>/, its entry points in its bin,
-   and put in force through the link app/current; the last three stay. Running programs of the
-   old version are named; the clock and the Headline are restarted when asked
+   and put in force through the link app/current; the last three stay, and any a program still
+   runs from. Running programs of the old version are named; the clock and the Headline are
+   restarted when asked
    (docs/Designdokument.md, "Installation: where SEITON lives").
 1. System packages through the distribution's package manager (apt, dnf, zypper, pacman):
    libfuse 2 for the lens, Qt's xcb-cursor, pdftoppm, xdg-utils. Only the missing ones, after
@@ -52,7 +53,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Mapping, Optional, Tuple
+from typing import Callable, List, Mapping, Optional, Set, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
@@ -302,10 +303,14 @@ def _quoted(path: Path) -> str:
 
 def _launcher(places: Places, program: str) -> str:
     """A launcher in ~/.local/bin: the program's entry point, of the version in force
-    (app/current/bin) or, in the development mode, of the venv (pip install -e)."""
-    folder = places.venv / "bin" if places.code is None else places.code / "bin"
-    return (f'#!/bin/sh\n# {NAME} (installer/seiton_install.py)\n'
-            f'exec {_quoted(folder / ENTRY_POINTS[program])} "$@"\n')
+    (app/current/bin) or, in the development mode, of the venv (pip install -e). The link is
+    followed first: the running program then names its version, and prune leaves that one."""
+    head = f'#!/bin/sh\n# {NAME} (installer/seiton_install.py)\n'
+    if places.code is None:
+        return head + f'exec {_quoted(places.venv / "bin" / ENTRY_POINTS[program])} "$@"\n'
+    return (head + f'app={_quoted(places.code)}\n'
+            'app=$(cd "$app" && pwd -P) || exit 1\n'
+            f'exec "$app/bin/{ENTRY_POINTS[program]}" "$@"\n')
 
 
 # --- the installed versions -------------------------------------------------------------------
@@ -461,10 +466,34 @@ def switch_to(places: Places, name: str) -> None:
     prune(places)
 
 
-def prune(places: Places) -> None:
-    """Of the versions put in force, the last KEEP_VERSIONS stay (and the one in force)."""
+def versions_in_use(places: Places, proc: Path = Path("/proc")) -> Set[str]:
+    """The versions a running process of this user was started from: named in its command line
+    (the launchers follow the link current) or its working folder (the daemons)."""
+    roots = {f"{places.versions}/", f"{os.path.realpath(places.versions)}/"}
+    used = set()
+    for entry in proc.iterdir() if proc.is_dir() else ():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if entry.stat().st_uid != os.getuid():
+                continue
+            named = [os.fsdecode(arg) for arg in (entry / "cmdline").read_bytes().split(b"\0")]
+        except OSError:  # ended meanwhile
+            continue
+        try:
+            named.append(os.readlink(entry / "cwd"))
+        except OSError:
+            pass
+        used |= {path[len(root):].split("/")[0] for path in named for root in roots if path.startswith(root)}
+    return used
+
+
+def prune(places: Places, proc: Path = Path("/proc")) -> None:
+    """Of the versions put in force, the last KEEP_VERSIONS stay (and the one in force), and those
+    a program still runs from: it reads files of its version later on - the Headline its colours
+    at light / dark (2026-12-29). They go at a later install, once nothing runs from them."""
     order = history(places)
-    keep = set(order[-KEEP_VERSIONS:]) | {current_version(places)}
+    keep = set(order[-KEEP_VERSIONS:]) | {current_version(places)} | versions_in_use(places, proc)
     for name in order:
         if name not in keep:
             shutil.rmtree(places.versions / name, ignore_errors=True)
