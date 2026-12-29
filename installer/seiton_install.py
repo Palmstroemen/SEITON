@@ -3,7 +3,7 @@
 
     ./install.sh                 install or update (after git pull: the same again)
     ./install.sh --suntree       also SunTree at login (Ctrl+Alt+Space)
-    ./install.sh --thumbnailer   also Markdown previews in the file browsers
+    ./install.sh --no-thumbnailer   without Markdown previews in the file browsers
     ./install.sh --headline      also the Headline at login (the line at the top edge)
     ./install.sh --clock         also the time tracking at login (its clock)
     ./install.sh --render        also Pandoc and LaTeX: Markdown as PDF, Word, slides
@@ -198,7 +198,7 @@ class Places:
 @dataclass(frozen=True)
 class Options:
     suntree: bool = False
-    thumbnailer: bool = False
+    thumbnailer: bool = True  # Markdown previews in the file browsers
     headline: bool = False  # the Headline at login
     clock: bool = False  # the time tracking's clock at login
     render: bool = False  # Pandoc and LaTeX for seiton render
@@ -777,6 +777,11 @@ def thumbnailer(places: Places, written: Written) -> None:
         (folder / former).unlink(missing_ok=True)
 
 
+def no_thumbnailer(places: Places) -> None:
+    """--no-thumbnailer: the previews of an earlier install go."""
+    (places.data / "thumbnailers" / file_name("md.thumbnailer")).unlink(missing_ok=True)
+
+
 def _write_manifest(places: Places, written: Written) -> None:
     before = _read_manifest(places)
     paths = list(dict.fromkeys([*before, *(str(p) for p in written.paths)]))
@@ -836,6 +841,8 @@ def install(places: Places, options: Options, run: Run = run_command, ask: Ask =
         suntree(places, run)
     if options.thumbnailer:
         thumbnailer(places, written)
+    else:
+        no_thumbnailer(places)
     if options.headline or options.clock:
         # The clock learns the active project from the Headline only (Time.md 4.1): a clock
         # without it would run and count nothing (review 2026-11-18, O1).
@@ -998,7 +1005,11 @@ def uninstall(places: Places, run: Run = run_command, which: Which = shutil.whic
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=f"Install {NAME} for this user.")
     parser.add_argument("--suntree", action="store_true", help="SunTree at login (Ctrl+Alt+Space)")
-    parser.add_argument("--thumbnailer", action="store_true", help="Markdown previews in the file browsers")
+    parser.add_argument("--no-thumbnailer", dest="thumbnailer", action="store_false",
+                        help="no Markdown previews in the file browsers")
+    # They come by default since 2026-12-29; the former switch stays understood.
+    parser.add_argument("--thumbnailer", dest="thumbnailer", action="store_true", default=True,
+                        help=argparse.SUPPRESS)
     parser.add_argument("--headline", action="store_true", help="the Headline at login (the line at the top edge)")
     parser.add_argument("--clock", action="store_true", help="the time tracking at login (its clock)")
     parser.add_argument("--render", action="store_true",
@@ -1021,7 +1032,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     autostart = places.config.parent / "autostart"
     suntree_wanted = wanted_at_login(args.suntree, "Also SunTree, the folder fan, at login (Ctrl+Alt+Space)?",
                                      autostart / file_name("suntree.desktop"), ask_extra)
-    previews_wanted = args.thumbnailer or ask_extra("Also Markdown previews in the system's file browsers?")
     headline_wanted = wanted_at_login(args.headline, "Also the Headline at login (the line at the top edge)?",
                                       autostart / f"{HEADLINE}.desktop", ask_extra)
     clock_wanted = wanted_at_login(args.clock, "Also the time tracking at login (its clock counts the time per "
@@ -1033,7 +1043,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                                     and bool(render_missing(manager, run_command))
                                     and ask_extra("Also making PDF, Word and slides from Markdown "
                                                   "(Pandoc and LaTeX, some hundred MB)?"))
-    install(places, Options(suntree=suntree_wanted, render=render_wanted, thumbnailer=previews_wanted, headline=headline_wanted, clock=clock_wanted,
+    install(places, Options(suntree=suntree_wanted, render=render_wanted, thumbnailer=args.thumbnailer, headline=headline_wanted, clock=clock_wanted,
                             system_packages=not args.no_system_packages, dev=args.dev),
             ask=ask, ask_restart=ask_extra)
     return 0

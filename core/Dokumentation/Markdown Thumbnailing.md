@@ -9,7 +9,7 @@ Show attractive previews for `*.md` files in common Linux file browsers (Nautilu
 - **Renderer:** `core/thumbnailer/markdown_thumbnailer.py`
 - **CLI entrypoint:** `scripts/seiton_md_thumbnailer.py`
 - **Thumbnailer registration:** `installer/seiton-md.thumbnailer` (a template; the installer fills in the paths)
-- **Installer integration:** `./install.sh --thumbnailer` (`installer/seiton_install.py`, `thumbnailer()`)
+- **Installer integration:** every `./install.sh`, without them: `--no-thumbnailer` (`installer/seiton_install.py`, `thumbnailer()`)
 
 ## Freedesktop Integration
 
@@ -20,7 +20,7 @@ Show attractive previews for `*.md` files in common Linux file browsers (Nautilu
 Installed user-local to:
 - `~/.local/share/thumbnailers/seiton-md.thumbnailer`
 
-`./install.sh --thumbnailer` writes it with the venv's Python and the repo path (quoted), lists
+`./install.sh` writes it with the venv's Python and the installed version's path (quoted), lists
 it for `./install.sh --uninstall` and removes definitions under the former name
 (`myos-md.thumbnailer`, `myos-markdown.thumbnailer`), which would render every preview twice.
 

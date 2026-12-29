@@ -27,20 +27,21 @@ Supported style values (aliases in German/English are accepted):
 - `core/thumbnailer/markdown_thumbnailer.py` - renderer
 - `scripts/seiton_md_thumbnailer.py` - renderer script (entry point)
 - `installer/seiton-md.thumbnailer` - thumbnailer template
-- `installer/seiton_install.py` - writes it (`./install.sh --thumbnailer`)
-- `installer/install-thumbnailer.sh` - older local helper, still works
+- `installer/seiton_install.py` - writes it (every `./install.sh`)
+- `installer/install-thumbnailer.sh` - older local helper with the system's Python
 
 ## Install (per user)
 
 From project root:
 
 ```bash
-./install.sh --thumbnailer
-rm -rf ~/.cache/thumbnails/*
+./install.sh
 ```
 
 This writes `~/.local/share/thumbnailers/seiton-md.thumbnailer` with the Python of SEITON's
-venv (which has Pillow). Then restart/reopen your file browser.
+venv (which has Pillow). `./install.sh --no-thumbnailer` installs without the previews and
+takes away those of an earlier install. If none show, close all windows of the file browser
+(Nemo: `nemo -q`) and open it again.
 
 ## Remove
 
@@ -48,7 +49,7 @@ venv (which has Pillow). Then restart/reopen your file browser.
 ./install.sh --uninstall
 ```
 
-takes it away with everything else the installer wrote. `./install.sh --thumbnailer` also
+takes it away with everything else the installer wrote. `./install.sh` also
 removes definitions under the former name (`myos-md.thumbnailer`, `myos-markdown.thumbnailer`).
 
 The older helper (`./installer/install-thumbnailer.sh install|check|uninstall`) writes the

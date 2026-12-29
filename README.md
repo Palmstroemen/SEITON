@@ -94,7 +94,7 @@ the idea could go. They are not needed for SEITON, and SEITON runs without them:
   or the system's editor.
 - **SunTree**: the folder fan (Ctrl + Alt + Space). Without it, Scope's back shows no SunTree tab.
 - **Markdown previews for file browsers**: the thumbnailer behind Scope's previews, offered to
-  Nautilus, Nemo and Dolphin too; the installer asks before installing it.
+  Nautilus, Nemo and Caja too (`./install.sh --no-thumbnailer` leaves it out).
 
 ---
 
@@ -110,11 +110,11 @@ cd SEITON
 
 It installs the missing system packages (after asking, with sudo), puts SEITON's Python packages
 into a venv of its own (`~/.local/share/seiton/venv`), adds SEITON to the menu, the launchers
-`seiton` (with its commands: `seiton help`) and `seiton-postfix` to `~/.local/bin`, and the templates to
-`~/.seiton/Templates`. It asks whether SunTree, the Headline and the clock of the time tracking should start at
-login, whether the file browsers should show Markdown previews and whether Pandoc and LaTeX should
+`seiton` (with its commands: `seiton help`) and `seiton-postfix` to `~/.local/bin`, the templates to
+`~/.seiton/Templates` and Markdown previews to the file browsers (`--no-thumbnailer`: without them). It asks whether SunTree, the Headline and the clock of the time tracking should start at
+login and whether Pandoc and LaTeX should
 come for making PDF, Word and slides from Markdown (`--suntree`, `--headline`, `--clock`,
-`--thumbnailer`, `--render`; `--yes` asks nothing).
+`--render`; `--yes` asks nothing).
 Update: `git pull` and `./install.sh` again. Remove: `./install.sh --uninstall` (settings and
 templates stay).
 

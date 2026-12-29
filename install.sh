@@ -3,7 +3,7 @@
 #
 #   ./install.sh                 install, or update after git pull
 #   ./install.sh --suntree       also SunTree at login
-#   ./install.sh --thumbnailer   also Markdown previews in the file browsers
+#   ./install.sh --no-thumbnailer   without Markdown previews in the file browsers
 #   ./install.sh --headline      also the Headline at login (the line at the top edge)
 #   ./install.sh --clock         also the time tracking at login (its clock)
 #   ./install.sh --render        also Pandoc and LaTeX: Markdown as PDF, Word, slides

@@ -23,6 +23,7 @@ FILES = {
     "apps/Time/TimeScreen.py": "", "examples/PostFix/cli.py": "", "core/thing.py": "X = 1\n",
     "core/tests/test_thing.py": "", "apps/Headline/tests/test_x.py": "",
     "installer/requirements.txt": "", "installer/requirements-nodeps.txt": "",
+    "installer/seiton-md.thumbnailer": (REPO / "installer" / "seiton-md.thumbnailer").read_text(),
     "scripts/seiton_md_thumbnailer.py": "", "templates/Firma/.gitkeep": "",
     "docs/Designdokument.md": "# doc\n", "assets/brand/seiton-icon.svg": "<svg/>",
     "assets/brand/seiton-scope.svg": "<svg/>", "assets/icons/emblems/emblem-seiton-x.svg": "<svg/>", "SEITON_Test/Projekte/a.md": "", "README.md": "",

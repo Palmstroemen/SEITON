@@ -1,7 +1,7 @@
 """SEITON's installer (installer/seiton_install.py, started by install.sh): for one user, from the
 git folder. System packages through the distribution's package manager, Python packages in a
-venv of SEITON's own, launchers, the icon, the menu entry, the templates; on request SunTree at
-login and Markdown previews in the file browsers. Everything it writes is listed, so uninstalling
+venv of SEITON's own, launchers, the icon, the menu entry, the templates, Markdown previews in the
+file browsers; on request SunTree at login. Everything it writes is listed, so uninstalling
 takes exactly that and leaves settings and templates.
 
 The tests never touch the real home: every place lies in tmp_path, commands are recorded, not run.
@@ -269,7 +269,6 @@ def test_the_shipped_templates_are_clean():
 def test_no_extras_unless_asked(places):
     runner = _install(places)
     assert not any("install_autostart.py" in " ".join(c) for c in runner.commands)
-    assert not (places.data / "thumbnailers").exists()
 
 
 def test_suntree_at_login(places):
@@ -282,13 +281,35 @@ def test_markdown_previews_in_the_file_browsers(places):
     former = places.data / "thumbnailers" / "myos-markdown.thumbnailer"
     former.parent.mkdir(parents=True)
     former.write_text("[Thumbnailer Entry]\n")  # the same under the former name: would render twice
-    _install(places, thumbnailer=True)
+    _install(places)  # without asking for them: they belong to SEITON (2026-12-29)
     entry = (places.data / "thumbnailers" / "seiton-md.thumbnailer").read_text(encoding="utf-8")
     python = str(places.venv / "bin" / "python")
     # Quoted: the file browsers split Exec like a shell, a path with spaces broke apart (I10).
     assert f'Exec="{python}" "{REPO / "scripts" / "seiton_md_thumbnailer.py"}" %i %o %s' in entry
     assert f"TryExec={python}" in entry and "__REPO_ROOT__" not in entry
     assert not former.exists()
+
+
+def test_no_markdown_previews_when_not_wanted(places):
+    """--no-thumbnailer: none are set up, and those of an earlier install go."""
+    entry = places.data / "thumbnailers" / "seiton-md.thumbnailer"
+    _install(places, thumbnailer=False)
+    assert not entry.exists()
+    _install(places)
+    assert entry.is_file()
+    _install(places, thumbnailer=False)
+    assert not entry.exists()
+
+
+@pytest.mark.parametrize("arguments, wanted", [
+    ([], True), (["--yes"], True), (["--thumbnailer"], True), (["--no-thumbnailer"], False)])
+def test_the_previews_come_without_a_question(monkeypatch, arguments, wanted):
+    seen, asked = [], []
+    monkeypatch.setattr(inst, "ask_user", lambda question: asked.append(question) or False)
+    monkeypatch.setattr(inst, "install", lambda places, options, **rest: seen.append(options))
+    inst.main(arguments)
+    assert seen[0].thumbnailer is wanted
+    assert not any("preview" in question for question in asked)
 
 
 # --- the Headline (apps/Scope/Designdocument Headline.md) ---------------------------------------
