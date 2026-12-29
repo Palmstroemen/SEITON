@@ -234,8 +234,18 @@ Decided (2026-12-29):
   `zipfile`/`tarfile`/`shutil.unpack_archive`; for other kinds the desktop's
   `file-roller`/`ark` if installed. Extracting checks every path stays inside the target
   (no `../` escapes) and asks on conflicts as in step 1.
-- Preview pane (F7, like Nemo): Markdown rendered (the Markdown thumbnailing exists),
-  PDF first page, pictures, text files; off by default.
+- Preview pane (built 2026-12-29): F7 or the button under the list/tiles switch opens a
+  pane at the right of the file list. It is off by default; open or closed and its width
+  (dragged at its left edge) are remembered (Scope.conf: filesPreviewOpen,
+  filesPreviewWidth). It shows the last selected entry: pictures (Qt's image formats),
+  the first page of a PDF (pdftoppm, 1200 px, cached under ~/.cache/seiton/preview),
+  Markdown rendered by Qt itself (relative pictures resolve next to the file), text files
+  as they are (up to 64 KB, UTF-8 or else Latin-1, with a note when cut), a folder's
+  number of entries. Anything else says there is no preview. What a file is goes by its
+  name, and unknown names by a look at the first 8 KB (no NUL, valid UTF-8 = text).
+  It is read in the background, newest request wins. Code: `core/file_preview.py`,
+  `PreviewPane.qml`, `previewPane*` in `main.qml`, `requestPreview`/`previewReady` in
+  Scope.py. ("filesPreview*" in main.qml is the older hover preview of folders.)
 - Filter while typing (built 2026-12-29): Ctrl+F opens a field over the file list and
   shows the files panel if it was hidden. What is typed narrows the shown folder to the
   names holding every typed word, in any order, case and accents ignored ("uber" finds

@@ -44,6 +44,7 @@ from PySide6.QtCore import QMimeDatabase
 
 from core.brand import CONFIG_DIR, getenv
 from core.entry_properties import folder_contents
+from core import file_preview
 from core.color_schemes import (
     has_own_colors,
     load_scheme,
@@ -314,6 +315,8 @@ class Backend(QObject):
     # action (mount, unmount, eject, connect).
     drivesChanged = Signal("QVariantList")
     driveActionDone = Signal(str, str, "QVariantMap")
+    # (path, what the preview pane shows of it: core/file_preview.describe).
+    previewReady = Signal(str, "QVariantMap")
     # FilesPanel views: tiles and list.
     FILES_VIEW_STYLES = ("largeIcon", "smallIcon")
     # List view columns right of the name (ids as in apps/Scope/js/FormatUtils.js).
@@ -350,6 +353,10 @@ class Backend(QObject):
         self._sizes_pool.setMaxThreadCount(1)
         self._sizes_generation = 0
         self._properties_generation = 0
+        # The preview pane reads in its own thread: a folder being measured does not hold it up.
+        self._preview_pool = QThreadPool(self)
+        self._preview_pool.setMaxThreadCount(1)
+        self._preview_generation = 0
         # ACL panel: computed in the background, newest request wins (like folder sizes).
         self._acl_pool = QThreadPool(self)
         self._acl_pool.setMaxThreadCount(1)
@@ -470,6 +477,37 @@ class Backend(QObject):
         if self._shutting_down or not path:
             return
         self._sizes_pool.start(PropertiesSizeTask(self, str(path), self._properties_generation))
+
+    @Slot(str)
+    def requestPreview(self, path: str) -> None:
+        """Read what the preview pane shows of path in the background (previewReady);
+        replaces a request still running."""
+        self._preview_generation += 1
+        if self._shutting_down or not path:
+            return
+        self._preview_pool.start(PreviewTask(self, str(path), self._preview_generation))
+
+    def _preview_task_current(self, generation: int) -> bool:
+        return not self._shutting_down and generation == self._preview_generation
+
+    @Slot(result=bool)
+    def filesPreviewOpen(self) -> bool:
+        return str(self._settings.value("filesPreviewOpen", "false")).lower() == "true"
+
+    @Slot(bool)
+    def setFilesPreviewOpen(self, shown: bool) -> None:
+        self._settings.setValue("filesPreviewOpen", "true" if shown else "false")
+
+    @Slot(result=int)
+    def filesPreviewWidth(self) -> int:
+        try:
+            return max(200, int(self._settings.value("filesPreviewWidth", 360)))
+        except (TypeError, ValueError):
+            return 360
+
+    @Slot(int)
+    def setFilesPreviewWidth(self, width: int) -> None:
+        self._settings.setValue("filesPreviewWidth", int(width))
 
     @Slot()
     def cancelPropertiesSize(self) -> None:
@@ -1268,6 +1306,8 @@ class Backend(QObject):
         self._sizes_generation += 1
         self._sizes_pool.clear()
         self._sizes_pool.waitForDone(1000)
+        self._preview_pool.clear()
+        self._preview_pool.waitForDone(1000)
         self._acl_generation += 1
         self._acl_pool.clear()
         self._acl_pool.waitForDone(1000)
@@ -1392,6 +1432,26 @@ class PropertiesSizeTask(QRunnable):
             return
         if current():
             self._owner.propertiesSizeReady.emit(self._path, found)
+
+
+class PreviewTask(QRunnable):
+    """What the preview pane shows of one entry (core.file_preview.describe)."""
+
+    def __init__(self, owner: Backend, path: str, generation: int) -> None:
+        super().__init__()
+        self._owner = owner
+        self._path = path
+        self._generation = generation
+
+    def run(self) -> None:
+        if not self._owner._preview_task_current(self._generation):
+            return
+        try:
+            found = file_preview.describe(self._path)
+        except Exception:
+            return
+        if self._owner._preview_task_current(self._generation):
+            self._owner.previewReady.emit(self._path, found)
 
 
 class AclSummaryTask(QRunnable):

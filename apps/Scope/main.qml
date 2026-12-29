@@ -218,6 +218,59 @@ ApplicationWindow {
     // Filter while typing (Ctrl+F, step 4): the shown folder's names holding every typed word.
     property string filesNameFilter: ""
     onFilesNameFilterChanged: filterEntries()
+    // Preview pane (F7, step 4): off by default, remembered; shows the last selected entry.
+    property bool previewPaneOpen: false
+    property int previewPaneWidth: 360
+    property var previewPaneData: ({})
+    property string previewPanePath: ""
+    readonly property bool previewPaneLoading: previewPanePath.length > 0
+        && String((previewPaneData || {}).path || "") !== previewPanePath
+
+    function togglePreviewPane() {
+        previewPaneOpen = !previewPaneOpen
+        if (hasBackend() && typeof backend.setFilesPreviewOpen === "function") {
+            backend.setFilesPreviewOpen(previewPaneOpen)
+        }
+        if (previewPaneOpen) {
+            show_FilesPanel()
+            refreshPreviewPane()
+        }
+    }
+
+    function setPreviewPaneWidth(width) {
+        previewPaneWidth = width
+        previewPaneWidthSaver.restart()
+    }
+
+    /// Ask for the preview of the last selected entry (in the background: previewReady).
+    function refreshPreviewPane() {
+        if (!previewPaneOpen) return
+        var picked = selectedEntryPaths || []
+        var path = picked.length > 0 ? String(picked[picked.length - 1]) : ""
+        if (path === previewPanePath && String((previewPaneData || {}).path || "") === path) return
+        previewPanePath = path
+        if (path.length === 0) {
+            previewPaneData = ({})
+            return
+        }
+        if (hasBackend() && typeof backend.requestPreview === "function") backend.requestPreview(path)
+    }
+
+    function takePreviewPane(path, found) {
+        if (path === previewPanePath) previewPaneData = found
+    }
+
+    Timer {
+        id: previewPaneTimer
+        interval: 120
+        onTriggered: window.refreshPreviewPane()
+    }
+    Timer {
+        id: previewPaneWidthSaver
+        interval: 400
+        onTriggered: if (window.hasBackend() && typeof backend.setFilesPreviewWidth === "function")
+            backend.setFilesPreviewWidth(window.previewPaneWidth)
+    }
     property string clipboardPath: ""
     property bool clipboardHasItems: false
     property var standardFolders: []
@@ -501,7 +554,10 @@ ApplicationWindow {
         updateProjectCreateTarget()
     }
 
-    onSelectedEntryPathsChanged: updateProjectCreateTarget()
+    onSelectedEntryPathsChanged: {
+        updateProjectCreateTarget()
+        if (previewPaneOpen) previewPaneTimer.restart()
+    }
 
     function setCwp(path, reason) {
         var nextPath = PathUtils.normalizeFsPath(path)
@@ -2464,6 +2520,7 @@ ApplicationWindow {
         target: window.hasBackend() ? backend : null
         ignoreUnknownSignals: true
         function onDrivesChanged(next) { window.takeDrives(next) }
+        function onPreviewReady(path, found) { window.takePreviewPane(path, found) }
         function onDriveActionDone(kind, target, result) { window.driveActionDone(kind, target, result) }
     }
 
@@ -2516,6 +2573,11 @@ ApplicationWindow {
         onActivated: if ((selectedEntryPaths || []).length > 0) requestDeleteEntries(selectedEntryPaths)
     }
     Shortcut { sequences: [StandardKey.SelectAll]; enabled: window.fileKeysFree; onActivated: selectAllVisibleEntries() }
+    Shortcut {
+        sequences: ["F7"]
+        enabled: !renameActive && !setupShown
+        onActivated: window.togglePreviewPane()
+    }
     Shortcut {
         sequences: [StandardKey.Find]
         enabled: !renameActive && !setupShown
@@ -2624,6 +2686,10 @@ ApplicationWindow {
         }
         if (hasBackend() && typeof backend.filesViewStyle === "function") {
             filesItemStyle = backend.filesViewStyle()
+        }
+        if (hasBackend() && typeof backend.filesPreviewOpen === "function") {
+            previewPaneOpen = backend.filesPreviewOpen()
+            previewPaneWidth = backend.filesPreviewWidth()
         }
         if (hasBackend() && typeof backend.filesXray === "function") {
             xrayEnabled = backend.filesXray()
@@ -3743,6 +3809,12 @@ ApplicationWindow {
             currentPath: window.currentFilesPath()
             nameFilter: window.filesNameFilter
             onNameFilterEdited: function(text) { window.filesNameFilter = text }
+            previewOpen: window.previewPaneOpen
+            preview: window.previewPaneData
+            previewLoading: window.previewPaneLoading
+            previewWidth: window.previewPaneWidth
+            onPreviewWidthEdited: function(width) { window.setPreviewPaneWidth(width) }
+            onPreviewToggleRequested: window.togglePreviewPane()
             // Entering the panel shows the highlighted folder at the latest, so content and drop target match.
             HoverHandler {
                 onHoveredChanged: if (hovered) window.flushFilesPreview()

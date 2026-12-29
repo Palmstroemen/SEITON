@@ -441,6 +441,14 @@ Rectangle { // Files panel
     property string nameFilter: ""
     signal nameFilterEdited(string text)
 
+    // Preview pane (F7, step 4): what the window found of the selected entry.
+    property bool previewOpen: false
+    property var preview: ({})
+    property bool previewLoading: false
+    property int previewWidth: 360
+    signal previewWidthEdited(int width)
+    signal previewToggleRequested()
+
     function openNameFilter() {
         nameFilterOpen = true
         nameFilterField.forceActiveFocus()
@@ -1213,6 +1221,39 @@ Rectangle { // Files panel
 
             }
 
+            // Zeile 3b: Vorschau-Leiste ein/aus (F7)
+            Row {
+                width: parent.width
+                spacing: root.sidePanelButtonSpacing
+
+                Rectangle {
+                    objectName: "previewButton"
+                    width: root.topRightButtonSize
+                    height: root.topRightButtonSize
+                    radius: 6
+                    color: root.previewOpen ? root.smallButtonActiveBg : "transparent"
+                    border.width: root.previewOpen ? 1 : 0
+                    border.color: root.smallButtonActiveBorder
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        source: Qt.resolvedUrl("Theme/icons/preview.svg")
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.width: width
+                        sourceSize.height: height
+                    }
+                    MouseArea {
+                        id: previewButtonMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.previewToggleRequested()
+                    }
+                    ToolTip.visible: previewButtonMouse.containsMouse
+                    ToolTip.delay: 500
+                    ToolTip.text: qsTr("Preview (F7)")
+                }
+            }
+
             // Zeile 4: Papierkorb des Projekts – nur solange etwas darin liegt.
             Row {
                 id: trashRow
@@ -1785,6 +1826,25 @@ Rectangle { // Files panel
         border.width: 0
     }
 
+    PreviewPane {
+        id: previewPane
+        visible: root.previewOpen
+        anchors.top: filesPanelSurface.top
+        anchors.bottom: filesPanelSurface.bottom
+        anchors.right: filesPanelSurface.right
+        anchors.topMargin: root.filesPanelContentPadding
+        anchors.bottomMargin: root.filesPanelContentPadding
+        width: Math.min(root.previewWidth, Math.max(minWidth, filesPanelSurface.width * 0.7))
+        maxWidth: Math.max(minWidth, filesPanelSurface.width * 0.7)
+        preview: root.preview
+        loading: root.previewLoading
+        textColor: root.text
+        mutedColor: root.textMuted
+        lineColor: root.pillBorder
+        baseFont: root.baseFont
+        onWidthEdited: function(width) { root.previewWidthEdited(width) }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: (aclPanel.visible ? aclPanel.anchors.leftMargin + aclPanel.width + root.filesPanelFrameMarginRight
@@ -1792,6 +1852,7 @@ Rectangle { // Files panel
         anchors.topMargin: root.filesPanelFrameMargin + root.filesPanelContentPadding
         anchors.bottomMargin: root.filesPanelFrameMargin + root.filesPanelContentPadding
         anchors.rightMargin: sidePanel.width + root.filesPanelFrameMarginRight + root.filesPanelContentPadding
+                             + (previewPane.visible ? previewPane.width : 0)
         spacing: 8
 
         // Filter while typing: narrows the shown folder to the names holding every typed word.
