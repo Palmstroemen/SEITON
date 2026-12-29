@@ -267,9 +267,11 @@ class Written:
             path.chmod(0o755)
         self.paths.append(path)
 
-    def copy(self, source: Path, target: Path) -> None:
+    def copy(self, source: Path, target: Path, keep: bool = False) -> None:
+        """keep: one already there stays (a program has made it its own since)."""
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        if not (keep and target.is_file()):
+            shutil.copyfile(source, target)
         self.paths.append(target)
 
 
@@ -623,9 +625,11 @@ def version_in_force(places: Places, run: Run) -> None:
 def icons(places: Places, written: Written, run: Run) -> None:
     written.copy(places.runs_from / "assets" / "brand" / file_name("icon.svg"),
                  places.hicolor / "scalable" / "apps" / f"{APP_ID}.svg")
-    # Scope's own: the folder with the P (its menu entry, its taskbar button; 2026-12-23)
+    # Scope's own: the folder with the P (its menu entry, its taskbar button; 2026-12-23). A
+    # stand-in only: Scope lays the theme's folder into it at each start (apps/Scope/
+    # window_icon.py), which installing again keeps (2026-12-29).
     written.copy(places.runs_from / "assets" / "brand" / file_name("scope.svg"),
-                 places.hicolor / "scalable" / "apps" / f"{APP_ID}-scope.svg")
+                 places.hicolor / "scalable" / "apps" / f"{APP_ID}-scope.svg", keep=True)
     for folder in ("emblems", "emblems-light"):
         for emblem in sorted((places.runs_from / "assets" / "icons" / folder).glob("emblem-seiton-*.svg")):
             written.copy(emblem, places.hicolor / "scalable" / "emblems" / emblem.name)

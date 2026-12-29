@@ -200,6 +200,18 @@ def test_scope_s_icon_is_the_folder_with_the_p(places):
     assert icon.read_bytes() == (REPO / "assets" / "brand" / "seiton-scope.svg").read_bytes()
 
 
+def test_installing_again_keeps_the_folder_scope_laid_into_its_icon(places):
+    """Scope lays the theme's folder with the P into its icon at each start (apps/Scope/
+    window_icon.py); installing again must not put the stand-in back (2026-12-29: after an
+    install the taskbar showed the wrong folder until Scope started again)."""
+    _install(places)
+    icon = places.data / "icons" / "hicolor" / "scalable" / "apps" / "seiton-scope.svg"
+    icon.write_text("<svg><!-- the theme's folder with the P --></svg>", encoding="utf-8")
+    _install(places)
+    assert icon.read_text(encoding="utf-8") == "<svg><!-- the theme's folder with the P --></svg>"
+    assert str(icon) in inst._read_manifest(places)  # still taken away by --uninstall
+
+
 def test_the_menu_entry(places):
     _install(places)
     entry = (places.applications / "seiton.desktop").read_text(encoding="utf-8")
