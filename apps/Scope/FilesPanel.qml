@@ -435,6 +435,33 @@ Rectangle { // Files panel
     property string keyCursorPath: ""
     property string typedPrefix: ""
 
+    // Filter while typing ("Designdocument File browser.md", step 4): Ctrl+F opens the field
+    // over the list; the window narrows its entries to what is typed (nameFilterEdited).
+    property bool nameFilterOpen: false
+    property string nameFilter: ""
+    signal nameFilterEdited(string text)
+
+    function openNameFilter() {
+        nameFilterOpen = true
+        nameFilterField.forceActiveFocus()
+        nameFilterField.selectAll()
+    }
+
+    function closeNameFilter() {
+        nameFilterOpen = false
+        if (nameFilterField.text.length > 0) {
+            nameFilterField.text = ""
+            nameFilterEdited("")
+        }
+        filesGrid.forceActiveFocus()
+    }
+
+    // The window empties the filter in a new folder: the field follows, and closes.
+    onNameFilterChanged: {
+        if (nameFilterField.text !== nameFilter) nameFilterField.text = nameFilter
+        if (nameFilter.length === 0 && !nameFilterField.activeFocus) nameFilterOpen = false
+    }
+
     function _pathAt(index) {
         if (!itemsModel || index < 0 || index >= itemsModel.count) return ""
         var entry = itemsModel.get(index)
@@ -1766,6 +1793,72 @@ Rectangle { // Files panel
         anchors.bottomMargin: root.filesPanelFrameMargin + root.filesPanelContentPadding
         anchors.rightMargin: sidePanel.width + root.filesPanelFrameMarginRight + root.filesPanelContentPadding
         spacing: 8
+
+        // Filter while typing: narrows the shown folder to the names holding every typed word.
+        Rectangle {
+            id: nameFilterBar
+            objectName: "nameFilterBar"
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? root.compactButtonHeight + 4 : 0
+            visible: root.nameFilterOpen
+            radius: height / 2
+            color: root.panelAlt
+            border.width: nameFilterField.activeFocus ? 2 : 1
+            border.color: root.pillBorder
+
+            Text {
+                id: nameFilterIcon
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u2315"
+                color: root.textMuted
+                font.pixelSize: root.baseFont
+            }
+            TextField {
+                id: nameFilterField
+                objectName: "nameFilterField"
+                anchors.left: nameFilterIcon.right
+                anchors.right: nameFilterClose.left
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                background: null
+                color: root.text
+                font.pixelSize: root.baseFont
+                placeholderText: qsTr("Filter this folder")
+                placeholderTextColor: root.textMuted
+                onTextEdited: root.nameFilterEdited(text)
+                Keys.onPressed: function(event) {
+                    if (event.key === Qt.Key_Escape) {
+                        root.closeNameFilter()
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Return
+                               || event.key === Qt.Key_Enter) {
+                        filesGrid.forceActiveFocus()
+                        root.moveKeyCursor(0, false)
+                        event.accepted = true
+                    }
+                }
+            }
+            Text {
+                id: nameFilterClose
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u2715"
+                color: root.textMuted
+                font.pixelSize: root.baseFont
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.closeNameFilter()
+                }
+                ToolTip.visible: closeHover.hovered
+                ToolTip.text: qsTr("Show all (Esc)")
+                HoverHandler { id: closeHover }
+            }
+        }
 
         // List view header: column titles aligned with the row cells; right-click selects columns.
         Item {

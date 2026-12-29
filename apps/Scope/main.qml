@@ -215,6 +215,9 @@ ApplicationWindow {
     }
     /// "This computer" is shown over the file list (the ⌂ before the path).
     property bool computerShown: false
+    // Filter while typing (Ctrl+F, step 4): the shown folder's names holding every typed word.
+    property string filesNameFilter: ""
+    onFilesNameFilterChanged: filterEntries()
     property string clipboardPath: ""
     property bool clipboardHasItems: false
     property var standardFolders: []
@@ -1662,6 +1665,9 @@ ApplicationWindow {
             if (!filesPane.showFolders && entry.isDir) {
                 continue
             }
+            if (!FormatUtils.nameMatchesFilter(entry.name, filesNameFilter)) {
+                continue
+            }
             baseFiltered.push(entry)
         }
 
@@ -1679,6 +1685,9 @@ ApplicationWindow {
                         continue
                     }
                     if (!filesPane.showFolders && coreEntry.isDir) {
+                        continue
+                    }
+                    if (!FormatUtils.nameMatchesFilter(coreEntry.name, filesNameFilter)) {
                         continue
                     }
                     filtered.push(coreEntry)
@@ -2239,6 +2248,7 @@ ApplicationWindow {
     }
     onCommittedCTDPathChanged: {
         computerShown = false
+        filesNameFilter = ""
         selectedEntryPaths = []
         // The ACL panel keeps showing the previous folder until the new summary arrives
         // (computed in the background); its filter belongs to the folder it was set in.
@@ -2506,6 +2516,15 @@ ApplicationWindow {
         onActivated: if ((selectedEntryPaths || []).length > 0) requestDeleteEntries(selectedEntryPaths)
     }
     Shortcut { sequences: [StandardKey.SelectAll]; enabled: window.fileKeysFree; onActivated: selectAllVisibleEntries() }
+    Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: !renameActive && !setupShown
+        onActivated: {
+            computerShown = false
+            show_FilesPanel()
+            filesPane.openNameFilter()
+        }
+    }
     Shortcut {
         sequences: ["Backspace", "Alt+Up"]
         enabled: window.fileKeysFree
@@ -3722,6 +3741,8 @@ ApplicationWindow {
             visible: filesPaneVisible
             itemsModel: filesModel
             currentPath: window.currentFilesPath()
+            nameFilter: window.filesNameFilter
+            onNameFilterEdited: function(text) { window.filesNameFilter = text }
             // Entering the panel shows the highlighted folder at the latest, so content and drop target match.
             HoverHandler {
                 onHoveredChanged: if (hovered) window.flushFilesPreview()

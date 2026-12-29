@@ -82,3 +82,23 @@ def test_embryos_stay_pale_when_the_first_listing_held_only_files(tmp_path):
     seen = view.rootObject().property("seen")
     seen = seen.toVariant() if hasattr(seen, "toVariant") else seen
     assert seen[-2:] == [["04_Finanz", True, False], ["Job", False, True]]
+
+
+# --- filter while typing (step 4) ------------------------------------------------------
+
+@pytest.mark.parametrize("name, typed, shown", [
+    ("Rechnung 2026.pdf", "", True),
+    ("Rechnung 2026.pdf", "rech", True),
+    ("Rechnung 2026.pdf", "RECH", True),
+    ("Rechnung 2026.pdf", "2026", True),
+    ("Rechnung 2026.pdf", "nung pdf", True),       # every word, in any order
+    ("Rechnung 2026.pdf", "pdf rech", True),
+    ("Rechnung 2026.pdf", "rech 2025", False),
+    ("Übersicht.md", "uber", True),                 # accents do not count
+    ("Übersicht.md", "über", True),
+    ("Café", "cafe", True),
+    ("Notizen", "  ", True),
+    ("Notizen", "x", False),
+])
+def test_name_filter_matches_every_typed_word(js, name, typed, shown):
+    assert js("nameMatchesFilter", name, typed) is shown

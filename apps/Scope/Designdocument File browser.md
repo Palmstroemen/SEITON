@@ -236,8 +236,14 @@ Decided (2026-12-29):
   (no `../` escapes) and asks on conflicts as in step 1.
 - Preview pane (F7, like Nemo): Markdown rendered (the Markdown thumbnailing exists),
   PDF first page, pictures, text files; off by default.
-- Filter while typing (Ctrl+F narrows the current folder; the existing search keeps
-  searching deeper).
+- Filter while typing (built 2026-12-29): Ctrl+F opens a field over the file list and
+  shows the files panel if it was hidden. What is typed narrows the shown folder to the
+  names holding every typed word, in any order, case and accents ignored ("uber" finds
+  "Übersicht"). It works together with the tag and ACL filters. The arrow down or Enter
+  leads into the list onto the first entry, and the filter stays while one works there.
+  Escape or ✕ empties and closes the field. A new folder starts unfiltered. The search
+  (magnifier) still searches deeper. Code: `nameMatchesFilter` in `js/FormatUtils.js`,
+  the field in `FilesPanel.qml`, `filesNameFilter` in `main.qml`.
 - Links: "Make link" (symlink) in the context menu.
 - Tabs and bookmarks: Scope already has two Scopes side by side and the recent projects;
   tabs only if the user misses them.

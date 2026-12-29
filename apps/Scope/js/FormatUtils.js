@@ -178,3 +178,21 @@ function listCellText(id, row, folderSizesActive) {
     if (id === "group") return String(row.group || "")
     return ""
 }
+
+/// Lower case without accents, so "Über" and "uber" read alike.
+function _plainText(text) {
+    var plain = String(text || "").toLowerCase()
+    return plain.normalize ? plain.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : plain
+}
+
+/// Filter while typing: true when the name holds every typed word, in any order, with case
+/// and accents ignored. Nothing typed shows everything.
+function nameMatchesFilter(name, typed) {
+    var words = _plainText(typed).split(/\s+/).filter(function(w) { return w.length > 0 })
+    if (words.length === 0) return true
+    var plain = _plainText(name)
+    for (var i = 0; i < words.length; i++) {
+        if (plain.indexOf(words[i]) === -1) return false
+    }
+    return true
+}
