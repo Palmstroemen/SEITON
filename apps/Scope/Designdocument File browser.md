@@ -27,7 +27,32 @@ Guideline: as simple as Nautilus. More appears only where one uses it.
 Not needed: the "Clipboard" tool in the CWD tools is a collecting folder, not a copy buffer.
 It stays what it is.
 
-## Step 1 – Copy, undo, keyboard
+## Step 1 – Copy, undo, keyboard (built 2026-12-29)
+
+As built: `core/file_copy.py` (the bytes), `core/clip_shelf.py` (the Clipboard history),
+`core/scope_transfer.py` (ACLs, conflicts, undo; a mixin of `ScopeApi`),
+`apps/Scope/transfers.py` (background, system clipboard), `apps/Scope/FileOps.qml` (keys,
+progress bar, undo list), `Dialogs/TransferConflictDialog.qml`.
+
+### The Clipboard folder is the copy buffer (decided 2026-12-29)
+
+The user's wish: every copy also lands in SEITON's Clipboard folder (next to the projects
+root), and pasting takes them out again, newest first.
+
+- Ctrl+C copies the selection into the Clipboard; Ctrl+X moves it there at once (nothing is
+  lost until it is pasted, and Ctrl+Z brings it back).
+- Ctrl+V pastes the newest batch; each further Ctrl+V the one before. A copied batch stays in
+  the Clipboard, a cut one leaves it. Shift+Ctrl+V pastes the same batch once more. A new
+  Ctrl+C or Ctrl+X starts at the newest again.
+- One batch = one Ctrl+C/X; the order lives in `.seiton-clipboard.json` in the folder. Things
+  dropped there by hand count one by one, by their time.
+- After Ctrl+C/X the system clipboard holds the entries in the Clipboard folder, so Nemo,
+  Nautilus and Dolphin paste them too. Files another program copied come first at Ctrl+V.
+- Gentle forgetting: what lay in the Clipboard longer than a day moves into `Clipboard/Older/`
+  (out of the Ctrl+V history, still there by hand); what lay there longer than a week goes
+  into the desktop's trash. Nothing is deleted for good. It runs at each Ctrl+C/X.
+
+The plan below is kept as written; where it differs, this section holds.
 
 ### Copy
 

@@ -280,8 +280,8 @@ Fehlgeschlagen: %3</translation>
         <location filename="../Dialogs/CreateFolderDialog.qml" line="33"/>
         <location filename="../Dialogs/CreateFolderDialog.qml" line="38"/>
         <location filename="../Dialogs/CreateFolderDialog.qml" line="45"/>
-        <location filename="../Dialogs/CreateFolderDialog.qml" line="54"/>
-        <location filename="../Dialogs/CreateFolderDialog.qml" line="58"/>
+        <location filename="../Dialogs/CreateFolderDialog.qml" line="55"/>
+        <location filename="../Dialogs/CreateFolderDialog.qml" line="59"/>
         <source>New Folder</source>
         <translation>Neuer Ordner</translation>
     </message>
@@ -291,12 +291,12 @@ Fehlgeschlagen: %3</translation>
         <translation>Konnte Ordner &quot;%1&quot; nicht erstellen.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/CreateFolderDialog.qml" line="64"/>
+        <location filename="../Dialogs/CreateFolderDialog.qml" line="65"/>
         <source>Target folder: %1</source>
         <translation>Zielordner: %1</translation>
     </message>
     <message>
-        <location filename="../Dialogs/CreateFolderDialog.qml" line="72"/>
+        <location filename="../Dialogs/CreateFolderDialog.qml" line="73"/>
         <source>New folder name</source>
         <translation>Neuer Ordnername</translation>
     </message>
@@ -364,10 +364,58 @@ Fehlgeschlagen: %3</translation>
     </message>
 </context>
 <context>
+    <name>FileOps</name>
+    <message>
+        <location filename="../FileOps.qml" line="80"/>
+        <source>The Clipboard is empty.</source>
+        <translation>Das Clipboard ist leer.</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="81"/>
+        <source>Nothing older in the Clipboard.</source>
+        <translation>Nichts Älteres im Clipboard.</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="148"/>
+        <source>Nothing to undo.</source>
+        <translation>Nichts rückgängig zu machen.</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="157"/>
+        <source>Could not undo everything: %1 of %2 step(s) stayed.</source>
+        <translation>Nicht alles ließ sich rückgängig machen: %1 von %2 Schritt(en) blieben.</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="176"/>
+        <source>Cancelled. Done before that: %1</source>
+        <translation>Abgebrochen. Davor erledigt: %1</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="184"/>
+        <source>Left out, no right to read: %1</source>
+        <translation>Ausgelassen, kein Leserecht: %1</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="229"/>
+        <source>Moving</source>
+        <translation>Verschiebe</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="229"/>
+        <source>Copying</source>
+        <translation>Kopiere</translation>
+    </message>
+    <message>
+        <location filename="../FileOps.qml" line="241"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+</context>
+<context>
     <name>FilesPanel</name>
     <message>
         <location filename="../FilesPanel.qml" line="157"/>
-        <location filename="../FilesPanel.qml" line="1123"/>
+        <location filename="../FilesPanel.qml" line="1224"/>
         <source>Size</source>
         <translation>Größe</translation>
     </message>
@@ -388,7 +436,7 @@ Fehlgeschlagen: %3</translation>
     </message>
     <message>
         <location filename="../FilesPanel.qml" line="161"/>
-        <location filename="../FilesPanel.qml" line="671"/>
+        <location filename="../FilesPanel.qml" line="772"/>
         <source>Access</source>
         <translation>Zugriff</translation>
     </message>
@@ -468,261 +516,292 @@ Fehlgeschlagen: %3</translation>
         <translation>← %1, veraltet</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="568"/>
+        <location filename="../FilesPanel.qml" line="669"/>
         <source>Read</source>
         <translation>Lesen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="568"/>
+        <location filename="../FilesPanel.qml" line="669"/>
         <source>Write</source>
         <translation>Schreiben</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="568"/>
+        <location filename="../FilesPanel.qml" line="669"/>
         <source>Execute</source>
         <translation>Ausführen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="568"/>
+        <location filename="../FilesPanel.qml" line="669"/>
         <source>Change rights</source>
         <translation>Rechte ändern</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="568"/>
-        <location filename="../FilesPanel.qml" line="2257"/>
+        <location filename="../FilesPanel.qml" line="669"/>
+        <location filename="../FilesPanel.qml" line="2401"/>
         <source>Delete</source>
         <translation>Löschen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="579"/>
+        <location filename="../FilesPanel.qml" line="680"/>
         <source>No access to this folder, but to %1 of %2 entries</source>
         <translation>Kein Zugriff auf diesen Ordner, aber auf %1 von %2 Einträgen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="581"/>
+        <location filename="../FilesPanel.qml" line="682"/>
         <source>Access to this folder, but locked out of %1 of %2 entries</source>
         <translation>Zugriff auf diesen Ordner, aber gesperrt für %1 von %2 Einträgen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="583"/>
+        <location filename="../FilesPanel.qml" line="684"/>
         <source>Here: %1</source>
         <translation>Hier: %1</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="586"/>
+        <location filename="../FilesPanel.qml" line="687"/>
         <source>Right click: change the rights for this folder</source>
         <translation>Rechtsklick: Rechte für diesen Ordner ändern</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="672"/>
+        <location filename="../FilesPanel.qml" line="773"/>
         <source>Exceptions</source>
         <translation>Ausnahmen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="787"/>
+        <location filename="../FilesPanel.qml" line="888"/>
         <source>People get their rights through their groups.</source>
         <translation>Personen erhalten ihre Rechte über ihre Gruppen.</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="812"/>
+        <location filename="../FilesPanel.qml" line="913"/>
         <source>Person</source>
         <translation>Person</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="825"/>
+        <location filename="../FilesPanel.qml" line="926"/>
         <source>Add a person and choose their groups</source>
         <translation>Eine Person hinzufügen und ihre Gruppen wählen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="838"/>
+        <location filename="../FilesPanel.qml" line="939"/>
         <source>You are not listed in this project.</source>
         <translation>Du bist in diesem Projekt nicht eingetragen.</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="844"/>
+        <location filename="../FilesPanel.qml" line="945"/>
         <source>People who may change the rights add their name to ~/.config/%1/Identity.md themselves.</source>
         <translation>Wer die Rechte ändern darf, trägt seinen Namen selbst in ~/.config/%1/Identity.md ein.</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="855"/>
+        <location filename="../FilesPanel.qml" line="956"/>
         <source>Who are you?</source>
         <translation>Wer bist du?</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="950"/>
-        <location filename="../FilesPanel.qml" line="2228"/>
+        <location filename="../FilesPanel.qml" line="1051"/>
+        <location filename="../FilesPanel.qml" line="2350"/>
         <source>Make “%1” a project</source>
         <translation>„%1“ zum Projekt machen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="952"/>
-        <location filename="../FilesPanel.qml" line="2226"/>
+        <location filename="../FilesPanel.qml" line="1053"/>
+        <location filename="../FilesPanel.qml" line="2348"/>
         <source>Make “%1” an ordinary folder again</source>
         <translation>„%1“ wieder zu einem gewöhnlichen Ordner machen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="953"/>
+        <location filename="../FilesPanel.qml" line="1054"/>
         <source>Select a folder, or open one, that is not a project yet</source>
         <translation>Wähle einen Ordner aus oder öffne einen, der noch kein Projekt ist</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1041"/>
+        <location filename="../FilesPanel.qml" line="1142"/>
         <source>X-ray on: files of small folders are shown while the list fits without scrolling</source>
         <translation>Röntgenblick an: Dateien kleiner Ordner werden gezeigt, solange die Liste ohne Scrollen passt</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1042"/>
+        <location filename="../FilesPanel.qml" line="1143"/>
         <source>X-ray off</source>
         <translation>Röntgenblick aus</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1113"/>
+        <location filename="../FilesPanel.qml" line="1214"/>
         <source>Trash (entries: %1)</source>
         <translation>Papierkorb (Einträge: %1)</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1178"/>
+        <location filename="../FilesPanel.qml" line="1279"/>
         <source>This folder</source>
         <translation>Dieser Ordner</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1318"/>
+        <location filename="../FilesPanel.qml" line="1419"/>
         <source>New folder tag</source>
         <translation>Neuer Ordner-Tag</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1336"/>
+        <location filename="../FilesPanel.qml" line="1437"/>
         <source>New folder tag ...</source>
         <translation>Neuer Ordnertag ...</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1469"/>
+        <location filename="../FilesPanel.qml" line="1570"/>
         <source>Subfolders</source>
         <translation>Unterordner</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1504"/>
+        <location filename="../FilesPanel.qml" line="1605"/>
         <source>File tags</source>
         <translation>Filetags</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1548"/>
+        <location filename="../FilesPanel.qml" line="1649"/>
         <source>… parsing tags</source>
         <translation>… Tags werden gelesen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1679"/>
+        <location filename="../FilesPanel.qml" line="1780"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="1826"/>
+        <location filename="../FilesPanel.qml" line="1932"/>
         <source>being made – please wait</source>
         <translation>wird erzeugt – bitte warten</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2136"/>
+        <location filename="../FilesPanel.qml" line="2244"/>
         <source>Create Note</source>
         <translation>Notiz erstellen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2140"/>
+        <location filename="../FilesPanel.qml" line="2248"/>
         <source>New Folder</source>
         <translation>Neuer Ordner</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2146"/>
-        <location filename="../FilesPanel.qml" line="2264"/>
+        <location filename="../FilesPanel.qml" line="2255"/>
+        <location filename="../FilesPanel.qml" line="2378"/>
+        <source>Paste</source>
+        <translation>Einfügen</translation>
+    </message>
+    <message>
+        <location filename="../FilesPanel.qml" line="2259"/>
+        <source>Paste the same again</source>
+        <translation>Dasselbe noch einmal einfügen</translation>
+    </message>
+    <message>
+        <location filename="../FilesPanel.qml" line="2263"/>
+        <source>Undo</source>
+        <translation>Rückgängig</translation>
+    </message>
+    <message>
+        <location filename="../FilesPanel.qml" line="2268"/>
+        <location filename="../FilesPanel.qml" line="2408"/>
         <source>Move into New Folder</source>
         <translation>In neuen Ordner verschieben</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2156"/>
+        <location filename="../FilesPanel.qml" line="2278"/>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2161"/>
+        <location filename="../FilesPanel.qml" line="2283"/>
         <source>Open with ...</source>
         <translation>Öffnen mit ...</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2167"/>
+        <location filename="../FilesPanel.qml" line="2289"/>
         <source>Print</source>
         <translation>Drucken</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2189"/>
+        <location filename="../FilesPanel.qml" line="2311"/>
         <source>Edit further as</source>
         <translation>Weiterbearbeiten als</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2202"/>
+        <location filename="../FilesPanel.qml" line="2324"/>
         <source>Turn into</source>
         <translation>Verwandeln in</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2216"/>
+        <location filename="../FilesPanel.qml" line="2338"/>
         <source>Make again from “%1”</source>
         <translation>Neu erzeugen aus „%1“</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2217"/>
+        <location filename="../FilesPanel.qml" line="2339"/>
         <source>Make again</source>
         <translation>Neu erzeugen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2229"/>
+        <location filename="../FilesPanel.qml" line="2351"/>
         <source>Make a project</source>
         <translation>Zum Projekt machen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2238"/>
+        <location filename="../FilesPanel.qml" line="2360"/>
         <source>Select all</source>
         <translation>Alle markieren</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2244"/>
+        <location filename="../FilesPanel.qml" line="2367"/>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <location filename="../FilesPanel.qml" line="2373"/>
+        <source>Cut</source>
+        <translation>Ausschneiden</translation>
+    </message>
+    <message>
+        <location filename="../FilesPanel.qml" line="2382"/>
+        <source>Duplicate</source>
+        <translation>Duplizieren</translation>
+    </message>
+    <message>
+        <location filename="../FilesPanel.qml" line="2388"/>
         <source>Rename</source>
         <translation>Umbenennen</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2280"/>
+        <location filename="../FilesPanel.qml" line="2424"/>
         <source>Color: Red</source>
         <translation>Farbe: Rot</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2281"/>
+        <location filename="../FilesPanel.qml" line="2425"/>
         <source>Color: Orange</source>
         <translation>Farbe: Orange</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2282"/>
+        <location filename="../FilesPanel.qml" line="2426"/>
         <source>Color: Yellow</source>
         <translation>Farbe: Gelb</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2283"/>
+        <location filename="../FilesPanel.qml" line="2427"/>
         <source>Color: Green</source>
         <translation>Farbe: Grün</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2284"/>
+        <location filename="../FilesPanel.qml" line="2428"/>
         <source>Color: Cyan</source>
         <translation>Farbe: Cyan</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2285"/>
+        <location filename="../FilesPanel.qml" line="2429"/>
         <source>Color: Blue</source>
         <translation>Farbe: Blau</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2286"/>
+        <location filename="../FilesPanel.qml" line="2430"/>
         <source>Color: Violet</source>
         <translation>Farbe: Violett</translation>
     </message>
     <message>
-        <location filename="../FilesPanel.qml" line="2287"/>
+        <location filename="../FilesPanel.qml" line="2431"/>
         <source>Color: Gray</source>
         <translation>Farbe: Grau</translation>
     </message>
@@ -907,12 +986,12 @@ Fehlgeschlagen: %3</translation>
         <translation>Konnte &quot;%1&quot; nicht umbenennen.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/RenameEntryDialog.qml" line="53"/>
+        <location filename="../Dialogs/RenameEntryDialog.qml" line="54"/>
         <source>Enter a new name and press Return to apply.</source>
         <translation>Neuen Namen eingeben und mit Return übernehmen.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/RenameEntryDialog.qml" line="61"/>
+        <location filename="../Dialogs/RenameEntryDialog.qml" line="62"/>
         <source>New name</source>
         <translation>Neuer Name</translation>
     </message>
@@ -932,7 +1011,7 @@ Fehlgeschlagen: %3</translation>
     <message>
         <location filename="../Dialogs/RenderNoteDialog.qml" line="37"/>
         <source>Cancel</source>
-        <translation type="unfinished">Abbrechen</translation>
+        <translation>Abbrechen</translation>
     </message>
 </context>
 <context>
@@ -1299,6 +1378,49 @@ Fehlgeschlagen: %3</translation>
     </message>
 </context>
 <context>
+    <name>TransferConflictDialog</name>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="13"/>
+        <source>Already there</source>
+        <translation>Schon vorhanden</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="34"/>
+        <source>“%1” is already here.</source>
+        <translation>„%1“ ist schon da.</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="35"/>
+        <source>%1 names are already here:</source>
+        <translation>%1 Namen sind schon da:</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="49"/>
+        <source>Replacing puts the old one into the trash.</source>
+        <translation>Ersetzen legt das Alte in den Papierkorb.</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="56"/>
+        <source>Keep both</source>
+        <translation>Beide behalten</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="62"/>
+        <source>Skip</source>
+        <translation>Überspringen</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="67"/>
+        <source>Replace</source>
+        <translation>Ersetzen</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/TransferConflictDialog.qml" line="71"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+</context>
+<context>
     <name>TrashDialog</name>
     <message>
         <location filename="../Dialogs/TrashDialog.qml" line="18"/>
@@ -1366,8 +1488,8 @@ Fehlgeschlagen: %3</translation>
     <message>
         <location filename="../main.qml" line="363"/>
         <location filename="../main.qml" line="365"/>
-        <location filename="../main.qml" line="1121"/>
-        <location filename="../main.qml" line="1131"/>
+        <location filename="../main.qml" line="1166"/>
+        <location filename="../main.qml" line="1176"/>
         <source>New Folder</source>
         <translation>Neuer Ordner</translation>
     </message>
@@ -1387,176 +1509,191 @@ Fehlgeschlagen: %3</translation>
         <translation>&quot;%1&quot; kann hier kein Projekt werden (ein Vorlagenordner, außerhalb der Projekte oder kein Schreibrecht).</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="933"/>
+        <location filename="../main.qml" line="965"/>
         <source>Target is not a folder.</source>
         <translation>Ziel ist kein Ordner.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="935"/>
+        <location filename="../main.qml" line="967"/>
         <source>Entry no longer exists.</source>
         <translation>Eintrag existiert nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="937"/>
+        <location filename="../main.qml" line="969"/>
         <source>A folder cannot be moved into itself.</source>
         <translation>Ein Ordner kann nicht in sich selbst verschoben werden.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="939"/>
+        <location filename="../main.qml" line="971"/>
         <source>An entry with this name already exists at the destination.</source>
         <translation>Am Ziel existiert bereits ein Eintrag mit diesem Namen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="941"/>
+        <location filename="../main.qml" line="973"/>
         <source>Move failed.</source>
         <translation>Verschieben fehlgeschlagen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="943"/>
+        <location filename="../main.qml" line="975"/>
         <source>Entry is already in the target folder.</source>
         <translation>Eintrag ist bereits im Zielordner.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="945"/>
+        <location filename="../main.qml" line="977"/>
         <source>Entry was selected multiple times.</source>
         <translation>Eintrag wurde mehrfach ausgewählt.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="947"/>
+        <location filename="../main.qml" line="979"/>
         <source>Access rules are already waiting for this place; ask whoever manages the rights.</source>
         <translation>Für diesen Ort sind schon Zugriffsregeln hinterlegt; bitte wende dich an die Person, die die Rechte verwaltet.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="949"/>
+        <location filename="../main.qml" line="981"/>
         <source>You may not put anything here.</source>
         <translation>Hier darfst du nichts ablegen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="952"/>
+        <location filename="../main.qml" line="984"/>
         <source>You may not move this.</source>
         <translation>Das darfst du nicht verschieben.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="954"/>
+        <location filename="../main.qml" line="986"/>
         <source>This is no valid path.</source>
         <translation>Das ist kein gültiger Pfad.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="956"/>
+        <location filename="../main.qml" line="988"/>
+        <source>Copy failed.</source>
+        <translation>Kopieren fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="990"/>
+        <source>The entry already there could not be put into the trash.</source>
+        <translation>Der vorhandene Eintrag ließ sich nicht in den Papierkorb legen.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="992"/>
+        <source>The Clipboard is empty.</source>
+        <translation>Das Clipboard ist leer.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="994"/>
         <source>Operation skipped.</source>
         <translation>Vorgang übersprungen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="982"/>
+        <location filename="../main.qml" line="1022"/>
         <source>Moved: %1</source>
         <translation>Verschoben: %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="988"/>
+        <location filename="../main.qml" line="1028"/>
         <source>Could not move:</source>
         <translation>Konnte nicht verschieben:</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1001"/>
+        <location filename="../main.qml" line="1041"/>
         <source>Skipped:</source>
         <translation>Übersprungen:</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1067"/>
+        <location filename="../main.qml" line="1112"/>
         <source>Really move %1 folder(s) to &quot;%2&quot;?</source>
         <translation>Soll(en) %1 Ordner wirklich nach &quot;%2&quot; verschoben werden?</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1076"/>
+        <location filename="../main.qml" line="1121"/>
         <source>After moving, it will be sorted into:
 %1</source>
         <translation>Nach dem Verschieben wird einsortiert nach:
 %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1089"/>
+        <location filename="../main.qml" line="1134"/>
         <source>New Note</source>
         <translation>Neue Notiz</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1091"/>
+        <location filename="../main.qml" line="1136"/>
         <source>Could not create a note in this folder.</source>
         <translation>Konnte in diesem Ordner keine Notiz erstellen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1276"/>
+        <location filename="../main.qml" line="1321"/>
         <source>Batch rename currently works for files only.</source>
         <translation>Sammelumbenennung funktioniert aktuell nur für Dateien.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1329"/>
+        <location filename="../main.qml" line="1374"/>
         <source>Virtual embryo folders cannot be deleted.</source>
         <translation>Virtuelle Embryo-Ordner können nicht gelöscht werden.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1335"/>
+        <location filename="../main.qml" line="1380"/>
         <source>Embryo folders were skipped when deleting: %1</source>
         <translation>Embryo-Ordner wurden beim Löschen übersprungen: %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1381"/>
+        <location filename="../main.qml" line="1431"/>
         <source>Deleted: %1 file(s)
 Not deleted: %2 file(s)</source>
         <translation>Gelöscht: %1 Datei(en)
 Nicht gelöscht: %2 Datei(en)</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1920"/>
+        <location filename="../main.qml" line="1970"/>
         <source>%1 is being printed – one moment</source>
         <translation>%1 wird gedruckt – einen Moment</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1921"/>
+        <location filename="../main.qml" line="1971"/>
         <source>%1 goes into a new mail – one moment</source>
         <translation>%1 kommt in eine neue E-Mail – einen Moment</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1923"/>
+        <location filename="../main.qml" line="1973"/>
         <source>%1 is being made – one moment</source>
         <translation>%1 wird erzeugt – einen Moment bitte</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1924"/>
+        <location filename="../main.qml" line="1974"/>
         <source>%1 is being made – one moment (and %2 more)</source>
         <translation>%1 wird erzeugt – einen Moment bitte (und %2 weitere)</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2345"/>
+        <location filename="../main.qml" line="2461"/>
         <source>Could not rename &quot;%1&quot;.</source>
         <translation>Konnte &quot;%1&quot; nicht umbenennen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2718"/>
+        <location filename="../main.qml" line="2840"/>
         <source>Search      + deep    # all</source>
         <translation>Suchen      + tief    # alle</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2853"/>
+        <location filename="../main.qml" line="2982"/>
         <source>Scope ▼</source>
         <translation>Scope ▼</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2853"/>
+        <location filename="../main.qml" line="2982"/>
         <source>Scope ▲</source>
         <translation>Scope ▲</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2913"/>
+        <location filename="../main.qml" line="3042"/>
         <source>Minimal view: the current folder top left, the path above it on hover</source>
         <translation>Minimalansicht: der aktuelle Ordner oben links, der Pfad darüber beim Darüberfahren</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3025"/>
+        <location filename="../main.qml" line="3154"/>
         <source>Rename</source>
         <translation>Umbenennen</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3029"/>
+        <location filename="../main.qml" line="3158"/>
         <source>Delete</source>
         <translation>Löschen</translation>
     </message>

@@ -343,6 +343,12 @@ Rectangle { // Files panel
     signal renameRequested(var paths)
     signal deleteRequested(var paths)
     signal selectAllRequested()
+    /// Copy (cut false) or cut (true) the selection into the Clipboard; paste the next batch
+    /// (again: the same once more); duplicate; undo (FileOps.qml).
+    signal copyRequested(bool cut)
+    signal pasteRequested(bool again)
+    signal duplicateRequested()
+    signal undoRequested()
     signal openRequested(string path)
     signal openWithRequested(string path)
 
@@ -422,6 +428,80 @@ Rectangle { // Files panel
         fileDragProxy.ghostSource = ""
         fileDragGrabResult = null
     }
+
+    // --- keys in the list (Designdocument File browser.md, step 1) -------------------------
+    /// The entry the arrow keys go on from: the last one clicked or reached by key.
+    property string keyCursorPath: ""
+    property string typedPrefix: ""
+
+    function _pathAt(index) {
+        if (!itemsModel || index < 0 || index >= itemsModel.count) return ""
+        var entry = itemsModel.get(index)
+        return entry && entry.path ? String(entry.path) : ""
+    }
+
+    function _indexOfPath(path) {
+        if (!itemsModel || !path) return -1
+        for (var i = 0; i < itemsModel.count; i++) {
+            if (_pathAt(i) === path) return i
+        }
+        return -1
+    }
+
+    function _columns() {
+        return itemStyle === "largeIcon" ? Math.max(1, Math.floor(filesGrid.width / filesGrid.cellWidth)) : 1
+    }
+
+    /// The cursor goes to index (kept inside the list); Shift selects the range from the anchor.
+    function moveKeyCursor(index, shiftPressed) {
+        if (!itemsModel || itemsModel.count === 0) return false
+        var next = Math.max(0, Math.min(itemsModel.count - 1, index))
+        var path = _pathAt(next)
+        if (path.length === 0) return false
+        keyCursorPath = path
+        filesGrid.positionViewAtIndex(next, GridView.Contain)
+        root.itemActivated(path, false, shiftPressed)
+        return true
+    }
+
+    /// Arrows, Home/End, Page Up/Down and typing the start of a name.
+    function handleListKey(key, text, modifiers) {
+        var shift = (modifiers & Qt.ShiftModifier) !== 0
+        var at = _indexOfPath(keyCursorPath)
+        var columns = _columns()
+        var page = Math.max(1, visibleCapacity - columns)
+        if (key === Qt.Key_Right) return moveKeyCursor(at < 0 ? 0 : at + 1, shift)
+        if (key === Qt.Key_Left) return moveKeyCursor(at < 0 ? 0 : at - 1, shift)
+        if (key === Qt.Key_Down) return moveKeyCursor(at < 0 ? 0 : at + columns, shift)
+        if (key === Qt.Key_Up) return moveKeyCursor(at < 0 ? 0 : at - columns, shift)
+        if (key === Qt.Key_Home) return moveKeyCursor(0, shift)
+        if (key === Qt.Key_End) return moveKeyCursor(itemsModel ? itemsModel.count - 1 : 0, shift)
+        if (key === Qt.Key_PageDown) return moveKeyCursor(at < 0 ? 0 : at + page, shift)
+        if (key === Qt.Key_PageUp) return moveKeyCursor(at < 0 ? 0 : at - page, shift)
+        if ((modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0
+                && text && text.length === 1 && text.trim().length === 1) {
+            typedPrefix += text.toLowerCase()
+            typedTimer.restart()
+            return jumpToPrefix(typedPrefix)
+        }
+        return false
+    }
+
+    /// The first entry whose name starts with prefix (from the cursor on, then from the top).
+    function jumpToPrefix(prefix) {
+        if (!itemsModel || itemsModel.count === 0) return false
+        var start = Math.max(0, _indexOfPath(keyCursorPath))
+        for (var n = 0; n < itemsModel.count; n++) {
+            var i = (start + n) % itemsModel.count
+            var entry = itemsModel.get(i)
+            if (entry && String(entry.name || "").toLowerCase().indexOf(prefix) === 0) {
+                return moveKeyCursor(i, false)
+            }
+        }
+        return true  // typed, nothing found: still taken
+    }
+
+    Timer { id: typedTimer; interval: 1000; onTriggered: root.typedPrefix = "" }
 
     function selectedPayloadFor(itemPath, itemIsSelected) {
         var paths = []
@@ -1791,6 +1871,11 @@ Rectangle { // Files panel
             // The mouse drags files and draws the selection box; the list scrolls by wheel and touch.
             acceptedButtons: Qt.NoButton
             model: root.itemsModel
+            // The keys of the list (handleListKey); a click into the list gives it the focus.
+            keyNavigationEnabled: false
+            Keys.onPressed: function(event) {
+                if (root.handleListKey(event.key, event.text, event.modifiers)) event.accepted = true
+            }
             cellWidth: root.itemStyle === "largeIcon"
                 ? (Math.max(120, root.iconSizeLarge + 36) + root.gridSpacing)
                 : width
@@ -1867,6 +1952,8 @@ Rectangle { // Files panel
                     && (!model.isVirtual)
                     && itemPath.length > 0
                 onActivate: function(ctrlPressed, shiftPressed) {
+                    root.keyCursorPath = itemPath
+                    filesGrid.forceActiveFocus()
                     root.itemActivated(itemPath, ctrlPressed, shiftPressed)
                 }
                 onContextMenuRequested: function(mouseX, mouseY, _ctrlPressed) {
@@ -2164,6 +2251,20 @@ Rectangle { // Files panel
         }
         MenuSeparator {}
         MenuItem {
+            objectName: "pasteItem"
+            text: qsTr("Paste")
+            onTriggered: root.pasteRequested(false)
+        }
+        MenuItem {
+            text: qsTr("Paste the same again")
+            onTriggered: root.pasteRequested(true)
+        }
+        MenuItem {
+            text: qsTr("Undo")
+            onTriggered: root.undoRequested()
+        }
+        MenuSeparator {}
+        MenuItem {
             text: qsTr("Move into New Folder")
             enabled: root.selectedPaths && root.selectedPaths.length > 1
             onTriggered: root.moveSelectedIntoNewFolderRequested(root.selectedPaths)
@@ -2259,6 +2360,28 @@ Rectangle { // Files panel
             text: qsTr("Select all")
             enabled: root.itemsModel && root.itemsModel.count > 0
             onTriggered: root.selectAllRequested()
+        }
+        MenuSeparator {}
+        MenuItem {
+            objectName: "copyItem"
+            text: qsTr("Copy")
+            enabled: root.contextTargetRealSelection.length > 0
+            onTriggered: root.copyRequested(false)
+        }
+        MenuItem {
+            objectName: "cutItem"
+            text: qsTr("Cut")
+            enabled: root.contextTargetRealSelection.length > 0
+            onTriggered: root.copyRequested(true)
+        }
+        MenuItem {
+            text: qsTr("Paste")
+            onTriggered: root.pasteRequested(false)
+        }
+        MenuItem {
+            text: qsTr("Duplicate")
+            enabled: root.contextTargetRealSelection.length > 0
+            onTriggered: root.duplicateRequested()
         }
         MenuSeparator {}
         MenuItem {

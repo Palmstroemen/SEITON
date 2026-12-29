@@ -984,6 +984,12 @@ ApplicationWindow {
             return qsTr("You may not move this.")
         case "invalid_path":
             return qsTr("This is no valid path.")
+        case "copy_failed":
+            return qsTr("Copy failed.")
+        case "replace_failed":
+            return qsTr("The entry already there could not be put into the trash.")
+        case "clipboard_empty":
+            return qsTr("The Clipboard is empty.")
         default:
             return qsTr("Operation skipped.")
         }
@@ -1004,6 +1010,8 @@ ApplicationWindow {
             })
             var errors = (batch && batch.errors) ? batch.errors : []
             if (batch && batch.moved && batch.moved.length > 0) {
+                fileOps.pushUndo({ "kind": "move", "steps": batch.moved.map(function(m) {
+                    return { "kind": "moved", "from": m.source, "to": m.destination } }) })
                 followPlace(PathUtils.placeAfterMove(cwp, batch.moved))
                 refreshAfterStructureChange()
             }
@@ -1089,6 +1097,11 @@ ApplicationWindow {
         }
         var sources = _decodeDragPayload(sourcePath)
         if (!sources || sources.length === 0) {
+            return
+        }
+        // Ctrl held while dropping copies, as in every file manager.
+        if (typeof backend.ctrlHeld === "function" && backend.ctrlHeld()) {
+            fileOps.copyTo(sources, resolvedTarget)
             return
         }
         // Folders are asked about only when Setup says so (General/askBeforeMove, off by default).
@@ -1404,6 +1417,11 @@ ApplicationWindow {
 
     function performDeleteEntries(paths) {
         var result = backend.deleteEntries(paths || [])
+        if (result && result.trashed) {
+            // Only what lies in a project trash can come back; the desktop's trash is its own.
+            fileOps.pushUndo({ "kind": "delete", "steps": result.trashed.filter(function(t) { return t.name })
+                .map(function(t) { return { "kind": "delete", "source": t.source, "name": t.name } }) })
+        }
         var deleted = (result && result.deleted) ? result.deleted.length : 0
         var errors = (result && result.errors) ? result.errors.length : 0
         followPlace(PathUtils.placeAfterRemoval(cwp, (result && result.deleted) ? result.deleted : []))
@@ -2317,6 +2335,67 @@ ApplicationWindow {
         return parents.slice(Math.max(0, parents.length - maxVerticalParents))
     }
 
+    /// A step Ctrl+Z can take back (FileOps): dialogs report theirs here.
+    function pushUndo(step) { fileOps.pushUndo(step) }
+
+    /// Open a folder in the files panel: the double click, Enter and the folder above.
+    function goIntoFolder(targetPath) {
+        show_FilesPanel()
+        // With a lens on: a folder of the department makes the lens sharper; any
+        // other (the fallback shows the project's folders) takes it off to go there.
+        if (window.lensOn) {
+            if (lensRequest("look_at", { "path": targetPath })) return
+            lensRequest("take_off")
+        }
+        setCwp(targetPath, "filesPane.navigationRequested")
+        commitCTD(targetPath)
+        clearSearchAfterNavigate()
+    }
+
+    /// Enter: one folder is opened, files are opened each with its program.
+    function openSelection() {
+        var picked = selectedEntryPaths || []
+        if (picked.length === 1 && hasBackend() && backend.isDir(picked[0])) {
+            goIntoFolder(picked[0])
+            return
+        }
+        for (var i = 0; i < picked.length; i++) {
+            if (!(hasBackend() && backend.isDir(picked[i]))) openFilePath(picked[i])
+        }
+    }
+
+    // Keys of the file browser (Designdocument File browser.md, step 1). They rest while one
+    // types in a field, renames, or the setup is turned to the front.
+    readonly property bool typingText: activeFocusItem !== null && activeFocusItem !== undefined
+        && activeFocusItem.cursorPosition !== undefined
+    readonly property bool fileKeysFree: !typingText && !renameActive && !setupShown
+    Shortcut { sequences: [StandardKey.Copy]; enabled: window.fileKeysFree; onActivated: fileOps.copySelection(false) }
+    Shortcut { sequences: [StandardKey.Cut]; enabled: window.fileKeysFree; onActivated: fileOps.copySelection(true) }
+    Shortcut { sequences: [StandardKey.Paste]; enabled: window.fileKeysFree; onActivated: fileOps.paste(false) }
+    Shortcut { sequences: ["Ctrl+Shift+V"]; enabled: window.fileKeysFree; onActivated: fileOps.paste(true) }
+    Shortcut { sequences: ["Ctrl+D"]; enabled: window.fileKeysFree; onActivated: fileOps.duplicateSelection() }
+    Shortcut { sequences: [StandardKey.Undo]; enabled: window.fileKeysFree; onActivated: fileOps.undo() }
+    Shortcut {
+        sequences: [StandardKey.Delete]
+        enabled: window.fileKeysFree
+        onActivated: if ((selectedEntryPaths || []).length > 0) requestDeleteEntries(selectedEntryPaths)
+    }
+    Shortcut { sequences: [StandardKey.SelectAll]; enabled: window.fileKeysFree; onActivated: selectAllVisibleEntries() }
+    Shortcut {
+        sequences: ["Backspace", "Alt+Up"]
+        enabled: window.fileKeysFree
+        onActivated: {
+            var here = PathUtils.trimTrailingSlash(PathUtils.normalizeFsPath(currentFilesPath()))
+            var up = parentOfPath(here)
+            if (up && up.length > 0 && up !== here) goIntoFolder(up)
+        }
+    }
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: window.fileKeysFree && (selectedEntryPaths || []).length > 0
+        onActivated: openSelection()
+    }
+
     // F2 renames the entries selected in the FilesPanel (folders in the browser rows: hold
     // the mouse button, or right click).
     Shortcut {
@@ -2372,6 +2451,7 @@ ApplicationWindow {
             if (success) newPath = newPathResult
         }
         if (success) {
+            fileOps.pushUndo({ "kind": "rename", "steps": [{ "kind": "renamed", "from": renameTargetPath, "to": newPath }] })
             if (cwp === renameTargetPath || cwp.indexOf(renameTargetPath + "/") === 0) {
                 cwp = newPath + cwp.slice(renameTargetPath.length)
             }
@@ -2795,6 +2875,13 @@ ApplicationWindow {
     MoveSelectedFoldersDialog { id: moveSelectedFoldersDialog; window: window }
 
     RenameEntryDialog { id: renameEntryDialog; window: window }
+    // Copy, cut, paste, duplicate, undo (Designdocument File browser.md, step 1).
+    FileOps {
+        id: fileOps
+        window: window
+        parent: window.contentItem
+        api: window.hasBackend() ? backend : null
+    }
     ProjectRemoveDialog { id: projectRemoveDialog; window: window }
     RenderNoteDialog { id: renderNoteDialog; window: window }
     TrashDialog {
@@ -3639,6 +3726,10 @@ ApplicationWindow {
             onRenameRequested: function(paths) { requestRenameEntries(paths) }
             onDeleteRequested: function(paths) { requestDeleteEntries(paths) }
             onSelectAllRequested: selectAllVisibleEntries()
+            onCopyRequested: function(cut) { fileOps.copySelection(cut) }
+            onPasteRequested: function(again) { fileOps.paste(again) }
+            onDuplicateRequested: fileOps.duplicateSelection()
+            onUndoRequested: fileOps.undo()
             onNavigationRequested: function(path, gesture, source) {
                 if (gesture !== "double" || source !== "filesPanel") return
                 var targetPath = String(path || "").trim()
@@ -3650,9 +3741,7 @@ ApplicationWindow {
                     if (lensRequest("look_at", { "path": targetPath })) return
                     lensRequest("take_off")
                 }
-                setCwp(targetPath, "filesPane.navigationRequested")
-                commitCTD(targetPath)
-                clearSearchAfterNavigate()
+                window.goIntoFolder(targetPath)
             }
             onFolderActivated: function(name) {
                 show_FilesPanel()

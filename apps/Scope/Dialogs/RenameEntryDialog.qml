@@ -37,6 +37,7 @@ Dialog {
             window.pendingRenameName = ""
             return
         }
+        window.pushUndo({ "kind": "rename", "steps": [{ "kind": "renamed", "from": window.pendingRenamePath, "to": renamed }] })
         window.followPlace(PathUtils.placeAfterMove(window.cwp, [{ source: window.pendingRenamePath, destination: renamed }]))
         window.selectedEntryPaths = [renamed]
         window.updateFiles()

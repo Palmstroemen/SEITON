@@ -33,6 +33,7 @@ from core.identity import acl_user_for, claim_person, claimable_people
 from core.project_unmake import ProjectHasOwnSettings, can_unmake, unmake_project
 from core.xray import xray_listing
 from core import trash
+from core.scope_transfer import Transfers
 from core.project import find_config_in_parents
 from core.acl_enforcement import ACLCheckRequest, ACLCheckResult, ACLEnforcementService, configured_mode
 from core.desk import DeskConfig
@@ -366,7 +367,7 @@ class FileEntryWithOptionalEmbryo(FileEntry, total=False):
     folderSizeBytes: int
 
 
-class ScopeApi:
+class ScopeApi(Transfers):
     FOLDER_TYPE_NORMAL = 0
     FOLDER_TYPE_BORN = 1
     FOLDER_TYPE_EMBRYO = 2
@@ -2767,7 +2768,7 @@ class ScopeApi:
         return stems[0] if stems else ""
 
     def delete_entries(self, paths: List[str]) -> Dict[str, Any]:
-        result: Dict[str, Any] = {"ok": True, "deleted": [], "errors": [], "reabsorbed": []}
+        result: Dict[str, Any] = {"ok": True, "deleted": [], "errors": [], "reabsorbed": [], "trashed": []}
         emptied: List[Path] = []
         for source, key, duplicate, invalid in self._iter_unique_sources(paths):
             if invalid:
@@ -2786,9 +2787,11 @@ class ScopeApi:
             # projects into the system trash. Nothing is removed for good here.
             try:
                 if trash.project_trash_root(source) is not None:
-                    trash.move_to_trash(source, deleted_by=self._acl_user_at(source))
+                    entry = trash.move_to_trash(source, deleted_by=self._acl_user_at(source))
+                    result["trashed"].append({"source": key, "name": entry.name})
                 else:
                     _move_to_system_trash(source)
+                    result["trashed"].append({"source": key, "name": ""})  # no undo there
                 result["deleted"].append(key)
                 emptied.append(source.parent)
             except Exception:

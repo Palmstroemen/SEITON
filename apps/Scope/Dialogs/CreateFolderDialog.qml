@@ -46,6 +46,7 @@ Dialog {
             window.pendingCreateFolderTargetPath = ""
             return
         }
+        window.pushUndo({ "kind": "new_folder", "steps": [{ "kind": "new_folder", "path": createdPath }] })
         window.updateSubProjects()
         window.updateTemplates()
         window.standardFolders = window.listTemplates(window.templatesListingPath())

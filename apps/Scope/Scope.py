@@ -58,8 +58,10 @@ from daemon.lens_link import LensLink
 
 try:  # imported as apps.Scope.Scope (tests) or run as a script (python3 apps/Scope/Scope.py)
     from .window_icon import refresh_menu_icon, scope_icon
+    from .transfers import TransferRunner
 except ImportError:
     from window_icon import refresh_menu_icon, scope_icon
+    from transfers import TransferRunner
 
 
 class DropDebugFilter(QObject):
@@ -299,6 +301,10 @@ class Backend(QObject):
     # The folder the FilesPanel shows was changed by another program (a file named, made or
     # deleted there): its list is to be read again.
     shownFolderChanged = Signal(str)
+    # Copy, cut, paste in the background (apps/Scope/transfers.py): (id, files done, files in
+    # all, bytes done, bytes in all) and (id, result).
+    transferProgress = Signal(int, int, int, "qlonglong", "qlonglong")
+    transferDone = Signal(int, "QVariantMap")
     # FilesPanel views: tiles and list.
     FILES_VIEW_STYLES = ("largeIcon", "smallIcon")
     # List view columns right of the name (ids as in apps/Scope/js/FormatUtils.js).
@@ -373,6 +379,9 @@ class Backend(QObject):
         # for tests).
         self._lens_link = LensLink(self._api, start_daemon=getenv("SCOPE_START_DAEMON", "1") != "0")
         self._projects_root = self._lens_link.projects_root
+        self._transfers = TransferRunner(self._api, self)
+        self._transfers.progress.connect(self.transferProgress)
+        self._transfers.done.connect(self._on_transfer_done)
 
     @Slot(str, bool, bool, result="QVariantList")
     def listChildren(self, path: str, includeEmbryos: bool, showHidden: bool = False):
@@ -421,6 +430,57 @@ class Backend(QObject):
         result = self._api.move_entries(cleaned, targetDir)
         self._invalidate_reabsorbed(result)
         return result
+
+    # --- copy, cut, paste, undo ("Designdocument File browser.md", step 1) ---------------
+
+    @Slot(str, "QVariantMap", result=int)
+    def startTransfer(self, kind: str, args) -> int:
+        """kind: clip_copy, clip_cut, paste, copy, move, duplicate; 0 when refused."""
+        return self._transfers.start(str(kind or ""), dict(args or {}))
+
+    @Slot(result=bool)
+    def ctrlHeld(self) -> bool:
+        """Whether Ctrl is held now (a drop with Ctrl copies)."""
+        return bool(QGuiApplication.queryKeyboardModifiers() & Qt.ControlModifier)
+
+    @Slot(int)
+    def cancelTransfer(self, job: int) -> None:
+        self._transfers.cancel(job)
+
+    @Slot("QVariantList", str, result="QVariantList")
+    def transferConflicts(self, sources, targetDir: str):
+        cleaned = [str(item or "").strip() for item in (sources or []) if str(item or "").strip()]
+        return self._api.transfer_conflicts(cleaned, targetDir)
+
+    @Slot(str, result="QVariantList")
+    def clipBatches(self, clipDir: str):
+        return self._api.clip_batches(clipDir) if clipDir else []
+
+    @Slot(str)
+    def clipAge(self, clipDir: str) -> None:
+        if clipDir:
+            self._api.clip_age(clipDir)
+
+    @Slot(result="QVariantMap")
+    def foreignClipboard(self):
+        return self._transfers.foreign_clipboard()
+
+    @Slot("QVariantMap", result="QVariantMap")
+    def undoStep(self, step):
+        result = self._api.undo(dict(step or {}))
+        for part in result["done"] + result["failed"]:
+            for key in ("path", "from", "to", "source"):
+                if part.get(key):
+                    self.invalidateEntries(str(Path(part[key]).parent))
+        return result
+
+    def _on_transfer_done(self, job: int, result) -> None:
+        self._invalidate_reabsorbed(result)
+        for item in (result or {}).get("done") or []:
+            for key in ("source", "destination"):
+                if item.get(key):
+                    self.invalidateEntries(str(Path(item[key]).parent))
+        self.transferDone.emit(job, result)
 
     @Slot(str, bool, result="QVariantList")
     def listEntries(self, path: str, showHidden: bool = False):

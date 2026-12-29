@@ -29,7 +29,7 @@ def test_delete_entries_contract_has_stable_keys(tmp_path):
     api = ScopeApi(str(root))
     report = api.delete_entries([str(src)])
 
-    assert set(report.keys()) == {"ok", "deleted", "errors", "reabsorbed"}
+    assert set(report.keys()) == {"ok", "deleted", "errors", "reabsorbed", "trashed"}
     assert isinstance(report["ok"], bool)
     assert isinstance(report["deleted"], list)
     assert isinstance(report["errors"], list)
