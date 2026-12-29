@@ -1107,6 +1107,20 @@ class Backend(QObject):
     def openWith(self, path: str, command: str) -> bool:
         return self._api.open_with(path, command)
 
+    @Slot(str, result="QVariantMap")
+    def appsForEntry(self, path: str) -> dict:
+        """The programs for a file's kind, the default first (core.mime_apps)."""
+        return self._api.apps_for_entry(str(path or ""))
+
+    @Slot(str, str, result="QVariantMap")
+    def openWithApp(self, path: str, desktopId: str) -> dict:
+        return self._api.open_with_app(str(path or ""), str(desktopId or ""))
+
+    @Slot(str, str, result="QVariantMap")
+    def setDefaultApp(self, path: str, desktopId: str) -> dict:
+        """The default for the file's kind, for every file browser (xdg-mime)."""
+        return self._api.set_default_app(str(path or ""), str(desktopId or ""))
+
     @Slot(result=str)
     def getStartPath(self) -> str:
         return self._api.get_start_path()

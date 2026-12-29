@@ -15,6 +15,9 @@ Dialog {
     property var contents: null   // {bytes, files, folders, complete} of a folder
     property string modeError: ""
     property bool linuxOpen: false
+    property bool appsOpen: false
+    property var apps: []
+    property string appError: ""
     /// Something in the rights changed (the listing's ACL panel recomputes).
     signal aclChanged()
 
@@ -56,6 +59,9 @@ Dialog {
         contents = null
         modeError = ""
         linuxOpen = false
+        appsOpen = false
+        apps = []
+        appError = ""
         if (found.isDir) backend.requestPropertiesSize(entryPath)
         open()
         return true
@@ -99,6 +105,18 @@ Dialog {
         var words = []
         for (var i = 0; i < (rights || []).length; i++) words.push(rightWords[rights[i]] || rights[i])
         return words.length ? words.join(", ") : qsTr("nothing")
+    }
+
+    function showApps() {
+        appsOpen = !appsOpen
+        if (appsOpen) apps = (backend.appsForEntry(path).apps || [])
+    }
+
+    function makeDefault(appId) {
+        var done = backend.setDefaultApp(path, appId)
+        appError = done.ok ? "" : qsTr("Could not make it the default.")
+        reload()
+        apps = (backend.appsForEntry(path).apps || [])
     }
 
     // The nine bits: who 0..2 (owner, group, others), what 0..2 (read, write, execute).
@@ -275,10 +293,36 @@ Dialog {
                         color: window.dialogTextStrong
                     }
                     Button {
-                        text: qsTr("Open with …")
-                        onClicked: { root.close(); window.requestOpenWith(root.path) }
+                        objectName: "changeApp"
+                        text: root.appsOpen ? qsTr("Done") : qsTr("Change …")
+                        onClicked: root.showApps()
                     }
                 }
+            }
+            // The programs for this kind, as every file browser sees them; the default
+            // set here holds for all of them (xdg-mime).
+            AppList {
+                objectName: "propertiesApps"
+                visible: root.appsOpen
+                Layout.fillWidth: true
+                window: root.window
+                apps: root.apps
+                actionText: qsTr("Make default")
+                onAction: function(appId) { root.makeDefault(appId) }
+            }
+            Label {
+                visible: root.appsOpen
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("The default holds for all %1 files, in every file browser.").arg(root.props.mime || "")
+                color: window.dialogTextMuted
+                font.pixelSize: Math.round(window.baseFont * 0.9)
+            }
+            Label {
+                objectName: "appError"
+                visible: root.appError !== ""
+                text: root.appError
+                color: window.dialogTextStrong
             }
 
             // --- owner and Linux rights, folded ----------------------------------------

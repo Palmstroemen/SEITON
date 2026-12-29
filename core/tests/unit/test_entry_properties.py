@@ -259,3 +259,66 @@ def test_folder_contents_can_be_stopped(tmp_path):
 
     assert found["complete"] is False
     assert found["files"] < 600
+
+
+# --- programs ------------------------------------------------------------------------------
+
+def _apps(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    (data / "applications").mkdir(parents=True)
+    (data / "applications" / "writer.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Writer\nExec=writer %f\nMimeType=text/markdown;\n")
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(tmp_path / "none"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "none"))
+    # without the system's mime database xdg-mime cannot tell; the kind is not the point here
+    monkeypatch.setattr(ep, "mime_type", lambda path, run=None: "text/markdown")
+
+
+def test_open_with_a_program_runs_its_exec_line(tmp_path, monkeypatch):
+    _apps(tmp_path, monkeypatch)
+    note = tmp_path / "a.md"
+    note.write_text("x")
+    started = []
+    monkeypatch.setattr(ScopeApi, "_spawn", staticmethod(started.append))
+
+    api = ScopeApi(str(tmp_path))
+    assert api.open_with_app(str(note), "writer.desktop") == {"ok": True, "reason": ""}
+    assert started == [["writer", str(note)]]
+    assert api.open_with_app(str(note), "nope.desktop")["reason"] == "unknown"
+
+
+def test_open_with_needs_the_right_to_read(tmp_path, monkeypatch):
+    _apps(tmp_path, monkeypatch)
+    root = tmp_path / "lab"
+    (root / "HR").mkdir(parents=True)
+    note = root / "HR" / "a.md"
+    note.write_text("x")
+    started = []
+    monkeypatch.setattr(ScopeApi, "_spawn", staticmethod(started.append))
+    policy = ACLPolicy(roles={"finance"},
+                       permissions={"finance": [PermissionRule(path="/Finanz/**", rights={"read"})]},
+                       users={"bertha": {"finance"}})
+    api = ScopeApi(str(root))
+    api.set_acl_enforcement(ACLEnforcementService(ACLAuthorizer(policy, backend="legacy"), mode="enforce"),
+                            user="bertha")
+
+    assert api.open_with_app(str(note), "writer.desktop")["reason"] == "permission"
+    assert started == []
+
+
+def test_programs_for_a_file_and_setting_the_default(tmp_path, monkeypatch):
+    _apps(tmp_path, monkeypatch)
+    note = tmp_path / "a.md"
+    note.write_text("x")
+    asked = []
+    monkeypatch.setattr("core.mime_apps.set_default", lambda mime, app: asked.append((mime, app)) or True)
+
+    api = ScopeApi(str(tmp_path))
+    found = api.apps_for_entry(str(note))
+    assert found["mime"] == "text/markdown"
+    assert [a["id"] for a in found["apps"]] == ["writer.desktop"]
+    assert api.set_default_app(str(note), "writer.desktop") == {"ok": True, "reason": "", "mime": "text/markdown"}
+    assert asked == [("text/markdown", "writer.desktop")]
+    assert api.set_default_app(str(note), "nope.desktop")["reason"] == "unknown"

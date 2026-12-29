@@ -138,9 +138,18 @@ As built:
   (their rights are per folder), persons everywhere (`AclPersonDialog`, whole project).
   A folder is counted in the background (`Backend.requestPropertiesSize`,
   `propertiesSizeReady`); closing the dialog stops the count.
-- The default program is shown; "Open with …" opens `OpenWithDialog` for this one time.
-  Setting a new system default (`xdg-mime default`) is left for later: it needs a list of
-  programs to choose from, which `OpenWithDialog` (a command line) does not have.
+- Programs (`core/mime_apps.py`, added 2026-12-29): the list is the system's, shared by
+  every file browser (freedesktop): the `.desktop` files with their `MimeType=`, the
+  associations of all `mimeapps.list` (added, removed), related kinds from the mime
+  database's `subclasses` (Markdown is also plain text: text editors come after the
+  Markdown programs), entries with `NoDisplay` left out unless they are the default. The
+  default comes from `xdg-mime query default` and is set with `xdg-mime default`, which
+  writes `~/.config/mimeapps.list` as Nemo and Nautilus do, so all file browsers agree.
+  Programs with `Terminal=true` start in `x-terminal-emulator`.
+  - In the properties: "Change …" lists the programs, each with "Make default".
+  - `OpenWithDialog` lists the same programs (the default picked), with "Always open …
+    files with it"; a command of one's own is still possible below. Opening needs the
+    right to read the file (`ScopeApi.open_with_app`).
 - Not yet: properties from the folder tree's menu, and of several entries at once.
 
 At the top, what SEITON says: who may do what here (read from the ACLs, with buttons to

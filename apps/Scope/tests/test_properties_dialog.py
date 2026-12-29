@@ -46,6 +46,19 @@ class FakeBackend(QObject):
     def cancelPropertiesSize(self):
         pass
 
+    @Slot(str, result="QVariantMap")
+    def appsForEntry(self, path):
+        default = self.props["defaultApp"]["id"]
+        return {"ok": True, "mime": "text/markdown", "apps": [
+            {"id": i, "name": n, "icon": "", "isDefault": i == default, "fits": "exact"}
+            for i, n in (("x.desktop", "Writer"), ("y.desktop", "Editor"))]}
+
+    @Slot(str, str, result="QVariantMap")
+    def setDefaultApp(self, path, app):
+        self.defaults = getattr(self, "defaults", []) + [app]
+        self.props["defaultApp"] = {"id": app, "name": {"x.desktop": "Writer", "y.desktop": "Editor"}[app]}
+        return {"ok": True, "reason": "", "mime": "text/markdown"}
+
 
 def _props(**over):
     base = {
@@ -154,3 +167,14 @@ def test_a_drive_without_linux_rights_says_so(tmp_path):
     _root, dialog, _backend = _open(tmp_path, _props(linuxRights=False, fsType="vfat"))
     assert _text(dialog, "noLinuxRights") == "This drive has no Linux rights."
     assert _find(dialog, "modeTable").property("visible") is False
+
+
+def test_another_program_becomes_the_default(tmp_path):
+    _root, dialog, backend = _open(tmp_path, _props())
+    QMetaObject.invokeMethod(dialog, "showApps")
+    QTest.qWait(10)
+    assert _find(dialog, "propertiesApps").property("visible") is True
+    QMetaObject.invokeMethod(dialog, "makeDefault", Q_ARG("QVariant", "y.desktop"))
+    QTest.qWait(10)
+    assert backend.defaults == ["y.desktop"]
+    assert _text(dialog, "defaultApp") == "Editor"

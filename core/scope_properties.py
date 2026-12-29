@@ -4,6 +4,8 @@ of core.scope_api.ScopeApi: the facts come from core.entry_properties, what SEIT
 (project, tags, who may do what) from the ACL view and the folder tags.
 
 - Shown only where the folder the entry lies in may be read (as its listing).
+- Programs: those the freedesktop lists name for the entry's kind (core.mime_apps), the same
+  every file browser shows; "as default" writes them with xdg-mime, so all agree.
 - The Linux rights change only for the owner, never as root, only where the ACLs allow
   writing the entry, and not on drives without Linux rights (FAT, NTFS, network shares).
 """
@@ -11,10 +13,11 @@ from __future__ import annotations
 
 import os
 import stat
+import subprocess
 from pathlib import Path
 from typing import Any, Dict
 
-from core import entry_properties
+from core import entry_properties, mime_apps
 from core.acl_view import ACLView, RIGHTS_ORDER
 
 
@@ -71,6 +74,53 @@ class Properties:
         if now & 0o777 != int(mode) & 0o777:
             return {"ok": False, "reason": "no_linux_rights"}  # the drive ignored it
         return {"ok": True, "reason": "", "mode": now & 0o777, "modeText": entry_properties.mode_text(now)}
+
+    # --- programs --------------------------------------------------------------------------
+
+    def apps_for_entry(self, path: str) -> Dict[str, Any]:
+        """{ok, mime, apps: [{id, name, icon, isDefault, fits}]} for a file (core.mime_apps)."""
+        target = Path(path).expanduser().absolute()
+        if not target.is_file():
+            return {"ok": False, "reason": "missing", "mime": "", "apps": []}
+        mime = entry_properties.mime_type(target)
+        return {"ok": True, "reason": "", "mime": mime, "apps": mime_apps.apps_for(mime)}
+
+    def open_with_app(self, path: str, desktop_id: str) -> Dict[str, Any]:
+        """Open the file at path with the program desktop_id: {ok, reason}; reason missing,
+        permission (the ACLs do not allow reading), unknown (no such program), failed."""
+        target = Path(path).expanduser().absolute()
+        if not target.is_file():
+            return {"ok": False, "reason": "missing"}
+        probe = self._acl_probe("read", target)
+        if probe is not None and probe.enforced and not probe.allowed:
+            return {"ok": False, "reason": "permission"}
+        entry = mime_apps.desktop_entries().get(str(desktop_id or ""))
+        argv = mime_apps.command_for(entry, target) if entry else []
+        if not argv:
+            return {"ok": False, "reason": "unknown"}
+        try:
+            self._spawn(argv)
+        except OSError:
+            return {"ok": False, "reason": "failed"}
+        return {"ok": True, "reason": ""}
+
+    def set_default_app(self, path: str, desktop_id: str) -> Dict[str, Any]:
+        """Make desktop_id the default program for the kind of the file at path, for every
+        file browser (xdg-mime): {ok, reason, mime}."""
+        target = Path(path).expanduser().absolute()
+        if not target.is_file():
+            return {"ok": False, "reason": "missing", "mime": ""}
+        mime = entry_properties.mime_type(target)
+        if str(desktop_id or "") not in mime_apps.desktop_entries():
+            return {"ok": False, "reason": "unknown", "mime": mime}
+        ok = mime_apps.set_default(mime, str(desktop_id))
+        return {"ok": ok, "reason": "" if ok else "failed", "mime": mime}
+
+    @staticmethod
+    def _spawn(argv) -> None:
+        """A program of its own: not a child Scope waits for, nor one that ends with it."""
+        subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # --- helpers ---------------------------------------------------------------------------
 

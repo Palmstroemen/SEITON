@@ -208,6 +208,19 @@
     </message>
 </context>
 <context>
+    <name>AppList</name>
+    <message>
+        <location filename="../Dialogs/AppList.qml" line="51"/>
+        <source>default</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/AppList.qml" line="70"/>
+        <source>The system knows no program for this kind of file.</source>
+        <translation>Das System kennt kein Programm für diese Art Datei.</translation>
+    </message>
+</context>
+<context>
     <name>BatchRenameDialog</name>
     <message>
         <location filename="../Dialogs/BatchRenameDialog.qml" line="7"/>
@@ -915,39 +928,50 @@ Fehlgeschlagen: %3</translation>
 <context>
     <name>OpenWithDialog</name>
     <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="8"/>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="13"/>
         <source>Open with ...</source>
         <translation>Öffnen mit ...</translation>
     </message>
     <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="25"/>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="37"/>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
     <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="26"/>
-        <source>Cancel</source>
-        <translation>Abbrechen</translation>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="47"/>
+        <source>Could not make it the default.</source>
+        <translation>Es ließ sich nicht als Standard festlegen.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="33"/>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="52"/>
+        <source>The rights of this project do not allow opening it.</source>
+        <translation>Die Rechte dieses Projekts erlauben nicht, das zu öffnen.</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="70"/>
+        <source>Open “%1” with:</source>
+        <translation>„%1“ öffnen mit:</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="86"/>
+        <source>Always open %1 files with it</source>
+        <translation>%1-Dateien immer damit öffnen</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="89"/>
+        <source>Or a command of your own:</source>
+        <translation>Oder ein eigener Befehl:</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="43"/>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="53"/>
         <source>Could not open the file with the chosen program.</source>
         <translation>Konnte Datei nicht mit dem gewählten Programm öffnen.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="41"/>
-        <source>Program command for &quot;%1&quot;:</source>
-        <translation>Programmkommando für &quot;%1&quot;:</translation>
-    </message>
-    <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="49"/>
+        <location filename="../Dialogs/OpenWithDialog.qml" line="96"/>
         <source>e.g. code, kate, libreoffice</source>
         <translation>z.B. code, kate, libreoffice</translation>
-    </message>
-    <message>
-        <location filename="../Dialogs/OpenWithDialog.qml" line="69"/>
-        <source>Quick choices:</source>
-        <translation>Schnellwahl:</translation>
     </message>
 </context>
 <context>
@@ -976,217 +1000,233 @@ Fehlgeschlagen: %3</translation>
 <context>
     <name>PropertiesDialog</name>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="22"/>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="314"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="25"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="358"/>
         <source>read</source>
         <translation>lesen</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="23"/>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="315"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="26"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="359"/>
         <source>write</source>
         <translation>schreiben</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="24"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="27"/>
         <source>execute</source>
         <translation>ausführen</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="25"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="28"/>
         <source>change rights</source>
         <translation>Rechte ändern</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="26"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="29"/>
         <source>delete</source>
         <translation>löschen</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="50"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="53"/>
         <source>You may not look at this here.</source>
         <translation>Das darfst du hier nicht ansehen.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="51"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="54"/>
         <source>This is no longer there.</source>
         <translation>Das ist nicht mehr da.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="79"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="85"/>
         <source>Link</source>
         <translation>Verknüpfung</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="81"/>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="145"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="87"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="163"/>
         <source>Project</source>
         <translation>Projekt</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="81"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="87"/>
         <source>Folder</source>
         <translation>Ordner</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="87"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="93"/>
         <source>counting …</source>
         <translation>wird gezählt …</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="88"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="94"/>
         <source>%1 – %2 files, %3 folders</source>
         <translation>%1 – %2 Dateien, %3 Ordner</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="90"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="96"/>
         <source>at least %1</source>
         <translation>mindestens %1</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="94"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="100"/>
         <source>not known</source>
         <translation>unbekannt</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="101"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="107"/>
         <source>nothing</source>
         <translation>nichts</translation>
     </message>
     <message>
         <location filename="../Dialogs/PropertiesDialog.qml" line="117"/>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="349"/>
+        <source>Could not make it the default.</source>
+        <translation>Es ließ sich nicht als Standard festlegen.</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="135"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="393"/>
         <source>Only the owner may change this.</source>
         <translation>Nur der Eigentümer darf das ändern.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="118"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="136"/>
         <source>The rights of this project do not allow it.</source>
         <translation>Die Rechte dieses Projekts erlauben das nicht.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="119"/>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="305"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="137"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="349"/>
         <source>This drive has no Linux rights.</source>
         <translation>Dieses Laufwerk hat keine Linux-Rechte.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="120"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="138"/>
         <source>Could not change the rights.</source>
         <translation>Die Rechte ließen sich nicht ändern.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="153"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="171"/>
         <source>Tags</source>
         <translation>Tags</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="162"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="180"/>
         <source>You may</source>
         <translation>Du darfst</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="178"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="196"/>
         <source>Who may do what here</source>
         <translation>Wer hier was darf</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="188"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="206"/>
         <source>%1 (group)</source>
         <translation>%1 (Gruppe)</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="203"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="221"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="297"/>
         <source>Change …</source>
         <translation>Ändern …</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="215"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="233"/>
         <source>Nobody has rights here.</source>
         <translation>Hier hat niemand Rechte.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="233"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="251"/>
         <source>Type</source>
         <translation>Art</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="235"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="253"/>
         <source>Points to</source>
         <translation>Zeigt auf</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="243"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="261"/>
         <source>Size</source>
         <translation>Größe</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="252"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="270"/>
         <source>Created</source>
         <translation>Erstellt</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="254"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="272"/>
         <source>Modified</source>
         <translation>Geändert</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="256"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="274"/>
         <source>Location</source>
         <translation>Ort</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="264"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="282"/>
         <source>Opens with</source>
         <translation>Öffnet mit</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="274"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="292"/>
         <source>no program set</source>
         <translation>kein Programm festgelegt</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="278"/>
-        <source>Open with …</source>
-        <translation>Öffnen mit …</translation>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="297"/>
+        <source>Done</source>
+        <translation>Fertig</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="288"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="310"/>
+        <source>Make default</source>
+        <translation>Als Standard</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="317"/>
+        <source>The default holds for all %1 files, in every file browser.</source>
+        <translation>Der Standard gilt für alle %1-Dateien, in jedem Dateibrowser.</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="332"/>
         <source>Owner and Linux rights</source>
         <translation>Eigentümer und Linux-Rechte</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="296"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="340"/>
         <source>Owner: %1   Group: %2</source>
         <translation>Eigentümer: %1   Gruppe: %2</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="304"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="348"/>
         <source>A link has no rights of its own.</source>
         <translation>Eine Verknüpfung hat keine eigenen Rechte.</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="319"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="363"/>
         <source>enter</source>
         <translation>betreten</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="319"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="363"/>
         <source>run</source>
         <translation>ausführen</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="323"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="367"/>
         <source>Owner</source>
         <translation>Eigentümer</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="323"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="367"/>
         <source>Group</source>
         <translation>Gruppe</translation>
     </message>
     <message>
-        <location filename="../Dialogs/PropertiesDialog.qml" line="323"/>
+        <location filename="../Dialogs/PropertiesDialog.qml" line="367"/>
         <source>Others</source>
         <translation>Andere</translation>
     </message>
