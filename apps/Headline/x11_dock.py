@@ -3,15 +3,27 @@
 The window says it is a dock (`_NET_WM_WINDOW_TYPE_DOCK`): no frame, on every workspace, above
 the others, as a panel. While it is always there it keeps its room with a strut
 (`_NET_WM_STRUT_PARTIAL`, and `_NET_WM_STRUT` for older window managers): maximised windows stop
-below it. While it hides itself it keeps none. Wayland has no such properties (layer-shell,
-later).
+below it. While it hides itself it keeps none. Wayland has no such properties; there the
+Headline runs on XWayland (`xcb_under_wayland`) until it has a layer-shell surface.
 """
 
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import List, Mapping, Optional, Tuple
 
 Rect = Tuple[int, int, int, int]
+
+
+def xcb_under_wayland(env: Mapping[str, str]) -> bool:
+    """Whether the Headline should ask Qt for XWayland (QT_QPA_PLATFORM=xcb): in a Wayland session
+    with an X display beside it, when nobody chose a platform. Native on Wayland it is a plain
+    window, shown as a thin line in the middle and in the window list (KWin, Cinnamon 6.8, 2026-12);
+    the layer-shell it would need, LayerShellQt, is built against the system's Qt and refused by
+    the Qt of PySide6. Its idle notice keeps its own Wayland connection (core/wayland_idle.py)."""
+    if env.get("QT_QPA_PLATFORM"):
+        return False
+    wayland = env.get("XDG_SESSION_TYPE") == "wayland" or bool(env.get("WAYLAND_DISPLAY"))
+    return wayland and bool(env.get("DISPLAY"))
 
 
 def strut(screen: Rect, height: int) -> List[int]:

@@ -12,6 +12,7 @@ its own settings (SettingsWindow.qml). One Headline per user (apps/Headline/inst
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -376,6 +377,8 @@ def main(argv: Optional[list] = None) -> int:
     if instance.hand_over(name, request or {"panel": None}):
         return 0
     start = last_place.start(place, start_place)  # without a place: where it was last
+    if x11_dock.xcb_under_wayland(os.environ):
+        os.environ["QT_QPA_PLATFORM"] = "xcb"  # at the top edge as a dock, not mid-screen
     app = QGuiApplication([sys.argv[0]])
     app.setApplicationName("Headline")
     app.setWindowIcon(seiton_icon())

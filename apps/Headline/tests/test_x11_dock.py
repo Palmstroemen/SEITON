@@ -69,3 +69,20 @@ def test_scaled_the_strut_is_in_device_pixels():
     assert device_strut((0, 0, 1920, 1080), 30, 2.0) == strut((0, 0, 3840, 2160), 60)
     assert device_strut((3840, 0, 1280, 720), 30, 1.5) == strut((3840, 0, 1920, 1080), 45)
     assert device_strut((0, 0, 1920, 1080), 30, 1.0) == strut((0, 0, 1920, 1080), 30)
+
+
+def test_under_wayland_with_an_x_display_it_asks_for_xwayland():
+    # 2026-12: natively on Wayland (KWin, Cinnamon 6.8) the line was a plain window mid-screen.
+    from apps.Headline.x11_dock import xcb_under_wayland
+    assert xcb_under_wayland({"XDG_SESSION_TYPE": "wayland", "DISPLAY": ":0"})
+    assert xcb_under_wayland({"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":1"})
+
+
+def test_on_x11_without_x_or_with_a_chosen_platform_it_leaves_qt_alone():
+    from apps.Headline.x11_dock import xcb_under_wayland
+    assert not xcb_under_wayland({"XDG_SESSION_TYPE": "x11", "DISPLAY": ":0"})
+    assert not xcb_under_wayland({"XDG_SESSION_TYPE": "wayland", "WAYLAND_DISPLAY": "wayland-0"})
+    assert not xcb_under_wayland({"XDG_SESSION_TYPE": "wayland", "DISPLAY": ":0",
+                                  "QT_QPA_PLATFORM": "wayland"})
+    assert not xcb_under_wayland({"XDG_SESSION_TYPE": "wayland", "DISPLAY": ":0",
+                                  "QT_QPA_PLATFORM": "offscreen"})
