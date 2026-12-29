@@ -99,8 +99,16 @@ def test_the_line_shows_the_cwd_and_the_standard_folders(started):
     assert _find(engine, "cwdButton").property("label") == "Musikstudio"
     labels = [o.property("label") for o in _all(engine, "standardFolder")]
     assert labels == ["01_Info", "02_Planung", "03_Recht", "04_Finanz", "05_Material", "06_Fotos"]
-    pale = {o.property("label"): o.property("opacity") for o in _all(engine, "standardFolder")}
+    pale = {o.property("label"): o.property("fillColor").alphaF() for o in _all(engine, "standardFolder")}
     assert pale["01_Info"] == 1.0 and pale["04_Finanz"] < 1.0  # born, suggested
+
+
+def test_a_pale_folder_s_name_is_less_pale_than_its_pill(started):
+    # 2026-12-29: faded as a whole, the embryos' names were hardly legible in the dark.
+    _settle(started["app"])
+    [finanz] = [o for o in _all(started, "standardFolder") if o.property("label") == "04_Finanz"]
+    pill, name = finanz.property("fillColor").alphaF(), finanz.property("textColor").alphaF()
+    assert finanz.property("opacity") == 1.0 and pill < name < 1.0
 
 
 def test_what_does_not_fit_goes_behind_more(started):
@@ -560,7 +568,7 @@ def test_a_file_dropped_onto_a_pale_folder_in_the_line_bears_it(world, started):
     _settle(started["app"])
     assert (world["studio"] / "04_Finanz" / "Rechnung.pdf").is_file() and not note.exists()
     [finanz] = [o for o in _all(started, "standardFolder") if o.property("label") == "04_Finanz"]
-    assert finanz.property("opacity") == 1.0  # born now
+    assert finanz.property("fillColor").alphaF() == 1.0  # born now
 
 
 def test_a_folder_dropped_moves_without_asking_by_default(world, started):

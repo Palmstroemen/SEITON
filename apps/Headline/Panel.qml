@@ -30,6 +30,13 @@ Window {
     function stopSearch() { searching = false }
     property var theme: ({})
     property real embryoOpacity: 0.4
+    // An embryo's pill pale, its name less so: faded as a whole, the name was hardly legible in
+    // the dark (2026-12-29). Its colours carry the paleness (as in Scope's FolderBrowser).
+    readonly property real embryoTextOpacity: embryoOpacity + (1 - embryoOpacity) * 0.5
+    function faded(value, alpha) {
+        var c = Qt.lighter(value, 1.0)
+        return Qt.rgba(c.r, c.g, c.b, alpha)
+    }
     // The line's counting (main.qml): a widget's counter to the second, as in the line.
     property var counted: null
     signal dropped(string payload, string path)  // something dropped onto one of its folders (H9)
@@ -374,10 +381,10 @@ Window {
                             iconSourceHover: "image://theme/folder#active"
                             batchSource: modelData.batch || ""
                             batchText: modelData.batchText || ""
-                            opacity: modelData.embryo ? panel.embryoOpacity : 1.0
-                            fillColor: panel.theme.pill || "#2c3040"
-                            strokeColor: panel.theme.pillBorder || "#3a3f52"
-                            textColor: panel.theme.text || "#e6e6e6"
+                            badgeOpacity: modelData.embryo ? panel.embryoOpacity : 1.0
+                            fillColor: modelData.embryo ? panel.faded(panel.theme.pill || "#2c3040", panel.embryoOpacity) : (panel.theme.pill || "#2c3040")
+                            strokeColor: modelData.embryo ? panel.faded(panel.theme.pillBorder || "#3a3f52", panel.embryoOpacity) : (panel.theme.pillBorder || "#3a3f52")
+                            textColor: modelData.embryo ? panel.faded(panel.theme.text || "#e6e6e6", panel.embryoTextOpacity) : (panel.theme.text || "#e6e6e6")
                             textSize: panel.baseFont
                             // A click alone bears no embryo (Designdocument Headline.md, 3); a drop does.
                             allowDrops: true

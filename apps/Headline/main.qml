@@ -31,6 +31,13 @@ Window {
     }
     property var theme: headline.colorScheme()
     property real embryoOpacity: headline.embryoOpacity()
+    // An embryo's pill pale, its name less so: faded as a whole, the name was hardly legible in
+    // the dark (2026-12-29). Its colours carry the paleness (as in Scope's FolderBrowser).
+    readonly property real embryoTextOpacity: embryoOpacity + (1 - embryoOpacity) * 0.5
+    function faded(value, alpha) {
+        var c = Qt.lighter(value, 1.0)
+        return Qt.rgba(c.r, c.g, c.b, alpha)
+    }
     readonly property int lineHeight: 30
     readonly property int baseFont: 13
     readonly property var folders: view.folders || []
@@ -346,10 +353,10 @@ Window {
                 compactHeight: line.lineHeight - 4
                 batchSource: modelData.batch || ""
                 batchText: modelData.batchText || ""
-                opacity: modelData.embryo ? line.embryoOpacity : 1.0
-                fillColor: line.theme.pill || "#2c3040"
-                strokeColor: line.theme.pillBorder || "#3a3f52"
-                textColor: line.theme.text || "#e6e6e6"
+                badgeOpacity: modelData.embryo ? line.embryoOpacity : 1.0
+                fillColor: modelData.embryo ? line.faded(line.theme.pill || "#2c3040", line.embryoOpacity) : (line.theme.pill || "#2c3040")
+                strokeColor: modelData.embryo ? line.faded(line.theme.pillBorder || "#3a3f52", line.embryoOpacity) : (line.theme.pillBorder || "#3a3f52")
+                textColor: modelData.embryo ? line.faded(line.theme.text || "#e6e6e6", line.embryoTextOpacity) : (line.theme.text || "#e6e6e6")
                 textSize: line.baseFont
                 // A click alone bears no embryo (Designdocument Headline.md, 3); a drop does.
                 allowDrops: true
