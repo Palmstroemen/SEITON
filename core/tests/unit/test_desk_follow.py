@@ -285,6 +285,67 @@ def test_writing_keeps_other_lines_and_refuses_symlinks(tmp_path):
     assert target.read_text() == "# Desk\n"
 
 
+class TwoMonitors(FakeDesktop):
+    """Cinnamon 6.8: a wallpaper per monitor."""
+
+    def __init__(self, first="/bg/links.jpg", second="/bg/rechts.jpg"):
+        super().__init__(wallpaper=first)
+        self.show(first, second)
+
+    def show(self, first, second):
+        pairs = (("DP-1", first), ("HDMI-1", second)) if first != second else ()
+        self.state = replace(self.state, wallpaper=first, wallpapers=pairs)
+
+    def apply_wallpaper(self, config, *, dry_run=True):
+        own = dict(config.wallpapers or ())
+        if config.wallpaper_path and not dry_run:
+            self.show(own.get("DP-1", config.wallpaper_path), own.get("HDMI-1", config.wallpaper_path))
+        return BackendStepResult(ok=True)
+
+
+def test_each_monitor_gets_its_own_wallpaper_back_outside_projects(tree, tmp_path):
+    desktop = TwoMonitors()
+    _service(desktop).refresh_context(tree["garten"])
+    assert (desktop.state.wallpaper, desktop.state.wallpapers) == ("/bg/garten.jpg", ())
+    assert "## Wallpapers\n- DP-1: /bg/links.jpg\n- HDMI-1: /bg/rechts.jpg\n" in (desk_home() / "Desk.md").read_text()
+
+    _service(desktop).refresh_context(tmp_path)  # another program: only the files tell it
+    assert desktop.state.wallpapers == (("DP-1", "/bg/links.jpg"), ("HDMI-1", "/bg/rechts.jpg"))
+    _service(desktop).refresh_context(tree["garten"])  # and what SEITON set is no change by the user
+    assert "Wallpapers" not in _desk(tree["garten"])
+
+
+def test_wallpapers_per_monitor_chosen_in_a_project_stay_there(tree, tmp_path):
+    desktop = TwoMonitors("/bg/eins.jpg", "/bg/eins.jpg")
+    service = _service(desktop)
+    service.refresh_context(tree["garten"])
+    desktop.show("/bg/g1.jpg", "/bg/g2.jpg")
+    service.refresh_context(tmp_path)
+    assert (desktop.state.wallpaper, desktop.state.wallpapers) == ("/bg/eins.jpg", ())
+    service.refresh_context(tree["garten"])
+    assert dict(desktop.state.wallpapers) == {"DP-1": "/bg/g1.jpg", "HDMI-1": "/bg/g2.jpg"}
+
+    desktop.show("/bg/g3.jpg", "/bg/g3.jpg")  # one for all again: the list goes
+    service.refresh_context(tmp_path)
+    assert "Wallpapers" not in _desk(tree["garten"]) and "/bg/g3.jpg" in _desk(tree["garten"])
+
+
+def test_the_list_of_wallpapers_keeps_the_rest_of_the_file(tmp_path):
+    from core.desk_service import write_desk_values
+
+    desk = tmp_path / "Desk.md"
+    text = "# Desk\nWallpaperPath: /a.jpg\n\n## Taskbar\n- nemo.desktop\n\n# Andere\nx: 1\n"
+    desk.write_text(text)
+    pairs = (("DP-1", "/a.jpg"), ("HDMI-1", "/b.jpg"))
+    write_desk_values(desk, DesktopState(wallpaper="/a.jpg", taskbar=("a.desktop", "b.desktop"), wallpapers=pairs))
+    assert "- b.desktop\n\n## Wallpapers\n- DP-1: /a.jpg\n- HDMI-1: /b.jpg\n\n# Andere\nx: 1\n" in desk.read_text()
+    # a desktop that knows one picture only (Mint 21, KDE): the list stays until that one changes
+    write_desk_values(desk, DesktopState(wallpaper="/a.jpg", theme="Neu"))
+    assert "## Wallpapers" in desk.read_text()
+    write_desk_values(desk, DesktopState(wallpaper="/c.jpg", taskbar=("nemo.desktop",)))
+    assert desk.read_text() == text.replace("/a.jpg", "/c.jpg").replace("# Desk\n", "# Desk\nThemePreset: Neu\n")
+
+
 def test_inherit_not_stops_the_search_upwards(tree):
     (tree["haus"] / META_DIR / "Desk.md").write_text("# Desk\nInherit: not\n")
     desktop = FakeDesktop("Mint-Y", "/usr/share/backgrounds/default.jpg")

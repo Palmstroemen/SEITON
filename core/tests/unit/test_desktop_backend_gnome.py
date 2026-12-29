@@ -81,7 +81,77 @@ def test_cinnamon_sets_wallpaper_as_file_uri(gsettings, tmp_path):
 
     assert result.ok, result.message
     uri = picture.as_uri()
-    assert gsettings.calls == [["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri", f"'{uri}'"]]
+    sets = [c for c in gsettings.calls if c[1] == "set"]
+    assert sets == [["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri", f"'{uri}'"]]
+
+
+# --- Cinnamon 6.8 (Mint 27): a wallpaper per monitor ---------------------------------------------
+
+_BACKGROUND = "org.cinnamon.desktop.background"
+
+
+def _entry(connector, picture, extra="'picture-options': <'scaled'>, 'index': <uint32 0>, 'slideshow': <false>"):
+    return f"{{'connector': <'{connector}'>, 'picture-uri': <'{picture}'>, {extra}}}"
+
+
+def _monitors(gsettings, *entries):
+    gsettings.values[(_BACKGROUND, "picture-uri")] = "''\n"
+    gsettings.values[(_BACKGROUND, "picture-uri-list")] = f"[{', '.join(entries)}]\n"
+
+
+def test_cinnamon_68_tells_the_wallpaper_from_the_list(gsettings):
+    _monitors(gsettings, "{'picture-uri': <'file:///b/Garten%20Bild.jpg'>, 'primary-color': <'#000000'>}")
+    state = build_backend("cinnamon").capture()
+    assert (state.wallpaper, state.wallpapers) == ("/b/Garten Bild.jpg", ())
+
+
+def test_wallpapers_that_differ_are_told_per_monitor(gsettings):
+    _monitors(gsettings, _entry("DP-1", "file:///b/a.jpg"), _entry("HDMI-1", "file:///b/b.jpg"))
+    state = build_backend("cinnamon").capture()
+    assert (state.wallpaper, state.wallpapers) == ("/b/a.jpg", (("DP-1", "/b/a.jpg"), ("HDMI-1", "/b/b.jpg")))
+
+
+def test_quotes_and_backslashes_in_a_picture_are_read_right(gsettings):
+    _monitors(gsettings, _entry("DP-1", r"/b/o\'s \"x\\"), _entry("HDMI-1", "/b/b.jpg"))
+    assert build_backend("cinnamon").capture().wallpapers == (("DP-1", "/b/o's \"x\\"), ("HDMI-1", "/b/b.jpg"))
+
+
+@pytest.mark.parametrize("answer", ["[]\n", "@aa{sv} []\n", "[{'picture-uri': <{'a': <1>}>}]\n", "[{'x': <'y'>}]\n", "junk"])
+def test_without_a_list_it_understands_picture_uri_counts(gsettings, tmp_path, answer):
+    gsettings.values[(_BACKGROUND, "picture-uri-list")] = answer
+    gsettings.values[(_BACKGROUND, "picture-uri")] = "'file:///b/a.jpg'\n"
+    backend = build_backend("cinnamon")
+    assert (backend.capture().wallpaper, backend.capture().wallpapers) == ("/b/a.jpg", None)
+    picture = tmp_path / "a.jpg"
+    picture.write_bytes(b"x")
+    assert backend.apply_wallpaper(_config(tmp_path, wallpaperpath=str(picture)), dry_run=False).ok
+    assert [c[3] for c in gsettings.calls if c[1] == "set"] == ["picture-uri"]
+
+
+def test_only_the_pictures_in_the_list_change(gsettings, tmp_path):
+    a, b = tmp_path / "Oma's {Garten}, <1>.jpg", tmp_path / "b.jpg"
+    a.write_bytes(b"x"), b.write_bytes(b"x")
+    # A tricky picture is in the list already, as gsettings prints it (double quotes).
+    _monitors(gsettings, _entry("DP-1", "x").replace("'x'", '"file:///o\'s {1}, <2>.jpg"'), _entry("HDMI-1", "file:///b.jpg"))
+    backend = build_backend("cinnamon")
+
+    def list_set(**values):
+        gsettings.calls.clear()
+        assert backend.apply_wallpaper(_config(tmp_path, **values), dry_run=False).ok
+        [call] = [c for c in gsettings.calls if c[1] == "set"]
+        assert call[:4] == ["gsettings", "set", _BACKGROUND, "picture-uri-list"]
+        gsettings.values[(_BACKGROUND, "picture-uri-list")] = call[4]
+        return call[4]
+
+    # a project has one picture: all monitors show it, everything else of the entries stays
+    assert list_set(wallpaperpath=str(a)) == f"[{_entry('DP-1', a.as_uri())}, {_entry('HDMI-1', a.as_uri())}]"
+    assert backend.capture().wallpapers == ()
+    # back outside: each its own; one without (or with a missing picture) takes WallpaperPath
+    config = {"wallpaperpath": str(a), "wallpapers": f"HDMI-1: {b}"}
+    assert list_set(**config) == f"[{_entry('DP-1', a.as_uri())}, {_entry('HDMI-1', b.as_uri())}]"
+    assert backend.capture().wallpapers == (("DP-1", str(a)), ("HDMI-1", str(b)))
+    b.unlink()
+    assert list_set(**config) == f"[{_entry('DP-1', a.as_uri())}, {_entry('HDMI-1', a.as_uri())}]"
 
 
 def test_gnome_sets_light_and_dark_wallpaper(gsettings, tmp_path):

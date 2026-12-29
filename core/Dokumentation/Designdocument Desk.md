@@ -93,6 +93,11 @@ Notes:
   an absolute path; symbolic names are not implemented.
 - `WallpaperPath`: optional direct override (plain path; SEITON writes this one). On KDE
   also a wallpaper package (a folder such as `/usr/share/wallpapers/Altai`).
+- `## Wallpapers`: only where monitors show different pictures, `- <monitor>: <path>` each
+  (`- DP-1: /home/anna/Bilder/links.jpg`; Cinnamon 6.8 and newer). A monitor not named, and
+  desktops with one picture for all, show `WallpaperPath`. Both are one setting: a desk with
+  its own `WallpaperPath` inherits no `## Wallpapers`. SEITON takes the list away again when
+  all monitors show the same.
 - `## Taskbar`: the programs pinned to the taskbar, a list of `.desktop` ids (Cinnamon
   adds `:flatpak` for Flatpak apps), in this order. Running programs are not touched.
   A heading without items means "nothing pinned"; no heading means "inherited" (see 4).
@@ -150,6 +155,11 @@ Backends (`core/desktop_backends/`), chosen from `XDG_CURRENT_DESKTOP`:
   `org.gnome.desktop.*` — wallpaper `picture-uri` (GNOME also `picture-uri-dark`),
   theme = application theme `gtk-theme`, panel theme = `org.cinnamon.theme name`
   (Cinnamon only).
+  **Cinnamon 6.8** (Linux Mint 27) keeps an entry per monitor in `picture-uri-list`;
+  `picture-uri` is empty then, and setting it would replace all entries by one. SEITON
+  changes only the pictures in the list: a project's picture goes to every monitor, the
+  entries with their placement and colours, and `background-mode` stay the user's. A slideshow
+  keeps running and replaces the picture at its next turn.
 - **Taskbar**: GNOME `org.gnome.shell favorite-apps`. Cinnamon keeps the pinned programs
   in the settings file of its window list applet,
   `~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/<instance>.json`

@@ -5,7 +5,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
 
 from core.desk import DeskConfig
 from core.desk_runtime import DeskRuntime
@@ -23,7 +23,7 @@ def desk_home() -> Path:
 
 
 _DESK_KEYS = (("ThemePreset", "theme"), ("PanelTheme", "panel_theme"), ("WallpaperPath", "wallpaper"))
-_STATE_FIELDS = ("theme", "panel_theme", "wallpaper", "taskbar")
+_STATE_FIELDS = ("theme", "panel_theme", "wallpaper", "taskbar", "wallpapers")
 
 
 def _heading(line: str) -> Optional[tuple[int, str]]:
@@ -37,7 +37,7 @@ def _heading(line: str) -> Optional[tuple[int, str]]:
 def write_desk_values(desk_file: Path, state: DesktopState) -> None:
     """
     Put themes, wallpaper and taskbar of state into desk_file ("# Desk", the taskbar as
-    "## Taskbar" list), keeping every other line (ProjectIcon, comments, ...); creates
+    "## Taskbar" list, wallpapers that differ per monitor as "## Wallpapers"), keeping every other line (ProjectIcon, comments, ...); creates
     the file. Written atomically.
     """
     # Security: never write through a symlink (the reader ignores symlinked desks).
@@ -52,37 +52,55 @@ def write_desk_values(desk_file: Path, state: DesktopState) -> None:
     level = _heading(lines[start])[0]
     # The section ends at a heading of the same or a higher level; "## Taskbar" is inside.
     end = next((i for i in range(start + 1, len(lines)) if (_heading(lines[i]) or (99, ""))[0] <= level), len(lines))
+    old_wallpaper = None
     for key, value in values.items():
         hit = next((i for i in range(start + 1, end) if lines[i].split(":", 1)[0].strip().lower() == key.lower()), None)
         if hit is not None:
+            if key == "WallpaperPath":
+                old_wallpaper = lines[hit].split(":", 1)[1].strip()
             lines[hit] = f"{key}: {value}"
         else:
             lines.insert(start + 1, f"{key}: {value}")
             end += 1
     if state.taskbar is not None:
-        _put_taskbar(lines, start, end, state.taskbar)
+        end += _put_list(lines, start, end, "Taskbar", state.taskbar)
+    if state.wallpapers:
+        _put_list(lines, start, end, "Wallpapers", [f"{name}: {path}" for name, path in state.wallpapers])
+    elif state.wallpapers is not None or (state.wallpaper and state.wallpaper != old_wallpaper):
+        # One picture for all; also when a desktop that knows only one has a new picture.
+        _put_list(lines, start, end, "Wallpapers", None)
     desk_file.parent.mkdir(parents=True, exist_ok=True)
     draft = desk_file.with_name("." + desk_file.name + ".draft")
     draft.write_text("\n".join(lines) + "\n", encoding="utf-8")
     os.replace(draft, desk_file)
 
 
-def _put_taskbar(lines: List[str], start: int, end: int, apps: tuple[str, ...]) -> None:
-    """Replace the items of "## Taskbar" in lines[start:end] (or add the list at its end)."""
-    items = [f"- {app}" for app in apps]
-    heading = next((i for i in range(start + 1, end) if (_heading(lines[i]) or (0, ""))[1] == "taskbar"), None)
+def _put_list(lines: List[str], start: int, end: int, name: str, values: Optional[Iterable[str]]) -> int:
+    """Replace the items of the "## name" list in lines[start:end] (or add the list at its end);
+    values None: take the list away. By how many lines the section grew."""
+    before = len(lines)
+    items = [f"- {value}" for value in values or ()]
+    heading = next((i for i in range(start + 1, end) if (_heading(lines[i]) or (0, ""))[1] == name.lower()), None)
     if heading is None:
+        if values is None:
+            return 0
         at = end
         while at > start + 1 and not lines[at - 1].strip():
             at -= 1
-        lines[at:at] = ["", "## Taskbar", *items]
-        return
+        lines[at:at] = ["", f"## {name}", *items]
+        return len(lines) - before
     old_end = heading + 1  # the old items, and the blank lines between them
     while old_end < end and (not lines[old_end].strip() or lines[old_end].strip()[:2] in ("- ", "* ")):
         old_end += 1
     while old_end > heading + 1 and not lines[old_end - 1].strip():
         old_end -= 1  # blank lines after the list stay
-    lines[heading + 1:old_end] = items
+    if values is None:
+        while heading > start + 1 and not lines[heading - 1].strip():
+            heading -= 1  # the blank line that set the list off goes with it
+        del lines[heading:old_end]
+    else:
+        lines[heading + 1:old_end] = items
+    return len(lines) - before
 
 
 def _project_roots(path: Path) -> tuple[Optional[Path], Optional[Path]]:
@@ -118,6 +136,7 @@ def _desk_has(desk_file: Path, field: str) -> bool:
         "panel_theme": config.panel_theme is not None,
         "wallpaper": bool(config.wallpaper_path or config.wallpaper_preset),
         "taskbar": config.taskbar is not None,
+        "wallpapers": bool(config.wallpaper_path or config.wallpaper_preset),  # one setting with it
     }[field]
 
 
@@ -229,6 +248,8 @@ class DeskService:
             applied = data.get("applied")
             if isinstance(applied, dict) and isinstance(applied.get("taskbar"), list):
                 applied["taskbar"] = tuple(applied["taskbar"])
+            if isinstance(applied, dict) and isinstance(applied.get("wallpapers"), list):
+                applied["wallpapers"] = tuple(tuple(pair) for pair in applied["wallpapers"])
             data["applied"] = DesktopState(**applied) if isinstance(applied, dict) else None
             return data
         except (OSError, ValueError, TypeError):
@@ -243,6 +264,7 @@ class DeskService:
                 "wallpaper": applied.wallpaper,
                 "panel_theme": applied.panel_theme,
                 "taskbar": list(applied.taskbar) if applied.taskbar is not None else None,
+                "wallpapers": applied.wallpapers,
             },
             "owner": str(owner) if owner is not None else "",
             "source": source,

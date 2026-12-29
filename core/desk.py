@@ -32,6 +32,9 @@ class DeskConfig:
     # Programs pinned to the taskbar (.desktop ids, "## Taskbar" list); None: not set here,
     # () : none pinned.
     taskbar: Optional[Tuple[str, ...]] = None
+    # (monitor, picture) where monitors differ ("## Wallpapers" list, "- DP-1: /a.jpg"); a monitor
+    # not named shows wallpaper_path. One setting with it, so inherited only together.
+    wallpapers: Optional[Tuple[Tuple[str, str], ...]] = None
 
     @classmethod
     def from_file(cls, path: Union[str, Path]) -> "DeskConfig":
@@ -58,13 +61,24 @@ class DeskConfig:
             raw=dict(normalized),
             panel_theme=_first(normalized, "paneltheme"),
             taskbar=tuple(normalized["taskbar"]) if "taskbar" in normalized else None,
+            wallpapers=_monitor_pictures(normalized.get("wallpapers")),
         )
+
+
+def _monitor_pictures(items: Optional[List[str]]) -> Optional[Tuple[Tuple[str, str], ...]]:
+    """The pairs of "DP-1: /picture.jpg" items, None without any."""
+    parts = [item.partition(": ") for item in items or ()]
+    return tuple((name.strip(), path.strip()) for name, _, path in parts if name.strip() and path.strip()) or None
+
+
+# Subheadings of "# Desk" that hold a list.
+_LISTS = {"taskbar": "Taskbar", "wallpapers": "Wallpapers"}
 
 
 def _desk_section(text: str) -> Dict[str, List[str]]:
     """
-    "key: value" lines of the "# Desk" section, and the "- item" list under its
-    "## Taskbar" subheading (as "Taskbar"; an empty list when the heading has no items).
+    "key: value" lines of the "# Desk" section, and the "- item" lists under its
+    "## Taskbar" and "## Wallpapers" subheadings (an empty list when a heading has no items).
     Unlike the general config parser, values may contain spaces ("PanelTheme: Linux
     Mint", paths with spaces) and blank lines or notes do not end the section (they would
     silently drop the settings below them); <!-- comments --> and " # ..." at the end of
@@ -74,7 +88,7 @@ def _desk_section(text: str) -> Dict[str, List[str]]:
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     values: Dict[str, List[str]] = {}
     desk_level: Optional[int] = None  # heading level of "# Desk" while inside it
-    in_taskbar = False
+    in_list: Optional[str] = None
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("#"):
@@ -82,21 +96,21 @@ def _desk_section(text: str) -> Dict[str, List[str]]:
             if ": " not in heading:  # "#### inherit: not" is a property, not a heading
                 level = len(stripped) - len(stripped.lstrip("#"))
                 if heading.lower() == "desk":
-                    desk_level, in_taskbar = level, False
+                    desk_level, in_list = level, None
                 elif desk_level is not None and level > desk_level:
-                    in_taskbar = heading.lower() == "taskbar"
-                    if in_taskbar:
-                        values["Taskbar"] = []
+                    in_list = _LISTS.get(heading.lower())
+                    if in_list:
+                        values[in_list] = []
                 else:
-                    desk_level, in_taskbar = None, False
+                    desk_level, in_list = None, None
                 continue
             stripped = heading
         if desk_level is None:
             continue
-        if in_taskbar and stripped[:2] in ("- ", "* "):
+        if in_list and stripped[:2] in ("- ", "* "):
             item = re.split(r"\s#", stripped[2:], maxsplit=1)[0].strip()
             if item:
-                values["Taskbar"].append(item)
+                values[in_list].append(item)
             continue
         key, sep, value = stripped.partition(":")
         value = re.split(r"\s#", value, maxsplit=1)[0].strip()
@@ -223,6 +237,7 @@ def _complete(desk: DeskConfig, ancestors: List[Optional[DeskConfig]]) -> DeskCo
         donor = next((d for d in donors if d.wallpaper_preset or d.wallpaper_path), None)
         if donor is not None:
             values["wallpaper_path"] = donor.wallpaper_path
+            values["wallpapers"] = donor.wallpapers
             values["wallpaper_preset"] = _portable_preset(donor)
     raw: Dict[str, Any] = {}
     for config in reversed(donors):

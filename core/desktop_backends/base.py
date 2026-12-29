@@ -20,6 +20,9 @@ class DesktopState:
     wallpaper: str = ""
     panel_theme: str = ""
     taskbar: Optional[Tuple[str, ...]] = None  # pinned programs; None: this desktop cannot tell
+    # (monitor, wallpaper path) of each monitor while they differ, () while all show the same;
+    # None: this desktop cannot tell. wallpaper is then the first monitor's.
+    wallpapers: Optional[Tuple[Tuple[str, str], ...]] = None
 
 
 class DesktopBackend:

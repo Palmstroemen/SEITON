@@ -12,6 +12,11 @@ the settings file of its grouped window list applet (pinned-apps in
 does not react to the file by itself, so after writing it MyOS asks Cinnamon over D-Bus
 to reload the file (updateSetting) and the applet to reload its pinned programs
 (activateCallback "updateFavorites", Cinnamon 6.0).
+
+Wallpaper: Cinnamon 6.8 keeps one entry per monitor in picture-uri-list (picture, placement,
+colours); picture-uri is empty there, and setting it replaces all entries by one. SEITON changes
+only the pictures in the list: the entries, their placement and background-mode stay the user's.
+While the list is empty, and on older Cinnamon, picture-uri counts.
 """
 
 from __future__ import annotations
@@ -34,6 +39,8 @@ _SCHEMAS = {
     # GNOME 42+ keeps a second wallpaper for the dark style; set it when it exists.
     "gnome": ("org.gnome.desktop.background", ("picture-uri", "picture-uri-dark"), "org.gnome.desktop.interface", "gtk-theme"),
 }
+# flavor -> key of the wallpapers per monitor, where the desktop has one
+_PICTURE_LISTS = {"cinnamon": "picture-uri-list"}
 # flavor -> (schema, key) of the panel theme
 _PANEL_SCHEMAS = {"cinnamon": ("org.cinnamon.theme", "name")}
 # flavor -> (schema, key) of the taskbar programs kept in gsettings
@@ -85,6 +92,34 @@ def _gvariant_strings(values: Tuple[str, ...]) -> str:
     return "[" + ", ".join(_gvariant_string(value) for value in values) + "]" if values else "@as []"
 
 
+_STRING = r"(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")"  # a GVariant string literal
+_ENTRY_RE = re.compile(rf"\{{((?:{_STRING}|[^{{}}'\"])*)\}}")
+_PAIR_RE = re.compile(rf"({_STRING})\s*:\s*<\s*({_STRING}|[^<>'\"]*)\s*>")
+
+
+def _picture_entries(output: Optional[str]) -> Optional[list]:
+    """The entries of a picture-uri-list answer (aa{sv}: "[{'connector': <'DP-1'>, ...}, ...]"),
+    each as (monitor, picture, span of the picture's literal in output); None when it is not
+    understood completely (then it is not written either)."""
+    text = str(output or "")
+    rest = _ENTRY_RE.sub("", text).strip()
+    if not re.fullmatch(r"(@aa\{sv\} )?\[[\s,]*\]", rest):
+        return None
+    entries = []
+    for entry in _ENTRY_RE.finditer(text):
+        if _PAIR_RE.sub("", entry.group(1)).strip(" ,\n"):
+            return None
+        pairs = {_parse_gvariant_string(m.group(1)): m for m in _PAIR_RE.finditer(text, entry.start(1), entry.end(1))}
+        connector, index = pairs.get("connector"), pairs.get("index")
+        name = _parse_gvariant_string(connector.group(2)) if connector else ""
+        name = name or (index.group(2).split()[-1] if index and index.group(2).split() else "")
+        picture = pairs.get("picture-uri")
+        if picture is None:
+            return None
+        entries.append((name, _parse_gvariant_string(picture.group(2)), picture.span(2)))
+    return entries
+
+
 def _safe_apps(values) -> Optional[Tuple[str, ...]]:
     if not isinstance(values, list):
         return None
@@ -98,20 +133,38 @@ class GnomeFamilyDesktopBackend(CommandDesktopBackend):
         self._wallpaper_schema, self._wallpaper_keys, self._theme_schema, self._theme_key = _SCHEMAS[flavor]
         self._panel = _PANEL_SCHEMAS.get(flavor)
         self._favorites = _FAVORITE_SCHEMAS.get(flavor)
+        self._picture_list = _PICTURE_LISTS.get(flavor)
 
     def _get(self, schema: str, key: str) -> Optional[str]:
         output = self._read_output(["gsettings", "get", schema, key])
         return None if output is None else _parse_gvariant_string(output)
 
+    def _read_pictures(self) -> tuple[str, list]:
+        """(picture-uri-list as gsettings prints it, its entries); no entries: picture-uri counts."""
+        if self._picture_list is None:
+            return "", []
+        text = self._read_output(["gsettings", "get", self._wallpaper_schema, self._picture_list])
+        if text is None:
+            self._picture_list = None  # older Cinnamon: not asked again
+            return "", []
+        return text, _picture_entries(text) or []
+
     def capture(self) -> Optional[DesktopState]:
         theme = self._get(self._theme_schema, self._theme_key)
-        wallpaper = self._get(self._wallpaper_schema, self._wallpaper_keys[0])
+        pictures = [(name, plain_path(uri)) for name, uri, _ in self._read_pictures()[1]]
+        wallpapers = None
+        if pictures:
+            wallpaper = pictures[0][1]
+            differ = len({path for _, path in pictures}) > 1
+            wallpapers = tuple((name, path) for name, path in pictures if name and path) if differ else ()
+        else:
+            wallpaper = self._get(self._wallpaper_schema, self._wallpaper_keys[0])
         panel = self._get(*self._panel) if self._panel else None
         taskbar = self._read_taskbar()
         if theme is None and wallpaper is None and panel is None and taskbar is None:
             return None
         return DesktopState(theme=theme or "", wallpaper=plain_path(wallpaper or ""), panel_theme=panel or "",
-                            taskbar=taskbar)
+                            taskbar=taskbar, wallpapers=wallpapers)
 
     def apply_theme(self, config: DeskConfig, *, dry_run: bool = True) -> BackendStepResult:
         preset, skipped = self._checked_theme(config)
@@ -139,6 +192,16 @@ class GnomeFamilyDesktopBackend(CommandDesktopBackend):
             return BackendStepResult(ok=error == WALLPAPER_MISSING, message=error)
         if not wallpaper:
             return BackendStepResult(ok=True, message="wallpaper skipped (no path/preset)")
+        text, entries = self._read_pictures()
+        if entries:
+            own = {name: Path(path) for name, path in config.wallpapers or ()}
+            for name, _, (start, end) in reversed(entries):  # from the back: the spans before stay valid
+                picture = own.get(name)
+                # Security: a Desk.md may come from elsewhere; only existing pictures with a full path.
+                usable = picture is not None and picture.is_absolute() and picture.is_file()
+                text = text[:start] + _gvariant_string((picture if usable else Path(wallpaper)).as_uri()) + text[end:]
+            argv = ["gsettings", "set", self._wallpaper_schema, self._picture_list, text.strip()]
+            return self._run_command(argv, dry_run=dry_run, label="wallpaper")
         uri = _gvariant_string(Path(wallpaper).as_uri())
         result = BackendStepResult(ok=True, message="wallpaper skipped")
         for index, key in enumerate(self._wallpaper_keys):
