@@ -1,3 +1,5 @@
+import pytest
+
 import core.thumbnailer.markdown_thumbnailer as thumb
 from core.thumbnailer.markdown_thumbnailer import (
     SAFE_MAX_INPUT_BYTES,
@@ -151,3 +153,72 @@ def test_generate_thumbnail_returns_error_for_missing_input_file(tmp_path):
     code = thumb.generate_thumbnail(missing, out, 256)
     assert code == 1
     assert not out.exists()
+
+
+@pytest.mark.parametrize("markdown, shown", [
+    ("**A structure for your files.**", "A structure for your files."),
+    ("**Bold over\ntwo lines** here", "Bold over\ntwo lines here"),
+    ("an *important* and _quiet_ ~~old~~ ==new== word", "an important and quiet old new word"),
+    ("***both***, `code` and `__init__`", "both, code and __init__"),
+    ("![Logo](logo.png) and [[Notes/Plan|the plan]] or [[Plan]]", "Logo and the plan or Plan"),
+    ("> quoted\n- [ ] open\n- [x] done\n\n---\nend", "quoted\nopen\ndone\nend"),
+])
+def test_the_snippet_shows_the_words_without_markdown_signs(markdown, shown):
+    assert markdown_to_snippet(markdown) == shown
+
+
+@pytest.mark.parametrize("text", [
+    "4_Finanz and my_file_name.md", "2 * 3 * 4 = 24", "SEITON_Test/1_Projekt_A", "a ** b", "**never closed",
+])
+def test_names_and_sums_keep_their_signs(text):
+    assert markdown_to_snippet(text) == text
+
+
+@pytest.mark.parametrize("style", ["postit", "sheet", "notebook", "cloud", "chat"])
+@pytest.mark.parametrize("size", [64, 128, 256, 512])
+@pytest.mark.parametrize("words", [
+    "and they only appear when you need them. ", "WWWW MMMM ", "Donaudampfschifffahrtsgesellschaftskapitän ", "iiii "])
+def test_the_text_stays_on_the_paper(tmp_path, monkeypatch, style, size, words):
+    """2026-12-29: the lines were broken by a count of letters and ran over the sheet's edge."""
+    pytest.importorskip("PIL")
+    from PIL import Image, ImageDraw
+    boxes, drawn = [], []
+    paper, text = thumb._draw_paper, ImageDraw.ImageDraw.text
+
+    def note_paper(*args):
+        boxes.append(paper(*args)[0])
+        return paper(*args)
+
+    def note_text(self, xy, line, **rest):
+        drawn.append(self.textbbox(xy, line, font=rest["font"]))
+        return text(self, xy, line, **rest)
+
+    monkeypatch.setattr(thumb, "_draw_paper", note_paper)
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", note_text)
+    out = tmp_path / "thumb.png"
+    thumb.render_note_thumbnail(f"---\nnote_style: {style}\n---\n" + words * 40, out, size=size)
+    assert Image.open(out).size == (size, size)
+    left, _top, right, bottom = boxes[0]
+    assert drawn or size == 64  # there a cloud and a bubble have no room for a line
+    assert all(box[0] >= left - 1 and box[2] <= right + 1 and box[3] <= bottom + 1 for box in drawn)
+
+
+def test_only_a_text_that_goes_on_ends_with_dots(tmp_path, monkeypatch):
+    pytest.importorskip("PIL")
+    from PIL import ImageDraw
+    drawn = []
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", lambda self, xy, line, **rest: drawn.append(line))
+    thumb.render_note_thumbnail("\n".join("abcdefg"), tmp_path / "a.png")  # seven lines: a full Post-it
+    assert drawn == list("abcdefg")
+    drawn.clear()
+    thumb.render_note_thumbnail("\n".join("abcdefgh"), tmp_path / "b.png")
+    assert drawn == [*"abcdef", "g…"]
+
+
+@pytest.mark.parametrize("piece", ["**a ", "_a ", "`a", "[[", "![", "<", "* * ", "> "])
+def test_a_text_full_of_unclosed_signs_does_not_take_long(piece):
+    """The file browsers run this on any note, also on one from somebody else."""
+    import time
+    start = time.monotonic()
+    markdown_to_snippet(piece * (2_000_000 // len(piece)), max_lines=12)
+    assert time.monotonic() - start < 5

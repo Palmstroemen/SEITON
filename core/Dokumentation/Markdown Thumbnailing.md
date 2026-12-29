@@ -35,7 +35,10 @@ it for `./install.sh --uninstall` and removes definitions under the former name
   - fallback: first body line matching same key
   - default: depends on the style (Post-it `#fff59d`)
 - subtle border per style (Post-it: a folded corner) for the "note" look
-- readable snippet (first meaningful lines, markdown syntax stripped)
+- readable snippet (first meaningful lines, markdown syntax stripped: emphasis, code, links,
+  pictures, quotes, checkboxes; `4_Finanz` keeps its underscore)
+- lines are broken by their drawn width, so none runs over the paper's edge; "…" only where
+  the text goes on
 
 ## Security Rules
 

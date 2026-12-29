@@ -7,7 +7,6 @@ import html
 import os
 import re
 from pathlib import Path
-from textwrap import wrap
 from core.brand import META_DIR, NAME, getenv
 
 try:
@@ -25,6 +24,17 @@ SCRIPT_TAG_RE = re.compile(r"<\s*script\b[^>]*>.*?<\s*/\s*script\s*>", re.IGNORE
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 AUTO_LINK_RE = re.compile(r"<([^>]+)>")
+MD_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+WIKI_LINK_RE = re.compile(r"!?\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]")
+# Emphasis: the signs stand at the words' edges (4_Finanz, 2 * 3 keep theirs), not in `code`, and
+# close in the same paragraph; the length is limited, or many unclosed ones would take long.
+EMPHASIS_RES = [
+    re.compile(rf"(?<![\w`{re.escape(sign[0])}]){re.escape(sign)}(?=[^\s{re.escape(sign[0])}])"
+               rf"((?:(?!\n[ \t]*\n).){{1,600}}?)(?<=\S){re.escape(sign)}(?![\w`{re.escape(sign[0])}])", re.DOTALL)
+    for sign in ("***", "**", "__", "~~", "==", "*", "_")
+]
+INLINE_CODE_RE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
+RULE_LINE_RE = re.compile(r"(?:[-*_]\s*){3,}")
 STYLE_ALIASES = {
     "postit": "postit",
     "kurznotiz": "postit",
@@ -52,6 +62,8 @@ SPEAKER_LINE_RE = re.compile(
 )
 SAFE_MAX_INPUT_BYTES = 2_000_000
 SAFE_MAX_INPUT_LINES = 5_000
+SNIPPET_MAX_CHARS = 8_000  # the text's beginning is all a preview shows; the rest is not searched for signs
+SNIPPET_MAX_LINE = 1_000
 SAFE_MAX_LINE_LENGTH = 4_000
 FALLBACK_PNG_1X1 = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
@@ -133,10 +145,19 @@ def sanitize_markdown_for_preview(markdown_text: str) -> str:
     return text
 
 
+def _without_inline_signs(text: str) -> str:
+    """The words without the signs of emphasis, code, pictures and links between notes."""
+    text = WIKI_LINK_RE.sub(r"\1", text)
+    for pattern in EMPHASIS_RES:
+        text = pattern.sub(r"\1", text)
+    return INLINE_CODE_RE.sub(r"\1", text)
+
+
 def markdown_to_snippet(markdown_text: str, max_lines: int = 8) -> str:
     _, body = split_frontmatter(markdown_text)
-    safe = sanitize_markdown_for_preview(body)
+    safe = sanitize_markdown_for_preview(MD_IMAGE_RE.sub(r"\1", body[:SNIPPET_MAX_CHARS]))
     lines: list[str] = []
+    found = 0
     in_fence = False
     for raw in safe.splitlines():
         line = raw.strip()
@@ -145,15 +166,19 @@ def markdown_to_snippet(markdown_text: str, max_lines: int = 8) -> str:
             continue
         if in_fence:
             continue
+        if RULE_LINE_RE.fullmatch(line):
+            continue
+        line = re.sub(r"^(?:>\s*)+", "", line)
         line = re.sub(r"^\s{0,3}#{1,6}\s*", "", line)
-        line = re.sub(r"^\s*[-*+]\s+", "", line)
+        line = re.sub(r"^\s*[-*+]\s+(?:\[[ xX]\]\s+)?", "", line)
         line = re.sub(r"^\s*\d+\.\s+", "", line)
         line = re.sub(r"\s+", " ", line).strip()
-        if line:
-            lines.append(line)
-        if len(lines) >= max_lines:
+        lines.append(line[:SNIPPET_MAX_LINE])  # an empty one, too: it ends a paragraph
+        found += bool(line)
+        if found >= max_lines:
             break
-    return "\n".join(lines) if lines else "Markdown note"
+    shown = _without_inline_signs("\n".join(lines))
+    return "\n".join(line for line in shown.splitlines() if line.strip()) or "Markdown note"
 
 
 def _normalize_style_key(value: str | None) -> str | None:
@@ -243,6 +268,29 @@ def _load_font(size: int):
         except Exception:
             continue
     return ImageFont.load_default()
+
+
+def _wrap_to_width(draw, text: str, font, width: float) -> list[str]:
+    """text in lines no wider than width as drawn; a word wider than a line is broken."""
+    lines: list[str] = []
+    line = ""
+    for word in text.split():
+        joined = f"{line} {word}" if line else word
+        if draw.textlength(joined, font=font) <= width:
+            line = joined
+            continue
+        if line:
+            lines.append(line)
+        while len(word) > 1 and draw.textlength(word, font=font) > width:
+            cut = 1
+            while draw.textlength(word[:cut + 1], font=font) <= width:
+                cut += 1
+            lines.append(word[:cut])
+            word = word[cut:]
+        line = word
+    if line:
+        lines.append(line)
+    return lines
 
 
 def _draw_paper(draw, size: int, style: str, bg: str) -> tuple[tuple[int, int, int, int], int]:
@@ -381,26 +429,29 @@ def render_note_thumbnail(markdown_text: str, output_path: Path, size: int = 256
     draw = ImageDraw.Draw(img)
     text_box, max_lines = _draw_paper(draw, size, style, bg)
     font = _load_font(max(12, int(size * 0.070)))
-    chars_per_line = max(12, int((text_box[2] - text_box[0]) / max(7, int(size * 0.035))))
+    width = text_box[2] - text_box[0]
+    line_height = max(14, int(size * 0.085))
+    glyphs = draw.textbbox((0, 0), "Äg", font=font)[3]  # how far a line reaches down
+    max_lines = min(max_lines, max(0, 1 + (text_box[3] - text_box[1] - glyphs) // line_height))
     lines: list[str] = []
     for paragraph in snippet.splitlines():
-        lines.extend(wrap(paragraph, width=chars_per_line))
-        if len(lines) >= max_lines:
+        # Enough of a very long line: a letter is hardly ever narrower than two pixels.
+        lines.extend(_wrap_to_width(draw, paragraph[: width * max_lines], font, width))
+        if len(lines) > max_lines:
             break
-    lines = lines[:max_lines]
-    if lines and len(lines) == max_lines:
-        lines[-1] = (lines[-1][:-1] + "…") if len(lines[-1]) > 1 else lines[-1]
-
-    if style == "config":
-        lines = []
+    if max_lines == 0:
+        lines = []  # too small for a line, or a config card: the paper alone
+    elif len(lines) > max_lines:
+        lines = lines[:max_lines]
+        last = lines[-1]
+        while last and draw.textlength(last + "…", font=font) > width:
+            last = last[:-1]
+        lines[-1] = last.rstrip() + "…"
 
     y = text_box[1]
-    line_height = max(14, int(size * 0.085))
     for line in lines:
         draw.text((text_box[0], y), line, fill="#2f2f2f", font=font)
         y += line_height
-        if y > text_box[3]:
-            break
     img.save(output_path, format="PNG")
 
 
