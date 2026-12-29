@@ -171,7 +171,35 @@ the FAT case with a fake `statvfs`/mount type.
 Decided (2026-12-29):
 3. The Linux rights can be changed in the dialog (by the owner, never as root).
 
-## Step 3 – Drives
+## Step 3 – Drives (built 2026-12-29)
+
+As built:
+- Where (decided by the user 2026-12-29): both a drives button next to C (a dot while a
+  removable drive or a network place is there; a popup with the drives, free space as a
+  thin bar, ⏏, and "Connect to server …") and "This computer" behind a ⌂ before the first
+  folder of the path (tiles: home, projects, every drive, "Connect to server …"; it lies over
+  the file list and goes with the next place).
+- GIO: `core/drives_gio_helper.py` runs with the system's Python (`python3-gi`; the
+  installer brings it and GTK's typelib), not in SEITON's venv: PyGObject from pip would
+  need a compiler and the GObject headers. It is standalone (imports nothing of SEITON), run
+  with `-I`. `watch` writes the list as one JSON line now and after each change (several
+  signals for one stick: one line), and ends when its stdin closes. `mount`, `unmount`,
+  `eject` and `connect` run it once; passwords come from `Gtk.MountOperation`, the desktop's
+  dialog.
+- `core/drives.py`: parsing, free space (`statvfs`; refreshed in the background when the
+  popup or the page opens, a network place that hangs cannot freeze the window), sorting
+  (removable, network, disks, others), SEITON's own mounts left out (the "Perspektiven"
+  FUSE drive, by its mount source).
+- `apps/Scope/drive_watch.py` (`DriveWatch`): the helper as a `QProcess`, restarted three
+  times if it dies; without a system Python with GIO the list stays empty and the popup says
+  why. The tests never start it (`SEITON_DRIVES=none`, conftest.py).
+- Ejecting while Scope is on the drive: Scope goes to the folder above it first. A drive
+  that disappears while Scope is in it: Scope goes to the folder above its mount point.
+- Tried here only with the list (no stick at hand); mounting, ejecting and connecting are
+  tested against a fake helper. To try for real: the VMs (seiton-mint27,
+  seiton-fedora-kde) or a stick.
+
+Plan:
 
 Mounting is left to the desktop: GIO (`Gio.VolumeMonitor`, UDisks2 behind it) on Cinnamon,
 GNOME and Xfce; on KDE Solid/UDisks2 – GIO works there too when installed, so GIO first.

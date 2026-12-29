@@ -64,12 +64,16 @@ from core.installed import VERSION_FILE  # noqa: E402  (a version's name and com
 APP_ID = CONFIG_DIR  # seiton: the menu entry, the icon, the main launcher
 
 # What SEITON needs from the system, per package manager.
+# GIO for the system's Python with GTK's password dialog: Scope's drives (core/drives_gio_helper.py).
 PACKAGES = {
     "apt": ["python3-venv", "fuse3", "libfuse2", "libxcb-cursor0", "poppler-utils", "xdg-utils",
-            "bubblewrap"],
-    "dnf": ["python3", "fuse", "fuse-libs", "xcb-util-cursor", "poppler-utils", "xdg-utils", "bubblewrap"],
-    "zypper": ["python3", "fuse", "libfuse2", "libxcb-cursor0", "poppler-tools", "xdg-utils", "bubblewrap"],
-    "pacman": ["python", "fuse2", "xcb-util-cursor", "poppler", "xdg-utils", "bubblewrap"],
+            "bubblewrap", "python3-gi", "gir1.2-gtk-3.0"],
+    "dnf": ["python3", "fuse", "fuse-libs", "xcb-util-cursor", "poppler-utils", "xdg-utils", "bubblewrap",
+            "python3-gobject", "gtk3"],
+    "zypper": ["python3", "fuse", "libfuse2", "libxcb-cursor0", "poppler-tools", "xdg-utils", "bubblewrap",
+               "python3-gobject", "typelib-1_0-Gtk-3_0"],
+    "pacman": ["python", "fuse2", "xcb-util-cursor", "poppler", "xdg-utils", "bubblewrap",
+               "python-gobject", "gtk3"],
 }
 # What seiton render needs (core/render.py): Pandoc, and a LaTeX that sets Pandoc's PDF (the
 # recommended packages hold xcolor and the like; lualatex sets the characters pdflatex does not

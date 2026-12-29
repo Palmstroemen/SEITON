@@ -40,6 +40,10 @@ Item { // ROOT
     property bool showCreateFolderButton: false
     property real createFolderButtonOpacity: 0.55
     property bool clipboardHasItems: false
+    /// The drives button next to C and the "Computer" chip before the path (step 3).
+    property bool showDrivesButton: false
+    property bool drivesHasRemovable: false
+    property bool showComputerChip: false
     property real clipboardButtonOpacityEmpty: 0.45
     property string renameTargetPath: ""
     property string renameDraft: ""
@@ -140,6 +144,8 @@ Item { // ROOT
     signal toggleSearch()
     signal toggleTheme()
     signal clipboardRequested()
+    signal drivesRequested(var anchor)
+    signal computerRequested()
     signal clipboardDropRequested(string payload)
     signal renameRequested(string fullPath)
     signal contextMenuRequested(string fullPath, real x, real y, bool ctrlPressed)
@@ -2482,6 +2488,14 @@ Item { // ROOT
                         }
                     }
                 }
+                DrivesButton {
+                    visible: showDrivesButton
+                    size: compactButtonHeight
+                    pill: root.pill
+                    pillBorder: root.pillBorder
+                    hasRemovable: drivesHasRemovable
+                    onActivated: function(anchor) { drivesRequested(anchor) }
+                }
             }
         }
 
@@ -2625,6 +2639,14 @@ Item { // ROOT
                                 }
                             }
                         }
+                        DrivesButton {
+                            visible: showDrivesButton
+                            size: compactButtonHeight
+                            pill: root.pill
+                            pillBorder: root.pillBorder
+                            hasRemovable: drivesHasRemovable
+                            onActivated: function(anchor) { drivesRequested(anchor) }
+                        }
                     }
                 }
 
@@ -2649,6 +2671,25 @@ Item { // ROOT
                         anchors.right: pathRow.implicitWidth <= pathHost.width ? undefined : parent.right
                         onImplicitWidthChanged: scheduleLayoutUpdate()
 
+
+                        // Above the first folder of the whole path: "This computer" (step 3).
+                        FolderItem {
+                            objectName: "computerChip"
+                            visible: root.showComputerChip && root.pathLineStartIndex() === 0
+                            width: visible ? root.compactButtonHeight : 0
+                            label: "⌂"
+                            style: "text"
+                            compactHeight: root.compactButtonHeight
+                            textSize: root.baseFont
+                            fillColor: root.smallButtonBg
+                            strokeColor: root.pillBorder
+                            textColor: root.text
+                            renaming: false
+                            renameEnabled: false
+                            ToolTip.visible: hoverActive
+                            ToolTip.text: qsTr("This computer: home, projects and drives")
+                            onActivate: root.computerRequested()
+                        }
 
                         // The lens' frame (A3) splits the line: segments before it, then the
                         // framed ones behind a ✕. Both use the same segment delegate.

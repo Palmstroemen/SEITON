@@ -205,6 +205,16 @@ ApplicationWindow {
     property string templatesCtdPath: ""
     property string previewCTDPath: ""
     property string committedCTDPath: ""
+    // Drives (step 3 of "Designdocument File browser.md"): as the GIO helper reports them.
+    property var drives: []
+    property bool drivesAvailable: false
+    readonly property bool drivesHasRemovable: {
+        for (var i = 0; i < drives.length; i++)
+            if (drives[i].kind === "removable" || drives[i].kind === "network") return true
+        return false
+    }
+    /// "This computer" is shown over the file list (the ⌂ before the path).
+    property bool computerShown: false
     property string clipboardPath: ""
     property bool clipboardHasItems: false
     property var standardFolders: []
@@ -2228,6 +2238,7 @@ ApplicationWindow {
         updateTemplates()
     }
     onCommittedCTDPathChanged: {
+        computerShown = false
         selectedEntryPaths = []
         // The ACL panel keeps showing the previous folder until the new summary arrives
         // (computed in the background); its filter belongs to the folder it was set in.
@@ -2353,6 +2364,99 @@ ApplicationWindow {
     }
 
     /// Enter: one folder is opened, files are opened each with its program.
+    // --- drives ------------------------------------------------------------------------
+
+    function pathUnder(path, root) {
+        return !!root && (path === root || path.indexOf(root.replace(/\/$/, "") + "/") === 0)
+    }
+
+    /// A drive that disappears while Scope is in it: Scope goes to the folder above it,
+    /// as with a deleted folder.
+    function takeDrives(next) {
+        var here = String(committedCTDPath || "")
+        for (var i = 0; i < drives.length; i++) {
+            var gone = drives[i]
+            if (!gone.path || !pathUnder(here, gone.path)) continue
+            var still = false
+            for (var j = 0; j < next.length; j++)
+                if (next[j].path && pathUnder(here, next[j].path)) still = true
+            if (!still) {
+                var above = PathUtils.dirname(gone.path)
+                if (above) goIntoFolder(above)
+            }
+        }
+        drives = next
+        drivesAvailable = true
+    }
+
+    function showDrives(anchor) {
+        if (!anchor) return
+        var at = anchor.mapToItem(window.contentItem, 0, anchor.height + 4)
+        drivesPopup.x = Math.min(at.x, window.width - drivesPopup.width - 8)
+        drivesPopup.y = at.y
+        drivesPopup.open()
+    }
+
+    function showComputer() {
+        if (hasBackend()) backend.refreshDrives()
+        show_FilesPanel()  // the page lies over the file list
+        computerShown = true
+    }
+
+    property string pendingDriveOpen: ""
+    function openDrive(drive) {
+        computerShown = false
+        if (drive.mounted && drive.path) {
+            goIntoFolder(drive.path)
+            return
+        }
+        if (!hasBackend()) return
+        pendingDriveOpen = drive.id
+        if (!backend.driveAction("mount", drive.id)) {
+            pendingDriveOpen = ""
+            showReport(qsTr("Could not mount “%1”.").arg(drive.name))
+        }
+    }
+
+    function ejectDrive(drive) {
+        if (!hasBackend()) return
+        // Out of it first: a folder shown from the drive keeps it busy.
+        if (drive.path && pathUnder(String(committedCTDPath || ""), drive.path)) {
+            var above = PathUtils.dirname(drive.path)
+            if (above) goIntoFolder(above)
+        }
+        backend.driveAction(drive.canEject ? "eject" : "unmount", drive.id)
+    }
+
+    function openConnectServer() { connectServerDialog.open() }
+
+    function connectToServer(address) {
+        if (!hasBackend()) return
+        pendingDriveOpen = address
+        backend.driveAction("connect", address)
+    }
+
+    function driveActionDone(kind, target, result) {
+        var opening = (kind === "mount" || kind === "connect") && target === pendingDriveOpen
+        if (opening) pendingDriveOpen = ""
+        if (!result.ok) {
+            var why = result.error ? " (" + result.error + ")" : ""
+            showReport(kind === "connect" ? qsTr("Could not connect to %1.").arg(target) + why
+                     : kind === "mount" ? qsTr("Could not mount the drive.") + why
+                     : qsTr("The drive is still in use and stays.") + why)
+            return
+        }
+        if (opening && result.path) goIntoFolder(result.path)
+        if (kind === "eject" || kind === "unmount") showReport(qsTr("The drive can be taken out now."))
+    }
+
+    Connections {
+        target: window.hasBackend() ? backend : null
+        ignoreUnknownSignals: true
+        function onDrivesChanged(next) { window.takeDrives(next) }
+        function onDriveActionDone(kind, target, result) { window.driveActionDone(kind, target, result) }
+    }
+
     /// The properties dialog of one entry (step 2 of "Designdocument File browser.md").
     function openProperties(path) {
         if (path) propertiesDialog.openFor(String(path))
@@ -2929,6 +3033,8 @@ ApplicationWindow {
     }
 
     PropertiesDialog { id: propertiesDialog; window: window }
+    ConnectServerDialog { id: connectServerDialog; window: window }
+    DrivesPopup { id: drivesPopup; window: window; drives: window.drives }
 
     BatchRenameDialog { id: batchRenameDialog; window: window }
 
@@ -3235,6 +3341,11 @@ ApplicationWindow {
             s2SystemPointerCarryFactor: setupPage.previewTiming.systemPointerCarry
             wrapFolders: !window.minimalView  // M is one line: the folders right of the CWD
             showClipboardButton: !window.minimalView
+            showDrivesButton: !window.minimalView
+            drivesHasRemovable: window.drivesHasRemovable
+            showComputerChip: true
+            onDrivesRequested: function(anchor) { window.showDrives(anchor) }
+            onComputerRequested: window.showComputer()
             showThemeToggle: false
             showCreateFolderButton: true
             clipboardHasItems: window.clipboardHasItems
@@ -3471,6 +3582,11 @@ ApplicationWindow {
             showModeToggle: !window.minimalView
             showSearchToggle: !window.minimalView
             showClipboardButton: !window.minimalView
+            showDrivesButton: !window.minimalView
+            drivesHasRemovable: window.drivesHasRemovable
+            showComputerChip: true
+            onDrivesRequested: function(anchor) { window.showDrives(anchor) }
+            onComputerRequested: window.showComputer()
             showThemeToggle: false
             showCreateFolderButton: true
             clipboardHasItems: window.clipboardHasItems
@@ -3580,6 +3696,23 @@ ApplicationWindow {
             target: projectsBrowser
             function onClipboardRequested() { openClipboard() }
             function onClipboardDropRequested(payload) { dropToClipboard(payload) }
+        }
+
+        ComputerPage {
+            // Over the file list, wherever the layout puts it (filesPane moves between slots).
+            parent: filesPane
+            anchors.fill: parent
+            z: 100
+            window: window
+            visible: window.computerShown
+            color: theme.filesPanelCenter
+            textColor: theme.text
+            mutedColor: theme.textMuted
+            lineColor: theme.pillBorder
+            hoverColor: theme.panelAlt
+            drives: window.drives
+            homePath: window.hasBackend() ? String(backend.homePath()) : ""
+            projectsPath: window.projectsRootPath
         }
 
         FilesPanel {  // FilesPanel

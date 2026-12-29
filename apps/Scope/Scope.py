@@ -60,9 +60,11 @@ from daemon.lens_link import LensLink
 try:  # imported as apps.Scope.Scope (tests) or run as a script (python3 apps/Scope/Scope.py)
     from .window_icon import refresh_menu_icon, scope_icon
     from .transfers import TransferRunner
+    from .drive_watch import DriveWatch
 except ImportError:
     from window_icon import refresh_menu_icon, scope_icon
     from transfers import TransferRunner
+    from drive_watch import DriveWatch
 
 
 class DropDebugFilter(QObject):
@@ -308,6 +310,10 @@ class Backend(QObject):
     transferDone = Signal(int, "QVariantMap")
     # (path, {bytes, files, folders, complete}) for the properties dialog of a folder.
     propertiesSizeReady = Signal(str, "QVariantMap")
+    # The drives (core/drives.py) whenever they change; (kind, id or uri, result) after an
+    # action (mount, unmount, eject, connect).
+    drivesChanged = Signal("QVariantList")
+    driveActionDone = Signal(str, str, "QVariantMap")
     # FilesPanel views: tiles and list.
     FILES_VIEW_STYLES = ("largeIcon", "smallIcon")
     # List view columns right of the name (ids as in apps/Scope/js/FormatUtils.js).
@@ -386,6 +392,10 @@ class Backend(QObject):
         self._transfers = TransferRunner(self._api, self)
         self._transfers.progress.connect(self.transferProgress)
         self._transfers.done.connect(self._on_transfer_done)
+        self._drives = DriveWatch(self)
+        self._drives.changed.connect(self.drivesChanged)
+        self._drives.actionDone.connect(self._on_drive_action)
+        QTimer.singleShot(0, self._drives.start)
 
     @Slot(str, bool, bool, result="QVariantList")
     def listChildren(self, path: str, includeEmbryos: bool, showHidden: bool = False):
@@ -467,6 +477,30 @@ class Backend(QObject):
 
     def _properties_task_current(self, generation: int) -> bool:
         return not self._shutting_down and generation == self._properties_generation
+
+    @Slot(result=str)
+    def homePath(self) -> str:
+        return str(Path.home())
+
+    @Slot(result="QVariantList")
+    def drives(self) -> list:
+        """The drives as last reported (drivesChanged tells of changes)."""
+        return self._drives.drives
+
+    @Slot()
+    def refreshDrives(self) -> None:
+        """Free space anew, in the background (drivesChanged)."""
+        self._drives.refresh()
+
+    @Slot(str, str, result=bool)
+    def driveAction(self, kind: str, target: str) -> bool:
+        """mount/unmount/eject a drive by id, connect to a server by URI (driveActionDone)."""
+        return self._drives.act(str(kind or ""), str(target or ""))
+
+    def _on_drive_action(self, kind: str, target: str, result) -> None:
+        with self._entries_lock:  # what lay under a mount point changed
+            self._entries_cache.clear()
+        self.driveActionDone.emit(kind, target, result)
 
     @Slot(result=bool)
     def ctrlHeld(self) -> bool:
@@ -1229,6 +1263,7 @@ class Backend(QObject):
     def _on_about_to_quit(self) -> None:
         """Stop thumbnail tasks and timers so the app can exit promptly."""
         self._shutting_down = True
+        self._drives.stop()
         # Running size measurements poll _shutting_down and stop within a few entries.
         self._sizes_generation += 1
         self._sizes_pool.clear()

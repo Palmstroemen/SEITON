@@ -15,3 +15,4 @@ RenderNoteDialog 1.0 RenderNoteDialog.qml
 TransferConflictDialog 1.0 TransferConflictDialog.qml
 PropertiesDialog 1.0 PropertiesDialog.qml
 AppList 1.0 AppList.qml
+ConnectServerDialog 1.0 ConnectServerDialog.qml

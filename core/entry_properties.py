@@ -52,25 +52,31 @@ def _unescape(field: str) -> str:
     return "".join(out)
 
 
-def mount_type(path: Path, mountinfo: Optional[str] = None) -> str:
-    """The file system type of the mount path lies on ("" when unknown)."""
+def mount_of(path: Path, mountinfo: Optional[str] = None) -> Dict[str, str]:
+    """{point, type, source} of the mount path lies on (empty strings when unknown)."""
     if mountinfo is None:
         try:
             mountinfo = MOUNTINFO.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return ""
+            return {"point": "", "type": "", "source": ""}
     target = str(Path(path).resolve())
-    best, kind = "", ""
+    best = {"point": "", "type": "", "source": ""}
     for line in mountinfo.splitlines():
         left, sep, right = line.partition(" - ")
         fields = left.split()
-        if not sep or len(fields) < 5 or not right.split():
+        tail = right.split()
+        if not sep or len(fields) < 5 or not tail:
             continue
         point = _unescape(fields[4])
         inside = target == point or target.startswith(point.rstrip("/") + "/")
-        if inside and len(point) >= len(best):
-            best, kind = point, right.split()[0]
-    return kind
+        if inside and len(point) >= len(best["point"]):
+            best = {"point": point, "type": tail[0], "source": _unescape(tail[1]) if len(tail) > 1 else ""}
+    return best
+
+
+def mount_type(path: Path, mountinfo: Optional[str] = None) -> str:
+    """The file system type of the mount path lies on ("" when unknown)."""
+    return mount_of(path, mountinfo)["type"]
 
 
 def has_linux_rights(fs_type: str) -> bool:

@@ -273,6 +273,57 @@ Fehlgeschlagen: %3</translation>
     </message>
 </context>
 <context>
+    <name>ComputerPage</name>
+    <message>
+        <location filename="../ComputerPage.qml" line="38"/>
+        <source>This computer</source>
+        <translation>Dieser Computer</translation>
+    </message>
+    <message>
+        <location filename="../ComputerPage.qml" line="100"/>
+        <source>%1 free</source>
+        <translation>%1 frei</translation>
+    </message>
+    <message>
+        <location filename="../ComputerPage.qml" line="101"/>
+        <source>not mounted</source>
+        <translation>nicht eingehängt</translation>
+    </message>
+    <message>
+        <location filename="../ComputerPage.qml" line="112"/>
+        <source>Eject</source>
+        <translation>Auswerfen</translation>
+    </message>
+    <message>
+        <location filename="../ComputerPage.qml" line="112"/>
+        <source>Unmount</source>
+        <translation>Aushängen</translation>
+    </message>
+    <message>
+        <location filename="../ComputerPage.qml" line="140"/>
+        <source>Connect to server …</source>
+        <translation>Mit Server verbinden …</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectServerDialog</name>
+    <message>
+        <location filename="../Dialogs/ConnectServerDialog.qml" line="11"/>
+        <source>Connect to server</source>
+        <translation>Mit Server verbinden</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/ConnectServerDialog.qml" line="26"/>
+        <source>Connect</source>
+        <translation>Verbinden</translation>
+    </message>
+    <message>
+        <location filename="../Dialogs/ConnectServerDialog.qml" line="56"/>
+        <source>Windows shares (smb), SSH (sftp), WebDAV (davs), FTP. A password is asked by the desktop.</source>
+        <translation>Windows-Freigaben (smb), SSH (sftp), WebDAV (davs), FTP. Ein Passwort fragt der Desktop ab.</translation>
+    </message>
+</context>
+<context>
     <name>CreateFolderDialog</name>
     <message>
         <location filename="../Dialogs/CreateFolderDialog.qml" line="7"/>
@@ -374,6 +425,52 @@ Fehlgeschlagen: %3</translation>
         <location filename="../Dialogs/DeleteEntriesDialog.qml" line="34"/>
         <source>Move %1 files to the trash?</source>
         <translation>%1 Dateien in den Papierkorb verschieben?</translation>
+    </message>
+</context>
+<context>
+    <name>DrivesButton</name>
+    <message>
+        <location filename="../DrivesButton.qml" line="46"/>
+        <source>Drives</source>
+        <translation>Laufwerke</translation>
+    </message>
+</context>
+<context>
+    <name>DrivesPopup</name>
+    <message>
+        <location filename="../DrivesPopup.qml" line="79"/>
+        <source>%1 free of %2</source>
+        <translation>%1 frei von %2</translation>
+    </message>
+    <message>
+        <location filename="../DrivesPopup.qml" line="80"/>
+        <source>not mounted</source>
+        <translation>nicht eingehängt</translation>
+    </message>
+    <message>
+        <location filename="../DrivesPopup.qml" line="91"/>
+        <source>Eject</source>
+        <translation>Auswerfen</translation>
+    </message>
+    <message>
+        <location filename="../DrivesPopup.qml" line="91"/>
+        <source>Unmount</source>
+        <translation>Aushängen</translation>
+    </message>
+    <message>
+        <location filename="../DrivesPopup.qml" line="101"/>
+        <source>No drives connected.</source>
+        <translation>Keine Laufwerke angeschlossen.</translation>
+    </message>
+    <message>
+        <location filename="../DrivesPopup.qml" line="102"/>
+        <source>Drives need GIO (python3-gi) on this computer.</source>
+        <translation>Für Laufwerke braucht es GIO (python3-gi) auf diesem Computer.</translation>
+    </message>
+    <message>
+        <location filename="../DrivesPopup.qml" line="108"/>
+        <source>Connect to server …</source>
+        <translation>Mit Server verbinden …</translation>
     </message>
 </context>
 <context>
@@ -827,19 +924,24 @@ Fehlgeschlagen: %3</translation>
 <context>
     <name>FolderBrowser</name>
     <message>
-        <location filename="../FolderBrowser.qml" line="2569"/>
-        <location filename="../FolderBrowser.qml" line="3132"/>
+        <location filename="../FolderBrowser.qml" line="2583"/>
+        <location filename="../FolderBrowser.qml" line="3173"/>
         <source>Search      + deep    # all</source>
         <translation>Suchen      + tief    # alle</translation>
     </message>
     <message>
-        <location filename="../FolderBrowser.qml" line="2686"/>
-        <location filename="../FolderBrowser.qml" line="3187"/>
+        <location filename="../FolderBrowser.qml" line="2690"/>
+        <source>This computer: home, projects and drives</source>
+        <translation>Dieser Computer: persönlicher Ordner, Projekte und Laufwerke</translation>
+    </message>
+    <message>
+        <location filename="../FolderBrowser.qml" line="2727"/>
+        <location filename="../FolderBrowser.qml" line="3228"/>
         <source>Take off the lens (you stay here)</source>
         <translation>Brille abnehmen (du bleibst hier)</translation>
     </message>
     <message>
-        <location filename="../FolderBrowser.qml" line="2879"/>
+        <location filename="../FolderBrowser.qml" line="2920"/>
         <source>One folder up</source>
         <translation>Einen Ordner höher</translation>
     </message>
@@ -1749,214 +1851,239 @@ Fehlgeschlagen: %3</translation>
 <context>
     <name>main</name>
     <message>
-        <location filename="../main.qml" line="363"/>
-        <location filename="../main.qml" line="365"/>
-        <location filename="../main.qml" line="1166"/>
+        <location filename="../main.qml" line="373"/>
+        <location filename="../main.qml" line="375"/>
         <location filename="../main.qml" line="1176"/>
+        <location filename="../main.qml" line="1186"/>
         <source>New Folder</source>
         <translation>Neuer Ordner</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="454"/>
+        <location filename="../main.qml" line="464"/>
         <source>You may not turn &quot;%1&quot; back into a folder: it has rights of its own that you may not change.</source>
         <translation>Du darfst „%1“ nicht wieder zum Ordner machen: Es hat eigene Rechte, die du nicht ändern darfst.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="455"/>
+        <location filename="../main.qml" line="465"/>
         <source>&quot;%1&quot; could not be turned back into a folder.</source>
         <translation>„%1“ konnte nicht wieder zum Ordner gemacht werden.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="474"/>
+        <location filename="../main.qml" line="484"/>
         <source>&quot;%1&quot; cannot become a project here (a template folder, outside the projects, or no write right).</source>
         <translation>&quot;%1&quot; kann hier kein Projekt werden (ein Vorlagenordner, außerhalb der Projekte oder kein Schreibrecht).</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="965"/>
+        <location filename="../main.qml" line="975"/>
         <source>Target is not a folder.</source>
         <translation>Ziel ist kein Ordner.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="967"/>
+        <location filename="../main.qml" line="977"/>
         <source>Entry no longer exists.</source>
         <translation>Eintrag existiert nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="969"/>
+        <location filename="../main.qml" line="979"/>
         <source>A folder cannot be moved into itself.</source>
         <translation>Ein Ordner kann nicht in sich selbst verschoben werden.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="971"/>
+        <location filename="../main.qml" line="981"/>
         <source>An entry with this name already exists at the destination.</source>
         <translation>Am Ziel existiert bereits ein Eintrag mit diesem Namen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="973"/>
+        <location filename="../main.qml" line="983"/>
         <source>Move failed.</source>
         <translation>Verschieben fehlgeschlagen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="975"/>
+        <location filename="../main.qml" line="985"/>
         <source>Entry is already in the target folder.</source>
         <translation>Eintrag ist bereits im Zielordner.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="977"/>
+        <location filename="../main.qml" line="987"/>
         <source>Entry was selected multiple times.</source>
         <translation>Eintrag wurde mehrfach ausgewählt.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="979"/>
+        <location filename="../main.qml" line="989"/>
         <source>Access rules are already waiting for this place; ask whoever manages the rights.</source>
         <translation>Für diesen Ort sind schon Zugriffsregeln hinterlegt; bitte wende dich an die Person, die die Rechte verwaltet.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="981"/>
+        <location filename="../main.qml" line="991"/>
         <source>You may not put anything here.</source>
         <translation>Hier darfst du nichts ablegen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="984"/>
+        <location filename="../main.qml" line="994"/>
         <source>You may not move this.</source>
         <translation>Das darfst du nicht verschieben.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="986"/>
+        <location filename="../main.qml" line="996"/>
         <source>This is no valid path.</source>
         <translation>Das ist kein gültiger Pfad.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="988"/>
+        <location filename="../main.qml" line="998"/>
         <source>Copy failed.</source>
         <translation>Kopieren fehlgeschlagen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="990"/>
+        <location filename="../main.qml" line="1000"/>
         <source>The entry already there could not be put into the trash.</source>
         <translation>Der vorhandene Eintrag ließ sich nicht in den Papierkorb legen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="992"/>
+        <location filename="../main.qml" line="1002"/>
         <source>The Clipboard is empty.</source>
         <translation>Das Clipboard ist leer.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="994"/>
+        <location filename="../main.qml" line="1004"/>
         <source>Operation skipped.</source>
         <translation>Vorgang übersprungen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1022"/>
+        <location filename="../main.qml" line="1032"/>
         <source>Moved: %1</source>
         <translation>Verschoben: %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1028"/>
+        <location filename="../main.qml" line="1038"/>
         <source>Could not move:</source>
         <translation>Konnte nicht verschieben:</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1041"/>
+        <location filename="../main.qml" line="1051"/>
         <source>Skipped:</source>
         <translation>Übersprungen:</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1112"/>
+        <location filename="../main.qml" line="1122"/>
         <source>Really move %1 folder(s) to &quot;%2&quot;?</source>
         <translation>Soll(en) %1 Ordner wirklich nach &quot;%2&quot; verschoben werden?</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1121"/>
+        <location filename="../main.qml" line="1131"/>
         <source>After moving, it will be sorted into:
 %1</source>
         <translation>Nach dem Verschieben wird einsortiert nach:
 %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1134"/>
+        <location filename="../main.qml" line="1144"/>
         <source>New Note</source>
         <translation>Neue Notiz</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1136"/>
+        <location filename="../main.qml" line="1146"/>
         <source>Could not create a note in this folder.</source>
         <translation>Konnte in diesem Ordner keine Notiz erstellen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1321"/>
+        <location filename="../main.qml" line="1331"/>
         <source>Batch rename currently works for files only.</source>
         <translation>Sammelumbenennung funktioniert aktuell nur für Dateien.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1374"/>
+        <location filename="../main.qml" line="1384"/>
         <source>Virtual embryo folders cannot be deleted.</source>
         <translation>Virtuelle Embryo-Ordner können nicht gelöscht werden.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1380"/>
+        <location filename="../main.qml" line="1390"/>
         <source>Embryo folders were skipped when deleting: %1</source>
         <translation>Embryo-Ordner wurden beim Löschen übersprungen: %1</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1431"/>
+        <location filename="../main.qml" line="1441"/>
         <source>Deleted: %1 file(s)
 Not deleted: %2 file(s)</source>
         <translation>Gelöscht: %1 Datei(en)
 Nicht gelöscht: %2 Datei(en)</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1970"/>
+        <location filename="../main.qml" line="1980"/>
         <source>%1 is being printed – one moment</source>
         <translation>%1 wird gedruckt – einen Moment</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1971"/>
+        <location filename="../main.qml" line="1981"/>
         <source>%1 goes into a new mail – one moment</source>
         <translation>%1 kommt in eine neue E-Mail – einen Moment</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1973"/>
+        <location filename="../main.qml" line="1983"/>
         <source>%1 is being made – one moment</source>
         <translation>%1 wird erzeugt – einen Moment bitte</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1974"/>
+        <location filename="../main.qml" line="1984"/>
         <source>%1 is being made – one moment (and %2 more)</source>
         <translation>%1 wird erzeugt – einen Moment bitte (und %2 weitere)</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2482"/>
+        <location filename="../main.qml" line="2417"/>
+        <source>Could not mount “%1”.</source>
+        <translation>„%1“ ließ sich nicht einhängen.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="2444"/>
+        <source>Could not connect to %1.</source>
+        <translation>Keine Verbindung zu %1.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="2445"/>
+        <source>Could not mount the drive.</source>
+        <translation>Das Laufwerk ließ sich nicht einhängen.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="2446"/>
+        <source>The drive is still in use and stays.</source>
+        <translation>Das Laufwerk wird noch benutzt und bleibt.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="2450"/>
+        <source>The drive can be taken out now.</source>
+        <translation>Das Laufwerk kann jetzt entfernt werden.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="2586"/>
         <source>Could not rename &quot;%1&quot;.</source>
         <translation>Konnte &quot;%1&quot; nicht umbenennen.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2861"/>
+        <location filename="../main.qml" line="2965"/>
         <source>Search      + deep    # all</source>
         <translation>Suchen      + tief    # alle</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3011"/>
+        <location filename="../main.qml" line="3117"/>
         <source>Scope ▼</source>
         <translation>Scope ▼</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3011"/>
+        <location filename="../main.qml" line="3117"/>
         <source>Scope ▲</source>
         <translation>Scope ▲</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3071"/>
+        <location filename="../main.qml" line="3177"/>
         <source>Minimal view: the current folder top left, the path above it on hover</source>
         <translation>Minimalansicht: der aktuelle Ordner oben links, der Pfad darüber beim Darüberfahren</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3183"/>
+        <location filename="../main.qml" line="3289"/>
         <source>Rename</source>
         <translation>Umbenennen</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="3187"/>
+        <location filename="../main.qml" line="3293"/>
         <source>Delete</source>
         <translation>Löschen</translation>
     </message>
